@@ -21,7 +21,8 @@ import {
 import { Header } from '@/components/Header';
 import { Sidebar } from '@/components/Sidebar';
 import useStore from '@/store/useStore';
-import { MODEL_OPTIONS } from '@/lib/constants';
+import { useAdminStore } from '@/store/adminStore';
+
 
 // Advanced Screen Model Component
 function ScreenModel() {
@@ -129,7 +130,10 @@ function App() {
     setShowControls,
     selectedModel,
     setUploadedImage,
+    getAllowCameraControls,
   } = useStore();
+
+  const { settings, previewAsUser } = useAdminStore();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const theme = createTheme({
     palette: {
@@ -140,9 +144,14 @@ function App() {
   });
   const admin = isAdminView();
 
+  // Camera controls logic
+  const allowCameraControls = selectedModel && getAllowCameraControls(selectedModel.value);
+  const showCameraControls = (!admin && allowCameraControls && showControls) || (admin && previewAsUser && allowCameraControls && showControls);
+  const showCameraToggle = (!admin && allowCameraControls) || (admin && previewAsUser && allowCameraControls);
+
   // Validate image dimensions on upload
   useEffect(() => {
-    if (!uploadedImage) return;
+    if (!uploadedImage || !selectedModel) return;
     const img = new window.Image();
     img.onload = () => {
       const { width, height } = img;
@@ -193,7 +202,8 @@ function App() {
                   <directionalLight position={[5, 5, 5]} intensity={1.2} />
                   <pointLight position={[-5, -5, -5]} intensity={0.8} />
                   <ScreenModel />
-                  {admin && showControls && (
+                  {/* Camera controls based on admin settings, per-model, and preview-as-user */}
+                  {showCameraControls && (
                     <OrbitControls
                       enablePan={true}
                       enableZoom={true}
@@ -228,23 +238,23 @@ function App() {
                   </Paper>
                 </Box>
               )}
-              {/* Camera Controls Toggle (admin only) */}
-              {admin && (
-                <IconButton
-                  onClick={() => setShowControls(!showControls)}
-                  sx={{
-                    position: 'absolute',
-                    top: 16,
-                    right: 16,
-                    bgcolor: 'rgba(255, 255, 255, 0.9)',
-                    backdropFilter: 'blur(4px)',
-                    '&:hover': {
-                      bgcolor: 'rgba(255, 255, 255, 1)'
-                    }
-                  }}
-                >
-                  {showControls ? <VisibilityOff /> : <Visibility />}
-                </IconButton>
+              {/* Camera Controls Toggle (users and preview-as-user only, if allowed) */}
+              {showCameraToggle && (
+              <IconButton
+                onClick={() => setShowControls(!showControls)}
+                sx={{
+                  position: 'absolute',
+                  top: 16,
+                  right: 16,
+                  bgcolor: 'rgba(255, 255, 255, 0.9)',
+                  backdropFilter: 'blur(4px)',
+                  '&:hover': {
+                    bgcolor: 'rgba(255, 255, 255, 1)'
+                  }
+                }}
+              >
+                {showControls ? <VisibilityOff /> : <Visibility />}
+              </IconButton>
               )}
               {uploadedImage && (
                 <Chip

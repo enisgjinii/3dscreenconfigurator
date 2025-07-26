@@ -1,7 +1,6 @@
 import { create } from 'zustand';
 import * as THREE from 'three';
-import { MODEL_OPTIONS, LIGHTING_PRESETS, EXPORT_FORMATS } from '@/lib/constants';
-import { enqueueSnackbar } from 'notistack';
+import { useAdminStore } from './adminStore';
 
 interface HistoryState {
   image: string | null;
@@ -16,7 +15,7 @@ interface AppState {
   // Core state
   uploadedImage: string | null;
   setUploadedImage: (image: string | null) => void;
-  selectedModel: typeof MODEL_OPTIONS[0];
+  selectedModel: any;
   setSelectedModel: (modelValue: string) => void;
   texture: THREE.Texture | null;
   setTexture: (texture: THREE.Texture | null) => void;
@@ -41,11 +40,11 @@ interface AppState {
 
   // Camera and lighting state
   cameraPosition: [number, number, number];
-  lightingPreset: typeof LIGHTING_PRESETS[0];
+  lightingPreset: any;
   setLightingPreset: (presetValue: string) => void;
   showControls: boolean;
   setShowControls: (show: boolean) => void;
-  exportFormat: typeof EXPORT_FORMATS[0];
+  exportFormat: any;
   setExportFormat: (formatValue: string) => void;
   exportQuality: number;
   setExportQuality: (quality: number) => void;
@@ -65,223 +64,281 @@ interface AppState {
   handleDrop: (e: React.DragEvent) => void;
   handleDownload: (canvas: HTMLCanvasElement | null) => void;
   handleClearTexture: () => void;
+
+  // Synced admin data
+  getActiveModels: () => any[];
+  getSettings: () => any;
+  getAllowCameraControls: (modelValue: string) => boolean;
 }
 
-const useStore = create<AppState>((set, get) => ({
-  // Core state initialization
-  uploadedImage: null,
-  selectedModel: MODEL_OPTIONS[0],
-  texture: null,
-  isLoading: false,
-  dragActive: false,
-  isDark: false,
+const LIGHTING_PRESETS = [
+  { label: 'Studio', value: 'studio' },
+  { label: 'Sunset', value: 'sunset' },
+  { label: 'Night', value: 'night' },
+  { label: 'Dramatic', value: 'dramatic' },
+];
 
-  // Image processing state initialization
-  imageRotation: 0,
-  imageScale: 1,
-  brightness: 1,
-  contrast: 1,
-  saturation: 1,
+const EXPORT_FORMATS = [
+  { label: 'PNG', value: 'png' },
+  { label: 'JPEG', value: 'jpeg' },
+  { label: 'WebP', value: 'webp' },
+];
 
-  // Camera and lighting state initialization
-  cameraPosition: [0, 0, 8],
-  lightingPreset: LIGHTING_PRESETS[0],
-  showControls: true,
-  exportFormat: EXPORT_FORMATS[0],
-  exportQuality: 0.9,
-
-  // History state initialization
-  history: [],
-  historyIndex: -1,
-
-  // Setters and actions
-  setUploadedImage: (image) => {
-    set({ uploadedImage: image });
-    if (image) {
-      set({ isLoading: true });
-      const loader = new THREE.TextureLoader();
-      loader.load(
-        image,
-        (tex) => {
-          set({ texture: tex, isLoading: false });
-          get().saveToHistory({ image });
-          enqueueSnackbar('Texture loaded successfully!', { variant: 'success' });
-        },
-        undefined,
-        () => {
-          set({ isLoading: false });
-          enqueueSnackbar('Failed to load texture.', { variant: 'error' });
-        }
-      );
-    } else {
-      set({ texture: null });
+const useStore = create<AppState>((set, get) => {
+  // Always derive from admin store
+  const getActiveModels = () => {
+    const adminStore = useAdminStore.getState();
+    return adminStore.models.filter(model => model.isActive);
+  };
+  const getSettings = () => useAdminStore.getState().settings;
+  const getPreviewAsUser = () => useAdminStore.getState().previewAsUser;
+  const getAllowCameraControls = (modelValue: string) => {
+    const adminStore = useAdminStore.getState();
+    const model = adminStore.models.find(m => m.value === modelValue);
+    if (!model) return false;
+    // If previewAsUser, only allow if model.allowCameraControls is true and global setting is true
+    if (getPreviewAsUser()) {
+      return !!model.allowCameraControls && !!adminStore.settings.allowUserCameraControls;
     }
-  },
-  setSelectedModel: (modelValue) => {
-    const model = MODEL_OPTIONS.find((m: { value: string; }) => m.value === modelValue);
-    if (model) set({ selectedModel: model });
-  },
-  setTexture: (texture) => set({ texture }),
-  setIsLoading: (loading) => set({ isLoading: loading }),
-  setDragActive: (active) => set({ dragActive: active }),
-  toggleTheme: () => set((state) => ({ isDark: !state.isDark })),
+    // If not previewAsUser, admin sees all
+    return true;
+  };
 
-  setImageRotation: (rotation) => {
-    set({ imageRotation: rotation });
-    get().saveToHistory({ rotation });
-  },
-  setImageScale: (scale) => {
-    set({ imageScale: scale });
-    get().saveToHistory({ scale });
-  },
-  setBrightness: (brightness) => {
-    set({ brightness });
-    get().saveToHistory({ brightness });
-  },
-  setContrast: (contrast) => {
-    set({ contrast });
-    get().saveToHistory({ contrast });
-  },
-  setSaturation: (saturation) => {
-    set({ saturation });
-    get().saveToHistory({ saturation });
-  },
+  const activeModels = getActiveModels();
+  const defaultModel = activeModels.length > 0 ? activeModels[0] : null;
 
-  setLightingPreset: (presetValue) => {
-    const preset = LIGHTING_PRESETS.find((p: { value: string; }) => p.value === presetValue);
-    if (preset) set({ lightingPreset: preset });
-  },
-  setShowControls: (show) => set({ showControls: show }),
-  setExportFormat: (formatValue) => {
-    const format = EXPORT_FORMATS.find((f: { value: string; }) => f.value === formatValue);
-    if (format) set({ exportFormat: format });
-  },
-  setExportQuality: (quality) => set({ exportQuality: quality }),
-  
-  saveToHistory: (newState) => {
-    const { uploadedImage, imageRotation, imageScale, brightness, contrast, saturation, history, historyIndex } = get();
-    const currentState: HistoryState = {
-      image: uploadedImage,
-      rotation: imageRotation,
-      scale: imageScale,
-      brightness,
-      contrast,
-      saturation,
-      ...newState,
-    };
+  return {
+    // Core state initialization
+    uploadedImage: null,
+    selectedModel: defaultModel,
+    texture: null,
+    isLoading: false,
+    dragActive: false,
+    isDark: false,
 
-    set((state) => {
-      const newHistory = state.history.slice(0, state.historyIndex + 1);
-      newHistory.push(currentState);
-      const finalHistory = newHistory.slice(-20); // Keep last 20 states
-      return { 
-        history: finalHistory, 
-        historyIndex: finalHistory.length - 1 
-      };
-    });
-  },
+    // Image processing state initialization
+    imageRotation: 0,
+    imageScale: 1,
+    brightness: 1,
+    contrast: 1,
+    saturation: 1,
 
-  applyHistoryState: (state: HistoryState) => {
-    set({
-      uploadedImage: state.image,
-      imageRotation: state.rotation,
-      imageScale: state.scale,
-      brightness: state.brightness,
-      contrast: state.contrast,
-      saturation: state.saturation,
-    });
-    // Re-create texture from image URL
-    if (state.image) {
-      set({ isLoading: true });
-      const loader = new THREE.TextureLoader();
-      loader.load(state.image, 
-        (tex) => set({ texture: tex, isLoading: false }),
-        undefined,
-        () => set({ isLoading: false })
-      );
-    } else {
-      set({ texture: null });
-    }
-  },
+    // Camera and lighting state initialization
+    cameraPosition: [0, 0, 8],
+    lightingPreset: LIGHTING_PRESETS[0],
+    showControls: true,
+    exportFormat: EXPORT_FORMATS[0],
+    exportQuality: 0.9,
 
-  handleUndo: () => {
-    const { history, historyIndex } = get();
-    if (historyIndex > 0) {
-      const newIndex = historyIndex - 1;
-      const prevState = history[newIndex];
-      get().applyHistoryState(prevState);
-      set({ historyIndex: newIndex });
-    }
-  },
+    // History state initialization
+    history: [],
+    historyIndex: -1,
 
-  handleRedo: () => {
-    const { history, historyIndex } = get();
-    if (historyIndex < history.length - 1) {
-      const newIndex = historyIndex + 1;
-      const nextState = history[newIndex];
-      get().applyHistoryState(nextState);
-      set({ historyIndex: newIndex });
-    }
-  },
-
-  canUndo: () => get().historyIndex > 0,
-  canRedo: () => get().historyIndex < get().history.length - 1,
-  
-  handleImageUpload: (file) => {
-    if (file) {
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        get().setUploadedImage(event.target?.result as string);
-      };
-      reader.readAsDataURL(file);
-    }
-  },
-
-  handleDrop: (e: React.DragEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    set({ dragActive: false });
-    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-      const file = e.dataTransfer.files[0];
-      if (file.type.startsWith('image/')) {
-        get().handleImageUpload(file);
+    // Setters and actions
+    setUploadedImage: (image) => {
+      set({ uploadedImage: image });
+      if (image) {
+        set({ isLoading: true });
+        const loader = new THREE.TextureLoader();
+        loader.load(
+          image,
+          (tex) => {
+            set({ texture: tex, isLoading: false });
+            get().saveToHistory({ image });
+            import('notistack').then(({ enqueueSnackbar }) => {
+              enqueueSnackbar('Texture loaded successfully!', { variant: 'success' });
+            });
+          },
+          undefined,
+          () => {
+            set({ isLoading: false });
+            import('notistack').then(({ enqueueSnackbar }) => {
+              enqueueSnackbar('Failed to load texture.', { variant: 'error' });
+            });
+          }
+        );
+      } else {
+        set({ texture: null });
       }
-    }
-  },
+    },
+    setSelectedModel: (modelValue) => {
+      const activeModels = getActiveModels();
+      const model = activeModels.find((m: { value: string; }) => m.value === modelValue);
+      if (model) set({ selectedModel: model });
+    },
+    setTexture: (texture) => set({ texture }),
+    setIsLoading: (loading) => set({ isLoading: loading }),
+    setDragActive: (active) => set({ dragActive: active }),
+    toggleTheme: () => set((state) => ({ isDark: !state.isDark })),
 
-  handleDownload: (canvas) => {
-    if (canvas) {
-      const { exportFormat, exportQuality } = get();
-      const link = document.createElement('a');
-      link.download = `screen-render.${exportFormat.value}`;
-      link.href = canvas.toDataURL(`image/${exportFormat.value}`, exportQuality);
-      link.click();
-      enqueueSnackbar('Render downloaded!', { variant: 'success' });
-    } else {
-      enqueueSnackbar('Could not find canvas to download.', { variant: 'error' });
-    }
-  },
+    setImageRotation: (rotation) => {
+      set({ imageRotation: rotation });
+      get().saveToHistory({ rotation });
+    },
+    setImageScale: (scale) => {
+      set({ imageScale: scale });
+      get().saveToHistory({ scale });
+    },
+    setBrightness: (brightness) => {
+      set({ brightness });
+      get().saveToHistory({ brightness });
+    },
+    setContrast: (contrast) => {
+      set({ contrast });
+      get().saveToHistory({ contrast });
+    },
+    setSaturation: (saturation) => {
+      set({ saturation });
+      get().saveToHistory({ saturation });
+    },
 
-  handleClearTexture: () => {
-    set({
-      uploadedImage: null,
-      texture: null,
-      imageRotation: 0,
-      imageScale: 1,
-      brightness: 1,
-      contrast: 1,
-      saturation: 1,
-    });
-    get().saveToHistory({
-      image: null,
-      rotation: 0,
-      scale: 1,
-      brightness: 1,
-      contrast: 1,
-      saturation: 1,
-    });
-    enqueueSnackbar('Image cleared.', { variant: 'info' });
-  },
-}));
+    setLightingPreset: (presetValue) => {
+      const preset = LIGHTING_PRESETS.find((p: { value: string; }) => p.value === presetValue);
+      if (preset) set({ lightingPreset: preset });
+    },
+    setShowControls: (show) => set({ showControls: show }),
+    setExportFormat: (formatValue) => {
+      const format = EXPORT_FORMATS.find((f: { value: string; }) => f.value === formatValue);
+      if (format) set({ exportFormat: format });
+    },
+    setExportQuality: (quality) => set({ exportQuality: quality }),
+    
+    saveToHistory: (newState) => {
+      const { uploadedImage, imageRotation, imageScale, brightness, contrast, saturation, history, historyIndex } = get();
+      const currentState: HistoryState = {
+        image: uploadedImage,
+        rotation: imageRotation,
+        scale: imageScale,
+        brightness,
+        contrast,
+        saturation,
+        ...newState,
+      };
+
+      set((state) => {
+        const newHistory = state.history.slice(0, state.historyIndex + 1);
+        newHistory.push(currentState);
+        const finalHistory = newHistory.slice(-20); // Keep last 20 states
+        return { 
+          history: finalHistory, 
+          historyIndex: finalHistory.length - 1 
+        };
+      });
+    },
+
+    applyHistoryState: (state: HistoryState) => {
+      set({
+        uploadedImage: state.image,
+        imageRotation: state.rotation,
+        imageScale: state.scale,
+        brightness: state.brightness,
+        contrast: state.contrast,
+        saturation: state.saturation,
+      });
+      // Re-create texture from image URL
+      if (state.image) {
+        set({ isLoading: true });
+        const loader = new THREE.TextureLoader();
+        loader.load(state.image, 
+          (tex) => set({ texture: tex, isLoading: false }),
+          undefined,
+          () => set({ isLoading: false })
+        );
+      } else {
+        set({ texture: null });
+      }
+    },
+
+    handleUndo: () => {
+      const { history, historyIndex } = get();
+      if (historyIndex > 0) {
+        const newIndex = historyIndex - 1;
+        const prevState = history[newIndex];
+        get().applyHistoryState(prevState);
+        set({ historyIndex: newIndex });
+      }
+    },
+
+    handleRedo: () => {
+      const { history, historyIndex } = get();
+      if (historyIndex < history.length - 1) {
+        const newIndex = historyIndex + 1;
+        const nextState = history[newIndex];
+        get().applyHistoryState(nextState);
+        set({ historyIndex: newIndex });
+      }
+    },
+
+    canUndo: () => get().historyIndex > 0,
+    canRedo: () => get().historyIndex < get().history.length - 1,
+    
+    handleImageUpload: (file) => {
+      if (file) {
+        const reader = new FileReader();
+        reader.onload = (event) => {
+          get().setUploadedImage(event.target?.result as string);
+        };
+        reader.readAsDataURL(file);
+      }
+    },
+
+    handleDrop: (e: React.DragEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      set({ dragActive: false });
+      if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+        const file = e.dataTransfer.files[0];
+        if (file.type.startsWith('image/')) {
+          get().handleImageUpload(file);
+        }
+      }
+    },
+
+    handleDownload: (canvas) => {
+      if (canvas) {
+        const { exportFormat, exportQuality } = get();
+        const link = document.createElement('a');
+        link.download = `screen-render.${exportFormat.value}`;
+        link.href = canvas.toDataURL(`image/${exportFormat.value}`, exportQuality);
+        link.click();
+        import('notistack').then(({ enqueueSnackbar }) => {
+          enqueueSnackbar('Render downloaded!', { variant: 'success' });
+        });
+      } else {
+        import('notistack').then(({ enqueueSnackbar }) => {
+          enqueueSnackbar('Could not find canvas to download.', { variant: 'error' });
+        });
+      }
+    },
+
+    handleClearTexture: () => {
+      set({
+        uploadedImage: null,
+        texture: null,
+        imageRotation: 0,
+        imageScale: 1,
+        brightness: 1,
+        contrast: 1,
+        saturation: 1,
+      });
+      get().saveToHistory({
+        image: null,
+        rotation: 0,
+        scale: 1,
+        brightness: 1,
+        contrast: 1,
+        saturation: 1,
+      });
+      import('notistack').then(({ enqueueSnackbar }) => {
+        enqueueSnackbar('Image cleared.', { variant: 'info' });
+      });
+    },
+
+    // Synced admin data
+    getActiveModels,
+    getSettings,
+    getAllowCameraControls,
+  };
+});
 
 export default useStore; 
