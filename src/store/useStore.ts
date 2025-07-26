@@ -1,0 +1,287 @@
+import { create } from 'zustand';
+import * as THREE from 'three';
+import { MODEL_OPTIONS, LIGHTING_PRESETS, EXPORT_FORMATS } from '@/lib/constants';
+import { enqueueSnackbar } from 'notistack';
+
+interface HistoryState {
+  image: string | null;
+  rotation: number;
+  scale: number;
+  brightness: number;
+  contrast: number;
+  saturation: number;
+}
+
+interface AppState {
+  // Core state
+  uploadedImage: string | null;
+  setUploadedImage: (image: string | null) => void;
+  selectedModel: typeof MODEL_OPTIONS[0];
+  setSelectedModel: (modelValue: string) => void;
+  texture: THREE.Texture | null;
+  setTexture: (texture: THREE.Texture | null) => void;
+  isLoading: boolean;
+  setIsLoading: (loading: boolean) => void;
+  dragActive: boolean;
+  setDragActive: (active: boolean) => void;
+  isDark: boolean;
+  toggleTheme: () => void;
+
+  // Image processing state
+  imageRotation: number;
+  setImageRotation: (rotation: number) => void;
+  imageScale: number;
+  setImageScale: (scale: number) => void;
+  brightness: number;
+  setBrightness: (brightness: number) => void;
+  contrast: number;
+  setContrast: (contrast: number) => void;
+  saturation: number;
+  setSaturation: (saturation: number) => void;
+
+  // Camera and lighting state
+  cameraPosition: [number, number, number];
+  lightingPreset: typeof LIGHTING_PRESETS[0];
+  setLightingPreset: (presetValue: string) => void;
+  showControls: boolean;
+  setShowControls: (show: boolean) => void;
+  exportFormat: typeof EXPORT_FORMATS[0];
+  setExportFormat: (formatValue: string) => void;
+  exportQuality: number;
+  setExportQuality: (quality: number) => void;
+
+  // History state
+  history: HistoryState[];
+  historyIndex: number;
+  saveToHistory: (newState: Partial<HistoryState>) => void;
+  handleUndo: () => void;
+  handleRedo: () => void;
+  canUndo: () => boolean;
+  canRedo: () => boolean;
+  applyHistoryState: (state: HistoryState) => void;
+
+  // Actions
+  handleImageUpload: (file: File) => void;
+  handleDrop: (e: React.DragEvent) => void;
+  handleDownload: (canvas: HTMLCanvasElement | null) => void;
+  handleClearTexture: () => void;
+}
+
+const useStore = create<AppState>((set, get) => ({
+  // Core state initialization
+  uploadedImage: null,
+  selectedModel: MODEL_OPTIONS[0],
+  texture: null,
+  isLoading: false,
+  dragActive: false,
+  isDark: false,
+
+  // Image processing state initialization
+  imageRotation: 0,
+  imageScale: 1,
+  brightness: 1,
+  contrast: 1,
+  saturation: 1,
+
+  // Camera and lighting state initialization
+  cameraPosition: [0, 0, 8],
+  lightingPreset: LIGHTING_PRESETS[0],
+  showControls: true,
+  exportFormat: EXPORT_FORMATS[0],
+  exportQuality: 0.9,
+
+  // History state initialization
+  history: [],
+  historyIndex: -1,
+
+  // Setters and actions
+  setUploadedImage: (image) => {
+    set({ uploadedImage: image });
+    if (image) {
+      set({ isLoading: true });
+      const loader = new THREE.TextureLoader();
+      loader.load(
+        image,
+        (tex) => {
+          set({ texture: tex, isLoading: false });
+          get().saveToHistory({ image });
+          enqueueSnackbar('Texture loaded successfully!', { variant: 'success' });
+        },
+        undefined,
+        () => {
+          set({ isLoading: false });
+          enqueueSnackbar('Failed to load texture.', { variant: 'error' });
+        }
+      );
+    } else {
+      set({ texture: null });
+    }
+  },
+  setSelectedModel: (modelValue) => {
+    const model = MODEL_OPTIONS.find((m: { value: string; }) => m.value === modelValue);
+    if (model) set({ selectedModel: model });
+  },
+  setTexture: (texture) => set({ texture }),
+  setIsLoading: (loading) => set({ isLoading: loading }),
+  setDragActive: (active) => set({ dragActive: active }),
+  toggleTheme: () => set((state) => ({ isDark: !state.isDark })),
+
+  setImageRotation: (rotation) => {
+    set({ imageRotation: rotation });
+    get().saveToHistory({ rotation });
+  },
+  setImageScale: (scale) => {
+    set({ imageScale: scale });
+    get().saveToHistory({ scale });
+  },
+  setBrightness: (brightness) => {
+    set({ brightness });
+    get().saveToHistory({ brightness });
+  },
+  setContrast: (contrast) => {
+    set({ contrast });
+    get().saveToHistory({ contrast });
+  },
+  setSaturation: (saturation) => {
+    set({ saturation });
+    get().saveToHistory({ saturation });
+  },
+
+  setLightingPreset: (presetValue) => {
+    const preset = LIGHTING_PRESETS.find((p: { value: string; }) => p.value === presetValue);
+    if (preset) set({ lightingPreset: preset });
+  },
+  setShowControls: (show) => set({ showControls: show }),
+  setExportFormat: (formatValue) => {
+    const format = EXPORT_FORMATS.find((f: { value: string; }) => f.value === formatValue);
+    if (format) set({ exportFormat: format });
+  },
+  setExportQuality: (quality) => set({ exportQuality: quality }),
+  
+  saveToHistory: (newState) => {
+    const { uploadedImage, imageRotation, imageScale, brightness, contrast, saturation, history, historyIndex } = get();
+    const currentState: HistoryState = {
+      image: uploadedImage,
+      rotation: imageRotation,
+      scale: imageScale,
+      brightness,
+      contrast,
+      saturation,
+      ...newState,
+    };
+
+    set((state) => {
+      const newHistory = state.history.slice(0, state.historyIndex + 1);
+      newHistory.push(currentState);
+      const finalHistory = newHistory.slice(-20); // Keep last 20 states
+      return { 
+        history: finalHistory, 
+        historyIndex: finalHistory.length - 1 
+      };
+    });
+  },
+
+  applyHistoryState: (state: HistoryState) => {
+    set({
+      uploadedImage: state.image,
+      imageRotation: state.rotation,
+      imageScale: state.scale,
+      brightness: state.brightness,
+      contrast: state.contrast,
+      saturation: state.saturation,
+    });
+    // Re-create texture from image URL
+    if (state.image) {
+      set({ isLoading: true });
+      const loader = new THREE.TextureLoader();
+      loader.load(state.image, 
+        (tex) => set({ texture: tex, isLoading: false }),
+        undefined,
+        () => set({ isLoading: false })
+      );
+    } else {
+      set({ texture: null });
+    }
+  },
+
+  handleUndo: () => {
+    const { history, historyIndex } = get();
+    if (historyIndex > 0) {
+      const newIndex = historyIndex - 1;
+      const prevState = history[newIndex];
+      get().applyHistoryState(prevState);
+      set({ historyIndex: newIndex });
+    }
+  },
+
+  handleRedo: () => {
+    const { history, historyIndex } = get();
+    if (historyIndex < history.length - 1) {
+      const newIndex = historyIndex + 1;
+      const nextState = history[newIndex];
+      get().applyHistoryState(nextState);
+      set({ historyIndex: newIndex });
+    }
+  },
+
+  canUndo: () => get().historyIndex > 0,
+  canRedo: () => get().historyIndex < get().history.length - 1,
+  
+  handleImageUpload: (file) => {
+    if (file) {
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        get().setUploadedImage(event.target?.result as string);
+      };
+      reader.readAsDataURL(file);
+    }
+  },
+
+  handleDrop: (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    set({ dragActive: false });
+    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+      const file = e.dataTransfer.files[0];
+      if (file.type.startsWith('image/')) {
+        get().handleImageUpload(file);
+      }
+    }
+  },
+
+  handleDownload: (canvas) => {
+    if (canvas) {
+      const { exportFormat, exportQuality } = get();
+      const link = document.createElement('a');
+      link.download = `screen-render.${exportFormat.value}`;
+      link.href = canvas.toDataURL(`image/${exportFormat.value}`, exportQuality);
+      link.click();
+      enqueueSnackbar('Render downloaded!', { variant: 'success' });
+    } else {
+      enqueueSnackbar('Could not find canvas to download.', { variant: 'error' });
+    }
+  },
+
+  handleClearTexture: () => {
+    set({
+      uploadedImage: null,
+      texture: null,
+      imageRotation: 0,
+      imageScale: 1,
+      brightness: 1,
+      contrast: 1,
+      saturation: 1,
+    });
+    get().saveToHistory({
+      image: null,
+      rotation: 0,
+      scale: 1,
+      brightness: 1,
+      contrast: 1,
+      saturation: 1,
+    });
+    enqueueSnackbar('Image cleared.', { variant: 'info' });
+  },
+}));
+
+export default useStore; 

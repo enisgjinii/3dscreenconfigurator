@@ -1,38 +1,26 @@
 import React from 'react';
-import { 
-  AppBar, 
-  Toolbar, 
-  Typography, 
-  IconButton, 
-  Box 
-} from '@mui/material';
-import { 
-  Brightness4, 
-  Brightness7 
-} from '@mui/icons-material';
+import { AppBar, Toolbar, Typography, IconButton, Box } from '@mui/material';
+import { Brightness4, Brightness7 } from '@mui/icons-material';
+import useStore from '@/store/useStore';
 
 interface HeaderProps {
   onToggleTheme: () => void;
   isDark: boolean;
 }
 
-export function Header({ onToggleTheme, isDark }: HeaderProps) {
+export const Header: React.FC<HeaderProps> = ({ onToggleTheme, isDark }) => {
   return (
-    <AppBar position="static" elevation={1}>
+    <AppBar position="static" color="default" elevation={1}>
       <Toolbar>
-        <Typography variant="h6" component="div" sx={{ flexGrow: 1 }}>
-          Screen Texture Viewer
+        <Typography variant="h6" sx={{ flexGrow: 1, fontWeight: 'bold' }}>
+          3D Screen Configurator
         </Typography>
         <Box>
-          <IconButton
-            color="inherit"
-            onClick={onToggleTheme}
-            title={`Switch to ${isDark ? 'light' : 'dark'} mode`}
-          >
+          <IconButton onClick={onToggleTheme} color="inherit">
             {isDark ? <Brightness7 /> : <Brightness4 />}
           </IconButton>
         </Box>
       </Toolbar>
     </AppBar>
   );
-} 
+}; 
