@@ -1,202 +1,308 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { clientDatabase, ModelData, AppSettings, SessionData, UserData } from '@/lib/database';
 
-export interface ModelConfig {
-  id: string;
-  label: string;
-  value: string;
-  modelPath: string;
-  requiredDimensions: { width: number; height: number };
-  isActive: boolean;
-  description?: string;
-  category?: string;
-  allowCameraControls?: boolean; // per-model user option
-}
-
-export interface AppSettings {
-  allowUserCameraControls: boolean;
-  maxImageSizeMB: number;
-  allowedImageFormats: string[];
-  defaultLightingPreset: string;
-  enableUndoRedo: boolean;
-  enableImageValidation: boolean;
-  showImageSizeWarning: boolean;
-  adminPassword: string;
-}
+// Re-export database types for compatibility
+export type { ModelData, AppSettings, SessionData, UserData } from '@/lib/database';
 
 export interface AdminState {
-  // Models management
-  models: ModelConfig[];
-  addModel: (model: ModelConfig) => void;
-  updateModel: (id: string, updates: Partial<ModelConfig>) => void;
-  deleteModel: (id: string) => void;
-  toggleModelActive: (id: string) => void;
-  reorderModels: (fromIndex: number, toIndex: number) => void;
-
-  // Settings management
-  settings: AppSettings;
-  updateSettings: (updates: Partial<AppSettings>) => void;
-
-  // Admin authentication
+  // Authentication
   isAdminAuthenticated: boolean;
-  login: (password: string) => boolean;
-  logout: () => void;
-
-  // Admin panel state
+  currentSession: SessionData | null;
+  currentUser: UserData | null;
+  
+  // Data
+  models: ModelData[];
+  settings: AppSettings;
+  
+  // UI State
+  activeTab: 'models' | 'settings' | 'users' | 'analytics';
+  previewAsUser: boolean;
+  isLoading: boolean;
   isAdminPanelOpen: boolean;
+  
+  // Actions
+  login: (password: string) => Promise<boolean>;
+  logout: () => void;
+  setActiveTab: (tab: 'models' | 'settings' | 'users' | 'analytics') => void;
+  setPreviewAsUser: (preview: boolean) => void;
   openAdminPanel: () => void;
   closeAdminPanel: () => void;
-
-  // Preview as user
-  previewAsUser: boolean;
-  setPreviewAsUser: (val: boolean) => void;
-
+  
+  // Model management
+  addModel: (model: Omit<ModelData, 'id' | 'createdAt' | 'updatedAt'>) => void;
+  updateModel: (id: string, updates: Partial<ModelData>) => void;
+  deleteModel: (id: string) => void;
+  toggleModelActive: (id: string) => void;
+  reorderModels: (startIndex: number, endIndex: number) => void;
+  
+  // Settings management
+  updateSettings: (updates: Partial<AppSettings>) => void;
+  resetSettings: () => void;
+  
+  // Data synchronization
+  syncData: () => void;
+  refreshData: () => void;
+  
+  // Session management
+  validateSession: () => boolean;
+  extendSession: () => void;
+  
   // Export/Import JSON
   exportJSON: () => string;
   importJSON: (json: string) => boolean;
 }
 
-const defaultSettings: AppSettings = {
-  allowUserCameraControls: true,
-  maxImageSizeMB: 10,
-  allowedImageFormats: ['image/jpeg', 'image/png', 'image/webp'],
-  defaultLightingPreset: 'studio',
-  enableUndoRedo: true,
-  enableImageValidation: true,
-  showImageSizeWarning: true,
-  adminPassword: 'admin123', // Change this in production!
-};
-
-const defaultModels: ModelConfig[] = [
-  {
-    id: 'screen-1',
-    label: 'Screen Display',
-    value: 'screen',
-    modelPath: '/Screen.glb',
-    requiredDimensions: { width: 1920, height: 1080 },
-    isActive: true,
-    description: 'Standard screen display model',
-    category: 'Screens',
-    allowCameraControls: true,
-  },
-  {
-    id: 'table-stand-1',
-    label: 'Table Stand',
-    value: 'table-stand',
-    modelPath: '/Table-stand.glb',
-    requiredDimensions: { width: 1024, height: 1024 },
-    isActive: true,
-    description: 'Table stand display model',
-    category: 'Stands',
-    allowCameraControls: true,
-  },
-  {
-    id: 'banner-1',
-    label: 'Banner',
-    value: 'banner',
-    modelPath: '/Banner1.glb',
-    requiredDimensions: { width: 1024, height: 768 },
-    isActive: true,
-    description: 'Banner display model',
-    category: 'Banners',
-    allowCameraControls: true,
+// Initialize data from database
+const initializeData = () => {
+  try {
+    return {
+      models: clientDatabase.getModels(),
+      settings: clientDatabase.getSettings(),
+      currentSession: clientDatabase.getCurrentSession(),
+      currentUser: clientDatabase.getCurrentUser(),
+    };
+  } catch (error) {
+    console.error('Error initializing data:', error);
+    return {
+      models: [],
+      settings: {} as AppSettings,
+      currentSession: null,
+      currentUser: null,
+    };
   }
-];
+};
 
 export const useAdminStore = create<AdminState>()(
   persist(
-    (set, get) => ({
-      // Models management
-      models: defaultModels,
-      addModel: (model) => {
-        set((state) => ({
-          models: [...state.models, model]
-        }));
-      },
-      updateModel: (id, updates) => {
-        set((state) => ({
-          models: state.models.map((model) =>
-            model.id === id ? { ...model, ...updates } : model
-          )
-        }));
-      },
-      deleteModel: (id) => {
-        set((state) => ({
-          models: state.models.filter((model) => model.id !== id)
-        }));
-      },
-      toggleModelActive: (id) => {
-        set((state) => ({
-          models: state.models.map((model) =>
-            model.id === id ? { ...model, isActive: !model.isActive } : model
-          )
-        }));
-      },
-      reorderModels: (fromIndex, toIndex) => {
-        set((state) => {
-          const newModels = [...state.models];
-          const [movedModel] = newModels.splice(fromIndex, 1);
-          newModels.splice(toIndex, 0, movedModel);
-          return { models: newModels };
-        });
-      },
+    (set, get) => {
+      const initialData = initializeData();
+      
+      return {
+        // Initial state
+        isAdminAuthenticated: !!initialData.currentSession,
+        currentSession: initialData.currentSession,
+        currentUser: initialData.currentUser,
+        models: initialData.models,
+        settings: initialData.settings,
+        activeTab: 'models',
+        previewAsUser: false,
+        isLoading: false,
+        isAdminPanelOpen: false,
 
-      // Settings management
-      settings: defaultSettings,
-      updateSettings: (updates) => {
-        set((state) => ({
-          settings: { ...state.settings, ...updates }
-        }));
-      },
-
-      // Admin authentication
-      isAdminAuthenticated: false,
-      login: (password) => {
-        const { settings } = get();
-        const isValid = password === settings.adminPassword;
-        set({ isAdminAuthenticated: isValid });
-        return isValid;
-      },
-      logout: () => {
-        set({ isAdminAuthenticated: false });
-      },
-
-      // Admin panel state
-      isAdminPanelOpen: false,
-      openAdminPanel: () => {
-        set({ isAdminPanelOpen: true });
-      },
-      closeAdminPanel: () => {
-        set({ isAdminPanelOpen: false });
-      },
-
-      // Preview as user
-      previewAsUser: false,
-      setPreviewAsUser: (val) => set({ previewAsUser: val }),
-
-      // Export/Import JSON
-      exportJSON: () => {
-        const { models, settings } = get();
-        return JSON.stringify({ models, settings }, null, 2);
-      },
-      importJSON: (json) => {
-        try {
-          const data = JSON.parse(json);
-          if (data.models && data.settings) {
-            set({ models: data.models, settings: data.settings });
-            return true;
+        // Authentication
+        login: async (password: string) => {
+          set({ isLoading: true });
+          
+          try {
+            const settings = clientDatabase.getSettings();
+            if (password === settings.adminPassword) {
+              // Create admin session
+              const session: SessionData = {
+                id: `session-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+                isAdmin: true,
+                createdAt: new Date().toISOString(),
+                lastActivity: new Date().toISOString(),
+                expiresAt: new Date(Date.now() + settings.sessionTimeout).toISOString(),
+              };
+              
+              // Create admin user if doesn't exist
+              let user = clientDatabase.getCurrentUser();
+              if (!user) {
+                user = {
+                  id: `admin-${Date.now()}`,
+                  sessionId: session.id,
+                  lastActivity: new Date().toISOString(),
+                  preferences: {
+                    theme: 'light',
+                    defaultModel: undefined,
+                    defaultSettings: undefined,
+                  },
+                };
+                clientDatabase.saveCurrentUser(user);
+              }
+              
+              user.sessionId = session.id;
+              clientDatabase.saveCurrentSession(session);
+              clientDatabase.saveCurrentUser(user);
+              
+              set({ 
+                isAdminAuthenticated: true, 
+                currentSession: session,
+                currentUser: user,
+                isLoading: false 
+              });
+              return true;
+            }
+            
+            set({ isLoading: false });
+            return false;
+          } catch (error) {
+            console.error('Login error:', error);
+            set({ isLoading: false });
+            return false;
           }
-        } catch {
-          // ignore
-        }
-        return false;
-      },
-    }),
+        },
+
+        logout: () => {
+          clientDatabase.clearSession();
+          set({ 
+            isAdminAuthenticated: false, 
+            currentSession: null, 
+            currentUser: null,
+            previewAsUser: false,
+            isAdminPanelOpen: false,
+          });
+        },
+
+        setActiveTab: (tab) => set({ activeTab: tab }),
+        setPreviewAsUser: (preview) => set({ previewAsUser: preview }),
+        openAdminPanel: () => set({ isAdminPanelOpen: true }),
+        closeAdminPanel: () => set({ isAdminPanelOpen: false }),
+
+        // Model management
+        addModel: (model) => {
+          const now = new Date().toISOString();
+          const newModel: ModelData = {
+            ...model,
+            id: `model-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+            createdAt: now,
+            updatedAt: now,
+          };
+          
+          const updatedModels = [...get().models, newModel];
+          clientDatabase.saveModels(updatedModels);
+          set({ models: updatedModels });
+        },
+
+        updateModel: (id, updates) => {
+          const updatedModels = get().models.map((model) =>
+            model.id === id 
+              ? { ...model, ...updates, updatedAt: new Date().toISOString() } 
+              : model
+          );
+          
+          clientDatabase.saveModels(updatedModels);
+          set({ models: updatedModels });
+        },
+
+        deleteModel: (id) => {
+          const updatedModels = get().models.filter((model) => model.id !== id);
+          clientDatabase.saveModels(updatedModels);
+          set({ models: updatedModels });
+        },
+
+        toggleModelActive: (id) => {
+          const updatedModels = get().models.map((model) =>
+            model.id === id 
+              ? { ...model, isActive: !model.isActive, updatedAt: new Date().toISOString() } 
+              : model
+          );
+          
+          clientDatabase.saveModels(updatedModels);
+          set({ models: updatedModels });
+        },
+
+        reorderModels: (startIndex, endIndex) => {
+          const models = [...get().models];
+          const [reorderedItem] = models.splice(startIndex, 1);
+          models.splice(endIndex, 0, reorderedItem);
+          
+          clientDatabase.saveModels(models);
+          set({ models });
+        },
+
+        // Settings management
+        updateSettings: (updates) => {
+          const updatedSettings = { 
+            ...get().settings, 
+            ...updates,
+            updatedAt: new Date().toISOString()
+          };
+          
+          clientDatabase.saveSettings(updatedSettings);
+          set({ settings: updatedSettings });
+        },
+
+        resetSettings: () => {
+          const defaultSettings = clientDatabase.getSettings();
+          clientDatabase.saveSettings(defaultSettings);
+          set({ settings: defaultSettings });
+        },
+
+        // Data synchronization
+        syncData: () => {
+          const { models, settings } = get();
+          clientDatabase.saveModels(models);
+          clientDatabase.saveSettings(settings);
+        },
+
+        refreshData: () => {
+          const models = clientDatabase.getModels();
+          const settings = clientDatabase.getSettings();
+          set({ models, settings });
+        },
+
+        // Session management
+        validateSession: () => {
+          const { currentSession } = get();
+          if (!currentSession) return false;
+          
+          const now = new Date();
+          const expiresAt = new Date(currentSession.expiresAt);
+          
+          if (expiresAt < now) {
+            get().logout();
+            return false;
+          }
+          
+          return true;
+        },
+
+        extendSession: () => {
+          const { currentSession, settings } = get();
+          if (!currentSession) return;
+          
+          const extendedSession = {
+            ...currentSession,
+            lastActivity: new Date().toISOString(),
+            expiresAt: new Date(Date.now() + settings.sessionTimeout).toISOString(),
+          };
+          
+          clientDatabase.saveCurrentSession(extendedSession);
+          set({ currentSession: extendedSession });
+        },
+
+        // Export/Import JSON
+        exportJSON: () => {
+          const { models, settings } = get();
+          return JSON.stringify({ models, settings }, null, 2);
+        },
+
+        importJSON: (json) => {
+          try {
+            const data = JSON.parse(json);
+            if (data.models && data.settings) {
+              clientDatabase.saveModels(data.models);
+              clientDatabase.saveSettings(data.settings);
+              set({ models: data.models, settings: data.settings });
+              return true;
+            }
+          } catch (error) {
+            console.error('Import error:', error);
+          }
+          return false;
+        },
+      };
+    },
     {
       name: 'admin-storage',
       partialize: (state) => ({
         models: state.models,
         settings: state.settings,
+        isAdminAuthenticated: state.isAdminAuthenticated,
+        currentSession: state.currentSession,
+        currentUser: state.currentUser,
       }),
     }
   )
