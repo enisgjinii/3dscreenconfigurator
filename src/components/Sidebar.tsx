@@ -309,6 +309,14 @@ export const Sidebar: React.FC = () => {
         <Box>
           <Typography variant="h6" gutterBottom>
             Select Model
+            {isAdminView && (
+              <Chip 
+                label={`${activeModels.length} active`} 
+                size="small" 
+                color="info" 
+                sx={{ ml: 1, fontSize: '0.6rem' }} 
+              />
+            )}
           </Typography>
           <FormControl fullWidth>
             <InputLabel>3D Model</InputLabel>
@@ -328,6 +336,13 @@ export const Sidebar: React.FC = () => {
             <Typography variant="caption" color="text.secondary" sx={{ mt: 1, display: 'block' }}>
               Required: {selectedModel.requiredDimensions.width}×{selectedModel.requiredDimensions.height}px
             </Typography>
+          )}
+          {isAdminView && (
+            <Alert severity="info" sx={{ mt: 1 }}>
+              <Typography variant="caption">
+                Total models: {models.length} | Active: {activeModels.length}
+              </Typography>
+            </Alert>
           )}
         </Box>
 

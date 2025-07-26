@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { clientDatabase, ModelData, AppSettings, SessionData, UserData } from '@/lib/database';
+import { clientDatabase, database, ModelData, AppSettings, SessionData, UserData } from '@/lib/database';
 
 // Re-export database types for compatibility
 export type { ModelData, AppSettings, SessionData, UserData } from '@/lib/database';
@@ -68,8 +68,8 @@ export interface AdminState {
 const initializeData = () => {
   try {
     return {
-      models: clientDatabase.getModels(),
-      settings: clientDatabase.getSettings(),
+      models: database.getModels(),
+      settings: database.getSettings(),
       currentSession: clientDatabase.getCurrentSession(),
       currentUser: clientDatabase.getCurrentUser(),
     };
@@ -330,7 +330,7 @@ export const useAdminStore = create<AdminState>()(
           };
           
           const updatedModels = [...get().models, newModel];
-          clientDatabase.saveModels(updatedModels);
+          database.saveModels(updatedModels);
           set({ models: updatedModels });
         },
 
@@ -341,25 +341,32 @@ export const useAdminStore = create<AdminState>()(
               : model
           );
           
-          clientDatabase.saveModels(updatedModels);
+          database.saveModels(updatedModels);
           set({ models: updatedModels });
         },
 
         deleteModel: (id) => {
           const updatedModels = get().models.filter((model) => model.id !== id);
-          clientDatabase.saveModels(updatedModels);
+          database.saveModels(updatedModels);
           set({ models: updatedModels });
         },
 
         toggleModelActive: (id) => {
-          const updatedModels = get().models.map((model) =>
+          const currentModels = get().models;
+          console.log('Before toggle - Models:', currentModels.map(m => ({ id: m.id, name: m.name, isActive: m.isActive })));
+          
+          const updatedModels = currentModels.map((model) =>
             model.id === id 
               ? { ...model, isActive: !model.isActive, updatedAt: new Date().toISOString() } 
               : model
           );
           
-          clientDatabase.saveModels(updatedModels);
+          console.log('After toggle - Models:', updatedModels.map(m => ({ id: m.id, name: m.name, isActive: m.isActive })));
+          
+          database.saveModels(updatedModels);
           set({ models: updatedModels });
+          
+          console.log('Models saved to database. Active count:', updatedModels.filter(m => m.isActive).length);
         },
 
         reorderModels: (startIndex, endIndex) => {
@@ -367,7 +374,7 @@ export const useAdminStore = create<AdminState>()(
           const [reorderedItem] = models.splice(startIndex, 1);
           models.splice(endIndex, 0, reorderedItem);
           
-          clientDatabase.saveModels(models);
+          database.saveModels(models);
           set({ models });
         },
 
@@ -379,26 +386,26 @@ export const useAdminStore = create<AdminState>()(
             updatedAt: new Date().toISOString()
           };
           
-          clientDatabase.saveSettings(updatedSettings);
+          database.updateSettings(updatedSettings);
           set({ settings: updatedSettings });
         },
 
         resetSettings: () => {
-          const defaultSettings = clientDatabase.getSettings();
-          clientDatabase.saveSettings(defaultSettings);
+          const defaultSettings = database.getSettings();
+          database.updateSettings(defaultSettings);
           set({ settings: defaultSettings });
         },
 
         // Data synchronization
         syncData: () => {
           const { models, settings } = get();
-          clientDatabase.saveModels(models);
-          clientDatabase.saveSettings(settings);
+          database.saveModels(models);
+          database.updateSettings(settings);
         },
 
         refreshData: () => {
-          const models = clientDatabase.getModels();
-          const settings = clientDatabase.getSettings();
+          const models = database.getModels();
+          const settings = database.getSettings();
           set({ models, settings });
         },
 

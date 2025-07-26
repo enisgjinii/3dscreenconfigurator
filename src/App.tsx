@@ -1,11 +1,10 @@
 import React, { useRef, useEffect } from 'react';
 import { Box, Paper, CssBaseline, ThemeProvider, createTheme } from '@mui/material';
 import { Canvas } from '@react-three/fiber';
-import { Environment, OrbitControls } from '@react-three/drei';
+import { OrbitControls } from '@react-three/drei';
 import { Suspense } from 'react';
 import { Sidebar } from './components/Sidebar';
 import { Header } from './components/Header';
-import { ScreenModel } from './components/ScreenModel';
 import useStore from './store/useStore';
 import { useAdminStore } from './store/adminStore';
 
@@ -80,6 +79,44 @@ function App() {
     img.src = uploadedImage;
   }, [uploadedImage, selectedModel, setUploadedImage]);
 
+  // Lighting setup based on preset
+  const getLightingSetup = () => {
+    switch (lightingPreset.value) {
+      case 'studio':
+        return {
+          ambient: { intensity: 0.6, color: '#ffffff' },
+          directional: { intensity: 1.2, color: '#ffffff', position: [5, 5, 5] as [number, number, number] },
+          point: { intensity: 0.8, color: '#ffffff', position: [-5, -5, -5] as [number, number, number] }
+        };
+      case 'sunset':
+        return {
+          ambient: { intensity: 0.4, color: '#ff7f50' },
+          directional: { intensity: 1.0, color: '#ff6b35', position: [3, 2, 5] as [number, number, number] },
+          point: { intensity: 0.6, color: '#ff8c42', position: [-3, -2, -3] as [number, number, number] }
+        };
+      case 'night':
+        return {
+          ambient: { intensity: 0.2, color: '#1a1a2e' },
+          directional: { intensity: 0.8, color: '#4a90e2', position: [2, 1, 3] as [number, number, number] },
+          point: { intensity: 0.4, color: '#7b68ee', position: [-2, -1, -2] as [number, number, number] }
+        };
+      case 'dramatic':
+        return {
+          ambient: { intensity: 0.3, color: '#2c2c2c' },
+          directional: { intensity: 1.5, color: '#ffffff', position: [8, 8, 8] as [number, number, number] },
+          point: { intensity: 0.5, color: '#ff4444', position: [-8, -8, -8] as [number, number, number] }
+        };
+      default:
+        return {
+          ambient: { intensity: 0.6, color: '#ffffff' },
+          directional: { intensity: 1.2, color: '#ffffff', position: [5, 5, 5] as [number, number, number] },
+          point: { intensity: 0.8, color: '#ffffff', position: [-5, -5, -5] as [number, number, number] }
+        };
+    }
+  };
+
+  const lighting = getLightingSetup();
+
   return (
     <ThemeProvider theme={theme}>
       <CssBaseline />
@@ -120,11 +157,29 @@ function App() {
                 ref={canvasRef}
               >
                 <Suspense fallback={null}>
-                  <Environment preset={lightingPreset.value as any} />
-                  <ambientLight intensity={0.6} />
-                  <directionalLight position={[5, 5, 5]} intensity={1.2} />
-                  <pointLight position={[-5, -5, -5]} intensity={0.8} />
-                  <ScreenModel />
+                  {/* Custom lighting setup instead of Environment */}
+                  <ambientLight 
+                    intensity={lighting.ambient.intensity} 
+                    color={lighting.ambient.color} 
+                  />
+                  <directionalLight 
+                    position={lighting.directional.position} 
+                    intensity={lighting.directional.intensity}
+                    color={lighting.directional.color}
+                  />
+                  <pointLight 
+                    position={lighting.point.position} 
+                    intensity={lighting.point.intensity}
+                    color={lighting.point.color}
+                  />
+                  
+                  {/* 3D Model will be rendered here */}
+                  {selectedModel && (
+                    <mesh>
+                      <boxGeometry args={[1, 1, 1]} />
+                      <meshStandardMaterial color="gray" />
+                    </mesh>
+                  )}
                   
                   {/* Camera controls - Enhanced for admin mode */}
                   {showCameraControls && (

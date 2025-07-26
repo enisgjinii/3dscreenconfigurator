@@ -306,6 +306,13 @@ class BrowserDatabase {
       this.saveDatabase();
     }
   }
+
+  saveModels(models: ModelData[]): void {
+    console.log('Saving models to database:', models.map(m => ({ id: m.id, name: m.name, isActive: m.isActive })));
+    this.data.models = models;
+    this.saveDatabase();
+    console.log('Models saved successfully. Active count:', models.filter(m => m.isActive).length);
+  }
 }
 
 // Singleton instance

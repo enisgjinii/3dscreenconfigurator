@@ -43,7 +43,7 @@ import {
   Settings,
   Category,
 } from '@mui/icons-material';
-import { useAdminStore, ModelConfig } from '@/store/adminStore';
+import { useAdminStore, ModelData } from '@/store/adminStore';
 import { enqueueSnackbar } from 'notistack';
 import {
   DndContext,
@@ -85,7 +85,7 @@ function TabPanel(props: TabPanelProps) {
 }
 
 // Sortable item component
-function SortableModelItem({ model, index }: { model: ModelConfig; index: number }) {
+function SortableModelItem({ model, index }: { model: ModelData; index: number }) {
   const {
     attributes,
     listeners,
@@ -112,7 +112,7 @@ function SortableModelItem({ model, index }: { model: ModelConfig; index: number
         primary={
           <Box display="flex" alignItems="center" gap={1}>
             <Typography variant="subtitle1">
-              {model.label}
+              {model.name}
             </Typography>
             <Chip
               label={model.isActive ? 'Active' : 'Inactive'}
@@ -191,15 +191,16 @@ export const AdminPanel: React.FC = () => {
   } = useAdminStore();
 
   const [tabValue, setTabValue] = useState(0);
-  const [editingModel, setEditingModel] = useState<ModelConfig | null>(null);
-  const [newModel, setNewModel] = useState<Partial<ModelConfig>>({
-    label: '',
+  const [editingModel, setEditingModel] = useState<ModelData | null>(null);
+  const [newModel, setNewModel] = useState<Partial<ModelData>>({
+    name: '',
     value: '',
     modelPath: '',
     requiredDimensions: { width: 1024, height: 1024 },
     isActive: true,
     description: '',
     category: '',
+    allowCameraControls: true,
   });
   const [importJSONText, setImportJSONText] = useState('');
   const [importError, setImportError] = useState('');
@@ -213,26 +214,27 @@ export const AdminPanel: React.FC = () => {
       updateModel(editingModel.id, editingModel);
       setEditingModel(null);
       enqueueSnackbar('Model updated successfully!', { variant: 'success' });
-    } else if (newModel.label && newModel.value && newModel.modelPath) {
-      const model: ModelConfig = {
-        id: `model-${Date.now()}`,
-        label: newModel.label,
+    } else if (newModel.name && newModel.value && newModel.modelPath) {
+      const model: Omit<ModelData, 'id' | 'createdAt' | 'updatedAt'> = {
+        name: newModel.name,
         value: newModel.value,
         modelPath: newModel.modelPath,
         requiredDimensions: newModel.requiredDimensions || { width: 1024, height: 1024 },
         isActive: newModel.isActive ?? true,
         description: newModel.description || '',
         category: newModel.category || '',
+        allowCameraControls: newModel.allowCameraControls ?? true,
       };
       addModel(model);
       setNewModel({
-        label: '',
+        name: '',
         value: '',
         modelPath: '',
         requiredDimensions: { width: 1024, height: 1024 },
         isActive: true,
         description: '',
         category: '',
+        allowCameraControls: true,
       });
       enqueueSnackbar('Model added successfully!', { variant: 'success' });
     }
@@ -315,8 +317,8 @@ export const AdminPanel: React.FC = () => {
                   <TextField
                     fullWidth
                     label="Model Name"
-                    value={newModel.label}
-                    onChange={(e) => setNewModel({ ...newModel, label: e.target.value })}
+                    value={newModel.name}
+                    onChange={(e) => setNewModel({ ...newModel, name: e.target.value })}
                     margin="normal"
                   />
                 </Grid>
@@ -401,6 +403,17 @@ export const AdminPanel: React.FC = () => {
                     label="Active (visible to users)"
                   />
                 </Grid>
+                <Grid item xs={12}>
+                  <FormControlLabel
+                    control={
+                      <Switch
+                        checked={newModel.allowCameraControls}
+                        onChange={(e) => setNewModel({ ...newModel, allowCameraControls: e.target.checked })}
+                      />
+                    }
+                    label="Allow camera controls for users"
+                  />
+                </Grid>
               </Grid>
             </CardContent>
             <CardActions>
@@ -408,7 +421,7 @@ export const AdminPanel: React.FC = () => {
                 startIcon={<Add />}
                 variant="contained"
                 onClick={handleSaveModel}
-                disabled={!newModel.label || !newModel.value || !newModel.modelPath}
+                disabled={!newModel.name || !newModel.value || !newModel.modelPath}
               >
                 Add Model
               </Button>
@@ -419,6 +432,17 @@ export const AdminPanel: React.FC = () => {
           <Typography variant="h6" gutterBottom>
             Existing Models ({models.filter(m => m.isActive).length} active)
           </Typography>
+          
+          {/* Debug Information */}
+          <Alert severity="info" sx={{ mb: 2 }}>
+            <Typography variant="body2">
+              <strong>Debug Info:</strong><br />
+              Total models: {models.length}<br />
+              Active models: {models.filter(m => m.isActive).length}<br />
+              Inactive models: {models.filter(m => !m.isActive).length}
+            </Typography>
+          </Alert>
+          
           <DndContext
             sensors={sensors}
             collisionDetection={closestCenter}
@@ -480,16 +504,6 @@ export const AdminPanel: React.FC = () => {
                     }
                     label="Validate image dimensions"
                   />
-                  
-                  <FormControlLabel
-                    control={
-                      <Switch
-                        checked={settings.showImageSizeWarning}
-                        onChange={(e) => updateSettings({ showImageSizeWarning: e.target.checked })}
-                      />
-                    }
-                    label="Show image size warnings"
-                  />
                 </CardContent>
               </Card>
             </Grid>
@@ -503,10 +517,10 @@ export const AdminPanel: React.FC = () => {
                   
                   <TextField
                     fullWidth
-                    label="Maximum image size (MB)"
+                    label="Maximum file size (MB)"
                     type="number"
-                    value={settings.maxImageSizeMB}
-                    onChange={(e) => updateSettings({ maxImageSizeMB: parseInt(e.target.value) || 10 })}
+                    value={settings.maxFileSize / (1024 * 1024)}
+                    onChange={(e) => updateSettings({ maxFileSize: (parseInt(e.target.value) || 10) * 1024 * 1024 })}
                     margin="normal"
                     InputProps={{
                       endAdornment: <InputAdornment position="end">MB</InputAdornment>,
