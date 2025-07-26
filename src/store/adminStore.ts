@@ -8,6 +8,7 @@ export type { ModelData, AppSettings, SessionData, UserData } from '@/lib/databa
 export interface AdminState {
   // Authentication
   isAdminAuthenticated: boolean;
+  isUserAuthenticated: boolean;
   currentSession: SessionData | null;
   currentUser: UserData | null;
   
@@ -23,7 +24,17 @@ export interface AdminState {
   
   // Actions
   login: (password: string) => Promise<boolean>;
+  loginUser: (email: string, password: string, rememberMe?: boolean) => Promise<boolean>;
+  registerUser: (userData: {
+    firstName: string;
+    lastName: string;
+    email: string;
+    password: string;
+    preferences: UserData['preferences'];
+  }) => Promise<boolean>;
+  createUser: (preferences: UserData['preferences']) => boolean;
   logout: () => void;
+  logoutUser: () => void;
   setActiveTab: (tab: 'models' | 'settings' | 'users' | 'analytics') => void;
   setPreviewAsUser: (preview: boolean) => void;
   openAdminPanel: () => void;
@@ -80,7 +91,8 @@ export const useAdminStore = create<AdminState>()(
       
       return {
         // Initial state
-        isAdminAuthenticated: !!initialData.currentSession,
+        isAdminAuthenticated: !!initialData.currentSession?.isAdmin,
+        isUserAuthenticated: !!initialData.currentSession && !initialData.currentSession.isAdmin,
         currentSession: initialData.currentSession,
         currentUser: initialData.currentUser,
         models: initialData.models,
@@ -127,7 +139,8 @@ export const useAdminStore = create<AdminState>()(
               clientDatabase.saveCurrentUser(user);
               
               set({ 
-                isAdminAuthenticated: true, 
+                isAdminAuthenticated: true,
+                isUserAuthenticated: false,
                 currentSession: session,
                 currentUser: user,
                 isLoading: false 
@@ -144,14 +157,160 @@ export const useAdminStore = create<AdminState>()(
           }
         },
 
+        loginUser: async (email: string, password: string, rememberMe: boolean = false) => {
+          set({ isLoading: true });
+          
+          try {
+            // In a real app, this would validate against a user database
+            // For now, we'll create a user session for demonstration
+            const settings = clientDatabase.getSettings();
+            
+            // Simulate user authentication (replace with actual auth logic)
+            if (email && password) {
+              const session: SessionData = {
+                id: `session-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+                userId: `user-${Date.now()}`,
+                isAdmin: false,
+                createdAt: new Date().toISOString(),
+                lastActivity: new Date().toISOString(),
+                expiresAt: new Date(Date.now() + (rememberMe ? settings.sessionTimeout * 7 : settings.sessionTimeout)).toISOString(),
+              };
+              
+              const user: UserData = {
+                id: `user-${Date.now()}`,
+                sessionId: session.id,
+                lastActivity: new Date().toISOString(),
+                preferences: {
+                  theme: 'light',
+                  defaultModel: undefined,
+                  defaultSettings: undefined,
+                },
+              };
+              
+              clientDatabase.saveCurrentSession(session);
+              clientDatabase.saveCurrentUser(user);
+              
+              set({ 
+                isUserAuthenticated: true,
+                isAdminAuthenticated: false,
+                currentSession: session,
+                currentUser: user,
+                isLoading: false 
+              });
+              return true;
+            }
+            
+            set({ isLoading: false });
+            return false;
+          } catch (error) {
+            console.error('User login error:', error);
+            set({ isLoading: false });
+            return false;
+          }
+        },
+
+        registerUser: async (userData: {
+          firstName: string;
+          lastName: string;
+          email: string;
+          password: string;
+          preferences: UserData['preferences'];
+        }) => {
+          set({ isLoading: true });
+          
+          try {
+            // In a real app, this would save to a user database
+            // For now, we'll create a user session directly
+            const settings = clientDatabase.getSettings();
+            
+            const session: SessionData = {
+              id: `session-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+              userId: `user-${Date.now()}`,
+              isAdmin: false,
+              createdAt: new Date().toISOString(),
+              lastActivity: new Date().toISOString(),
+              expiresAt: new Date(Date.now() + settings.sessionTimeout).toISOString(),
+            };
+            
+            const user: UserData = {
+              id: `user-${Date.now()}`,
+              sessionId: session.id,
+              lastActivity: new Date().toISOString(),
+              preferences: userData.preferences,
+            };
+            
+            clientDatabase.saveCurrentSession(session);
+            clientDatabase.saveCurrentUser(user);
+            
+            set({ 
+              isUserAuthenticated: true,
+              isAdminAuthenticated: false,
+              currentSession: session,
+              currentUser: user,
+              isLoading: false 
+            });
+            return true;
+          } catch (error) {
+            console.error('User registration error:', error);
+            set({ isLoading: false });
+            return false;
+          }
+        },
+
+        createUser: (preferences: UserData['preferences']) => {
+          try {
+            const settings = clientDatabase.getSettings();
+            
+            const session: SessionData = {
+              id: `session-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+              userId: `guest-${Date.now()}`,
+              isAdmin: false,
+              createdAt: new Date().toISOString(),
+              lastActivity: new Date().toISOString(),
+              expiresAt: new Date(Date.now() + settings.sessionTimeout).toISOString(),
+            };
+            
+            const user: UserData = {
+              id: `guest-${Date.now()}`,
+              sessionId: session.id,
+              lastActivity: new Date().toISOString(),
+              preferences,
+            };
+            
+            clientDatabase.saveCurrentSession(session);
+            clientDatabase.saveCurrentUser(user);
+            
+            set({ 
+              isUserAuthenticated: true,
+              isAdminAuthenticated: false,
+              currentSession: session,
+              currentUser: user,
+            });
+            return true;
+          } catch (error) {
+            console.error('Guest user creation error:', error);
+            return false;
+          }
+        },
+
         logout: () => {
           clientDatabase.clearSession();
           set({ 
-            isAdminAuthenticated: false, 
+            isAdminAuthenticated: false,
+            isUserAuthenticated: false,
             currentSession: null, 
             currentUser: null,
             previewAsUser: false,
             isAdminPanelOpen: false,
+          });
+        },
+
+        logoutUser: () => {
+          clientDatabase.clearSession();
+          set({ 
+            isUserAuthenticated: false,
+            currentSession: null, 
+            currentUser: null,
           });
         },
 
@@ -301,6 +460,7 @@ export const useAdminStore = create<AdminState>()(
         models: state.models,
         settings: state.settings,
         isAdminAuthenticated: state.isAdminAuthenticated,
+        isUserAuthenticated: state.isUserAuthenticated,
         currentSession: state.currentSession,
         currentUser: state.currentUser,
       }),

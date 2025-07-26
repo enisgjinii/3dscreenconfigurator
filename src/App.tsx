@@ -1,117 +1,13 @@
-import { useRef, Suspense, useEffect } from 'react';
+import React, { useRef, useEffect } from 'react';
+import { Box, Paper, CssBaseline, ThemeProvider, createTheme } from '@mui/material';
 import { Canvas } from '@react-three/fiber';
-import { useGLTF, Environment, OrbitControls } from '@react-three/drei';
-import * as THREE from 'three';
-import { 
-  Box, 
-  Paper, 
-  IconButton, 
-  Typography,
-  CircularProgress,
-  Chip,
-  ThemeProvider,
-  createTheme,
-  CssBaseline
-} from '@mui/material';
-import { 
-  Visibility, 
-  VisibilityOff,
-  CheckCircle
-} from '@mui/icons-material';
-import { Header } from '@/components/Header';
-import { Sidebar } from '@/components/Sidebar';
-import useStore from '@/store/useStore';
-import { useAdminStore } from '@/store/adminStore';
-
-
-// Advanced Screen Model Component
-function ScreenModel() {
-  const { selectedModel, texture, imageRotation, imageScale, brightness, contrast, saturation } = useStore();
-  const { modelPath } = selectedModel;
-  const { scene } = useGLTF(modelPath);
-  const clonedScene = scene.clone();
-
-  useEffect(() => {
-    clonedScene.traverse((child) => {
-      if (child instanceof THREE.Mesh && child.material) {
-        if (Array.isArray(child.material)) {
-          child.material.forEach(mat => {
-            if (mat instanceof THREE.MeshStandardMaterial) {
-              if (texture) {
-                mat.map = texture;
-                mat.map.rotation = imageRotation * (Math.PI / 180);
-                mat.map.flipY = false;
-                mat.onBeforeCompile = (shader) => {
-                  shader.uniforms.brightness = { value: brightness };
-                  shader.uniforms.contrast = { value: contrast };
-                  shader.uniforms.saturation = { value: saturation };
-                  shader.fragmentShader = `
-                    uniform float brightness;
-                    uniform float contrast;
-                    uniform float saturation;
-                    ${shader.fragmentShader}
-                  `.replace(
-                    'gl_FragColor = vec4( outgoingLight, diffuseColor.a );',
-                    `
-                    vec3 finalColor = outgoingLight;
-                    finalColor = (finalColor - 0.5) * contrast + 0.5;
-                    finalColor += brightness - 1.0;
-                    vec3 gray = vec3(dot(finalColor, vec3(0.299, 0.587, 0.114)));
-                    finalColor = mix(gray, finalColor, saturation);
-                    gl_FragColor = vec4(finalColor, diffuseColor.a);
-                    `
-                  );
-                };
-              } else {
-                mat.map = null;
-              }
-              mat.needsUpdate = true;
-            }
-          });
-        } else if (child.material instanceof THREE.MeshStandardMaterial) {
-          if (texture) {
-            child.material.map = texture;
-            child.material.map.rotation = imageRotation * (Math.PI / 180);
-            child.material.map.flipY = false;
-            child.material.onBeforeCompile = (shader) => {
-              shader.uniforms.brightness = { value: brightness };
-              shader.uniforms.contrast = { value: contrast };
-              shader.uniforms.saturation = { value: saturation };
-              shader.fragmentShader = `
-                uniform float brightness;
-                uniform float contrast;
-                uniform float saturation;
-                ${shader.fragmentShader}
-              `.replace(
-                'gl_FragColor = vec4( outgoingLight, diffuseColor.a );',
-                `
-                vec3 finalColor = outgoingLight;
-                finalColor = (finalColor - 0.5) * contrast + 0.5;
-                finalColor += brightness - 1.0;
-                vec3 gray = vec3(dot(finalColor, vec3(0.299, 0.587, 0.114)));
-                finalColor = mix(gray, finalColor, saturation);
-                gl_FragColor = vec4(finalColor, diffuseColor.a);
-                `
-              );
-            };
-          } else {
-            child.material.map = null;
-          }
-          child.material.needsUpdate = true;
-        }
-      }
-    });
-  }, [texture, imageRotation, clonedScene, brightness, contrast, saturation]);
-
-  return (
-    <primitive 
-      object={clonedScene} 
-      scale={[imageScale, imageScale, imageScale]} 
-      position={[0, 0, 0]} 
-      rotation={[0, 0, 0]}
-    />
-  );
-}
+import { Environment, OrbitControls } from '@react-three/drei';
+import { Suspense } from 'react';
+import { Sidebar } from './components/Sidebar';
+import { Header } from './components/Header';
+import { ScreenModel } from './components/ScreenModel';
+import useStore from './store/useStore';
+import { useAdminStore } from './store/adminStore';
 
 function isAdminView() {
   if (typeof window === 'undefined') return false;
@@ -133,7 +29,13 @@ function App() {
     getAllowCameraControls,
   } = useStore();
 
-  const { settings, previewAsUser } = useAdminStore();
+  const { 
+    settings, 
+    previewAsUser, 
+    isAdminAuthenticated,
+    isUserAuthenticated 
+  } = useAdminStore();
+  
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const theme = createTheme({
     palette: {
@@ -142,12 +44,18 @@ function App() {
       secondary: { main: '#dc004e' },
     },
   });
-  const admin = isAdminView();
+  
+  const isAdminMode = isAdminView() || isAdminAuthenticated;
+  const isUserMode = isUserAuthenticated && !isAdminAuthenticated;
 
   // Camera controls logic
   const allowCameraControls = selectedModel && getAllowCameraControls(selectedModel.value);
-  const showCameraControls = (!admin && allowCameraControls && showControls) || (admin && previewAsUser && allowCameraControls && showControls);
-  const showCameraToggle = (!admin && allowCameraControls) || (admin && previewAsUser && allowCameraControls);
+  const showCameraControls = (!isAdminMode && allowCameraControls && showControls) || 
+                            (isAdminMode && previewAsUser && allowCameraControls && showControls) ||
+                            (isAdminMode && !previewAsUser); // Admin can always control camera
+  const showCameraToggle = (!isAdminMode && allowCameraControls) || 
+                          (isAdminMode && previewAsUser && allowCameraControls) ||
+                          (isAdminMode && !previewAsUser);
 
   // Validate image dimensions on upload
   useEffect(() => {
@@ -176,18 +84,33 @@ function App() {
     <ThemeProvider theme={theme}>
       <CssBaseline />
       <Box sx={{ display: 'flex', height: '100vh', bgcolor: 'background.default' }}>
+        {/* Sidebar - Always visible for users, enhanced for admins */}
         <Sidebar />
+        
+        {/* Main Content Area */}
         <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
-          <Header onToggleTheme={toggleTheme} isDark={isDark} />
-          <Box sx={{ flex: 1, p: 2, position: 'relative' }}>
+          {/* Header - Only show for admins or when needed */}
+          {(isAdminMode || isUserMode) && (
+            <Header onToggleTheme={toggleTheme} isDark={isDark} />
+          )}
+          
+          {/* 3D Canvas Area */}
+          <Box sx={{ 
+            flex: 1, 
+            p: isAdminMode ? 2 : 0, 
+            position: 'relative',
+            bgcolor: isAdminMode ? 'background.paper' : 'transparent'
+          }}>
             <Paper 
-              elevation={3} 
+              elevation={isAdminMode ? 3 : 0} 
               sx={{ 
                 width: '100%', 
                 height: '100%', 
                 position: 'relative',
                 overflow: 'hidden',
-                borderRadius: 2
+                borderRadius: isAdminMode ? 2 : 0,
+                border: isAdminMode ? '1px solid' : 'none',
+                borderColor: 'divider'
               }}
             >
               <Canvas 
@@ -202,20 +125,83 @@ function App() {
                   <directionalLight position={[5, 5, 5]} intensity={1.2} />
                   <pointLight position={[-5, -5, -5]} intensity={0.8} />
                   <ScreenModel />
-                  {/* Camera controls based on admin settings, per-model, and preview-as-user */}
+                  
+                  {/* Camera controls - Enhanced for admin mode */}
                   {showCameraControls && (
                     <OrbitControls
                       enablePan={true}
                       enableZoom={true}
                       enableRotate={true}
-                      minDistance={3}
-                      maxDistance={15}
+                      minDistance={isAdminMode ? 1 : 3}
+                      maxDistance={isAdminMode ? 20 : 15}
                       maxPolarAngle={Math.PI * 0.8}
                       minPolarAngle={Math.PI * 0.2}
+                      enableDamping={isAdminMode}
+                      dampingFactor={0.05}
                     />
                   )}
                 </Suspense>
               </Canvas>
+              
+              {/* Admin Mode Overlay */}
+              {isAdminMode && (
+                <Box
+                  sx={{
+                    position: 'absolute',
+                    top: 16,
+                    right: 16,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 1,
+                    zIndex: 1000,
+                  }}
+                >
+                  {/* Admin Status Indicator */}
+                  <Paper
+                    sx={{
+                      p: 1,
+                      bgcolor: 'error.main',
+                      color: 'white',
+                      borderRadius: 1,
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 1,
+                    }}
+                  >
+                    <Box
+                      sx={{
+                        width: 8,
+                        height: 8,
+                        borderRadius: '50%',
+                        bgcolor: 'success.main',
+                        animation: 'pulse 2s infinite',
+                      }}
+                    />
+                    <Box sx={{ fontSize: '0.75rem', fontWeight: 'bold' }}>
+                      ADMIN MODE
+                    </Box>
+                  </Paper>
+                  
+                  {/* Camera Controls Toggle for Admin */}
+                  <Paper
+                    sx={{
+                      p: 1,
+                      bgcolor: 'rgba(0,0,0,0.7)',
+                      color: 'white',
+                      borderRadius: 1,
+                      cursor: 'pointer',
+                      '&:hover': { bgcolor: 'rgba(0,0,0,0.8)' },
+                    }}
+                    onClick={() => setShowControls(!showControls)}
+                  >
+                    <Box sx={{ fontSize: '0.75rem', textAlign: 'center' }}>
+                      {showControls ? 'Hide' : 'Show'} Controls
+                    </Box>
+                  </Paper>
+                </Box>
+              )}
+              
+              {/* Loading Overlay */}
               {isLoading && (
                 <Box
                   sx={{
@@ -224,56 +210,53 @@ function App() {
                     left: 0,
                     right: 0,
                     bottom: 0,
+                    bgcolor: 'rgba(0,0,0,0.5)',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    bgcolor: 'rgba(0, 0, 0, 0.7)',
-                    backdropFilter: 'blur(4px)',
-                    zIndex: 10
+                    zIndex: 1000,
                   }}
                 >
-                  <Paper sx={{ p: 3, display: 'flex', alignItems: 'center', gap: 2 }}>
-                    <CircularProgress size={24} />
-                    <Typography>Loading texture...</Typography>
-                  </Paper>
+                  <Box
+                    sx={{
+                      p: 3,
+                      bgcolor: 'background.paper',
+                      borderRadius: 2,
+                      boxShadow: 3,
+                    }}
+                  >
+                    <Box
+                      sx={{
+                        width: 40,
+                        height: 40,
+                        border: '3px solid',
+                        borderColor: 'primary.main',
+                        borderTopColor: 'transparent',
+                        borderRadius: '50%',
+                        animation: 'spin 1s linear infinite',
+                      }}
+                    />
+                  </Box>
                 </Box>
-              )}
-              {/* Camera Controls Toggle (users and preview-as-user only, if allowed) */}
-              {showCameraToggle && (
-              <IconButton
-                onClick={() => setShowControls(!showControls)}
-                sx={{
-                  position: 'absolute',
-                  top: 16,
-                  right: 16,
-                  bgcolor: 'rgba(255, 255, 255, 0.9)',
-                  backdropFilter: 'blur(4px)',
-                  '&:hover': {
-                    bgcolor: 'rgba(255, 255, 255, 1)'
-                  }
-                }}
-              >
-                {showControls ? <VisibilityOff /> : <Visibility />}
-              </IconButton>
-              )}
-              {uploadedImage && (
-                <Chip
-                  icon={<CheckCircle />}
-                  label="Texture Loaded"
-                  color="success"
-                  sx={{
-                    position: 'absolute',
-                    bottom: 16,
-                    left: 16,
-                    bgcolor: 'rgba(255, 255, 255, 0.9)',
-                    backdropFilter: 'blur(4px)'
-                  }}
-                />
               )}
             </Paper>
           </Box>
         </Box>
       </Box>
+      
+      {/* Global Styles for Animations */}
+      <style>
+        {`
+          @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+          }
+          @keyframes spin {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+          }
+        `}
+      </style>
     </ThemeProvider>
   );
 }
