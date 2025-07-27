@@ -96,12 +96,12 @@ const useStore = create<AppState>((set, get) => {
     const adminStore = useAdminStore.getState();
     const model = adminStore.models.find(m => m.value === modelValue);
     if (!model) return false;
-    // If previewAsUser, only allow if model.allowCameraControls is true and global setting is true
-    if (getPreviewAsUser()) {
-      return !!model.allowCameraControls && !!adminStore.settings.allowUserCameraControls;
-    }
-    // If not previewAsUser, admin sees all
-    return true;
+    
+    // Admin always has access
+    if (adminStore.isAdminAuthenticated) return true;
+    
+    // For users and guests, check model and global settings
+    return !!model.allowCameraControls && !!adminStore.settings.allowUserCameraControls;
   };
 
   const activeModels = getActiveModels();

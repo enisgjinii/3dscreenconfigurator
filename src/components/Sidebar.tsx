@@ -42,6 +42,13 @@ import { AdminPanel } from './AdminPanel';
 import { AdminLogin } from './AdminLogin';
 import { UserLogin } from './UserLogin';
 import { UserRegister } from './UserRegister';
+import {
+  getUserRole,
+  getDisplayName,
+  getDisplayDescription,
+  shouldShowAdminPanel,
+  getSidebarWidth,
+} from '@/lib/authUtils';
 
 export const Sidebar: React.FC = () => {
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -97,6 +104,7 @@ export const Sidebar: React.FC = () => {
   const [userMenuAnchor, setUserMenuAnchor] = useState<null | HTMLElement>(null);
 
   const activeModels = models.filter(model => model.isActive);
+  const userRole = getUserRole(isAdminAuthenticated, isUserAuthenticated, currentUser);
   const LIGHTING_PRESETS = [
     { label: 'Studio', value: 'studio' },
     { label: 'Sunset', value: 'sunset' },
@@ -141,9 +149,7 @@ export const Sidebar: React.FC = () => {
   };
 
   const getUserDisplayName = () => {
-    if (isAdminAuthenticated) return 'Admin';
-    if (currentUser?.id?.includes('guest')) return 'Guest';
-    return 'User';
+    return getDisplayName(isAdminAuthenticated, isUserAuthenticated, currentUser);
   };
 
   return (
@@ -151,7 +157,7 @@ export const Sidebar: React.FC = () => {
       <Paper
         elevation={3}
         sx={{
-          width: isAdminView ? 360 : 320,
+          width: getSidebarWidth(isAdminAuthenticated, isUserAuthenticated),
           height: '100vh',
           p: 3,
           display: 'flex',
@@ -160,8 +166,8 @@ export const Sidebar: React.FC = () => {
           overflowY: 'auto',
         }}
       >
-        {/* Admin Mode Indicator */}
-        {isAdminView && (
+        {/* User Role Indicator */}
+        {userRole.type === 'admin' && (
           <Alert severity="warning" sx={{ mb: 2 }}>
             <Typography variant="body2" fontWeight="bold">
               <AdminPanelSettings sx={{ mr: 1, verticalAlign: 'middle' }} />
@@ -172,6 +178,28 @@ export const Sidebar: React.FC = () => {
             </Typography>
           </Alert>
         )}
+        {userRole.type === 'user' && (
+          <Alert severity="info" sx={{ mb: 2 }}>
+            <Typography variant="body2" fontWeight="bold">
+              <Person sx={{ mr: 1, verticalAlign: 'middle' }} />
+              USER MODE
+            </Typography>
+            <Typography variant="caption" display="block" sx={{ mt: 0.5 }}>
+              Enhanced user experience with additional features
+            </Typography>
+          </Alert>
+        )}
+        {userRole.type === 'guest' && (
+          <Alert severity="info" sx={{ mb: 2 }}>
+            <Typography variant="body2" fontWeight="bold">
+              <Person sx={{ mr: 1, verticalAlign: 'middle' }} />
+              GUEST MODE
+            </Typography>
+            <Typography variant="caption" display="block" sx={{ mt: 0.5 }}>
+              Limited access - sign in for enhanced features
+            </Typography>
+          </Alert>
+        )}
 
         {/* User Authentication Section */}
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 2 }}>
@@ -179,19 +207,19 @@ export const Sidebar: React.FC = () => {
             <>
               <Avatar
                 sx={{ 
-                  bgcolor: isAdminAuthenticated ? 'error.main' : 'primary.main',
+                  bgcolor: userRole.type === 'admin' ? 'error.main' : 'primary.main',
                   cursor: 'pointer'
                 }}
                 onClick={handleUserMenuOpen}
               >
-                {isAdminAuthenticated ? <AdminPanelSettings /> : <Person />}
+                {userRole.type === 'admin' ? <AdminPanelSettings /> : <Person />}
               </Avatar>
               <Box sx={{ flex: 1 }}>
                 <Typography variant="subtitle2" fontWeight="bold">
                   {getUserDisplayName()}
                 </Typography>
                 <Typography variant="caption" color="text.secondary">
-                  {isAdminAuthenticated ? 'Administrator' : 'Authenticated User'}
+                  {getDisplayDescription(isAdminAuthenticated, isUserAuthenticated, currentUser)}
                 </Typography>
               </Box>
               <IconButton size="small" onClick={handleUserMenuOpen}>
@@ -208,7 +236,7 @@ export const Sidebar: React.FC = () => {
                   Guest User
                 </Typography>
                 <Typography variant="caption" color="text.secondary">
-                  Sign in for personalized experience
+                  Sign in for enhanced features
                 </Typography>
               </Box>
               <Button
@@ -309,7 +337,7 @@ export const Sidebar: React.FC = () => {
         <Box>
           <Typography variant="h6" gutterBottom>
             Select Model
-            {isAdminView && (
+            {userRole.type === 'admin' && (
               <Chip 
                 label={`${activeModels.length} active`} 
                 size="small" 
@@ -337,24 +365,47 @@ export const Sidebar: React.FC = () => {
               Required: {selectedModel.requiredDimensions.width}×{selectedModel.requiredDimensions.height}px
             </Typography>
           )}
-          {isAdminView && (
+          {userRole.type === 'admin' && (
             <Alert severity="info" sx={{ mt: 1 }}>
               <Typography variant="caption">
                 Total models: {models.length} | Active: {activeModels.length}
               </Typography>
             </Alert>
           )}
+          {userRole.type === 'guest' && (
+            <Alert severity="info" sx={{ mt: 1 }}>
+              <Typography variant="caption">
+                Sign in to access more models and features
+              </Typography>
+            </Alert>
+          )}
         </Box>
 
-        {/* Image Adjustments - Enhanced for Admin */}
+        {/* Image Adjustments - Enhanced for different user types */}
         <Box>
           <Typography variant="h6" gutterBottom>
             Image Adjustments
-            {isAdminView && (
+            {userRole.type === 'admin' && (
               <Chip 
                 label="ADMIN" 
                 size="small" 
                 color="error" 
+                sx={{ ml: 1, fontSize: '0.6rem' }} 
+              />
+            )}
+            {userRole.type === 'user' && (
+              <Chip 
+                label="USER" 
+                size="small" 
+                color="primary" 
+                sx={{ ml: 1, fontSize: '0.6rem' }} 
+              />
+            )}
+            {userRole.type === 'guest' && (
+              <Chip 
+                label="GUEST" 
+                size="small" 
+                color="default" 
                 sx={{ ml: 1, fontSize: '0.6rem' }} 
               />
             )}
@@ -420,15 +471,31 @@ export const Sidebar: React.FC = () => {
           </Box>
         </Box>
 
-        {/* Lighting and Export - Enhanced for Admin */}
+        {/* Lighting and Export - Enhanced for different user types */}
         <Box>
           <Typography variant="h6" gutterBottom>
             Lighting & Export
-            {isAdminView && (
+            {userRole.type === 'admin' && (
               <Chip 
                 label="ADMIN" 
                 size="small" 
                 color="error" 
+                sx={{ ml: 1, fontSize: '0.6rem' }} 
+              />
+            )}
+            {userRole.type === 'user' && (
+              <Chip 
+                label="USER" 
+                size="small" 
+                color="primary" 
+                sx={{ ml: 1, fontSize: '0.6rem' }} 
+              />
+            )}
+            {userRole.type === 'guest' && (
+              <Chip 
+                label="GUEST" 
+                size="small" 
+                color="default" 
                 sx={{ ml: 1, fontSize: '0.6rem' }} 
               />
             )}
@@ -477,15 +544,31 @@ export const Sidebar: React.FC = () => {
           </Box>
         </Box>
 
-        {/* History Controls - Enhanced for Admin */}
+        {/* History Controls - Enhanced for different user types */}
         <Box>
           <Typography variant="h6" gutterBottom>
             History
-            {isAdminView && (
+            {userRole.type === 'admin' && (
               <Chip 
                 label="ADMIN" 
                 size="small" 
                 color="error" 
+                sx={{ ml: 1, fontSize: '0.6rem' }} 
+              />
+            )}
+            {userRole.type === 'user' && (
+              <Chip 
+                label="USER" 
+                size="small" 
+                color="primary" 
+                sx={{ ml: 1, fontSize: '0.6rem' }} 
+              />
+            )}
+            {userRole.type === 'guest' && (
+              <Chip 
+                label="GUEST" 
+                size="small" 
+                color="default" 
                 sx={{ ml: 1, fontSize: '0.6rem' }} 
               />
             )}
@@ -526,18 +609,29 @@ export const Sidebar: React.FC = () => {
             </Button>
           )}
           
-          <Button
-            startIcon={<Download />}
-            variant="contained"
-            color="primary"
-            onClick={() => handleDownload(document.querySelector('canvas'))}
-            disabled={isLoading}
-          >
-            Download Render
-          </Button>
+          {userRole.permissions.canExportRenders ? (
+            <Button
+              startIcon={<Download />}
+              variant="contained"
+              color="primary"
+              onClick={() => handleDownload(document.querySelector('canvas'))}
+              disabled={isLoading}
+            >
+              Download Render
+            </Button>
+          ) : (
+            <Button
+              startIcon={<Download />}
+              variant="outlined"
+              color="primary"
+              disabled={true}
+            >
+              Sign in to Export
+            </Button>
+          )}
 
           {/* Admin Login Button - Only show if not in admin mode */}
-          {!isAdminView && (
+          {!isAdminView && userRole.type === 'admin' && (
             <Button
               startIcon={<AdminPanelSettings />}
               variant="outlined"
@@ -547,13 +641,31 @@ export const Sidebar: React.FC = () => {
             </Button>
           )}
 
-          {/* Admin Mode Info */}
-          {isAdminView && (
+          {/* User Role Info */}
+          {userRole.type === 'admin' && (
             <Alert severity="info" sx={{ mt: 2 }}>
               <Typography variant="body2">
-                <strong>Admin Mode:</strong> Access via URL parameter ?admin=1
+                <strong>Admin Mode:</strong> Full access to all features
                 <br />
-                Full camera controls and enhanced features available.
+                Camera controls, model management, and advanced settings available.
+              </Typography>
+            </Alert>
+          )}
+          {userRole.type === 'user' && (
+            <Alert severity="info" sx={{ mt: 2 }}>
+              <Typography variant="body2">
+                <strong>User Mode:</strong> Enhanced experience
+                <br />
+                Camera controls and export features available.
+              </Typography>
+            </Alert>
+          )}
+          {userRole.type === 'guest' && (
+            <Alert severity="info" sx={{ mt: 2 }}>
+              <Typography variant="body2">
+                <strong>Guest Mode:</strong> Limited access
+                <br />
+                Sign in for camera controls, export, and advanced features.
               </Typography>
             </Alert>
           )}

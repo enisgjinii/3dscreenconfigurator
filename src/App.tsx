@@ -5,8 +5,17 @@ import { OrbitControls } from '@react-three/drei';
 import { Suspense } from 'react';
 import { Sidebar } from './components/Sidebar';
 import { Header } from './components/Header';
+import { ScreenModel } from './components/ScreenModel';
 import useStore from './store/useStore';
 import { useAdminStore } from './store/adminStore';
+import {
+  shouldShowHeader,
+  canUseCameraControls,
+  getCanvasPadding,
+  getCanvasBackground,
+  getCanvasElevation,
+  getCameraConstraints,
+} from './lib/authUtils';
 
 function isAdminView() {
   if (typeof window === 'undefined') return false;
@@ -47,14 +56,16 @@ function App() {
   const isAdminMode = isAdminView() || isAdminAuthenticated;
   const isUserMode = isUserAuthenticated && !isAdminAuthenticated;
 
-  // Camera controls logic
+  // Camera controls logic using new auth utilities
   const allowCameraControls = selectedModel && getAllowCameraControls(selectedModel.value);
-  const showCameraControls = (!isAdminMode && allowCameraControls && showControls) || 
-                            (isAdminMode && previewAsUser && allowCameraControls && showControls) ||
-                            (isAdminMode && !previewAsUser); // Admin can always control camera
-  const showCameraToggle = (!isAdminMode && allowCameraControls) || 
-                          (isAdminMode && previewAsUser && allowCameraControls) ||
-                          (isAdminMode && !previewAsUser);
+  const canUseControls = canUseCameraControls(
+    isAdminAuthenticated,
+    isUserAuthenticated,
+    allowCameraControls,
+    settings.allowUserCameraControls
+  );
+  const showCameraControls = canUseControls && showControls;
+  const showCameraToggle = canUseControls;
 
   // Validate image dimensions on upload
   useEffect(() => {
@@ -126,20 +137,20 @@ function App() {
         
         {/* Main Content Area */}
         <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
-          {/* Header - Only show for admins or when needed */}
-          {(isAdminMode || isUserMode) && (
+          {/* Header - Only show for authenticated users */}
+          {shouldShowHeader(isAdminAuthenticated, isUserAuthenticated) && (
             <Header onToggleTheme={toggleTheme} isDark={isDark} />
           )}
           
           {/* 3D Canvas Area */}
           <Box sx={{ 
             flex: 1, 
-            p: isAdminMode ? 2 : 0, 
+            p: getCanvasPadding(isAdminAuthenticated, isUserAuthenticated), 
             position: 'relative',
-            bgcolor: isAdminMode ? 'background.paper' : 'transparent'
+            bgcolor: getCanvasBackground(isAdminAuthenticated, isUserAuthenticated)
           }}>
             <Paper 
-              elevation={isAdminMode ? 3 : 0} 
+              elevation={getCanvasElevation(isAdminAuthenticated, isUserAuthenticated)} 
               sx={{ 
                 width: '100%', 
                 height: '100%', 
@@ -174,25 +185,17 @@ function App() {
                   />
                   
                   {/* 3D Model will be rendered here */}
-                  {selectedModel && (
-                    <mesh>
-                      <boxGeometry args={[1, 1, 1]} />
-                      <meshStandardMaterial color="gray" />
-                    </mesh>
-                  )}
+                  {selectedModel && <ScreenModel />}
                   
-                  {/* Camera controls - Enhanced for admin mode */}
+                  {/* Camera controls - Enhanced for different user types */}
                   {showCameraControls && (
                     <OrbitControls
                       enablePan={true}
                       enableZoom={true}
                       enableRotate={true}
-                      minDistance={isAdminMode ? 1 : 3}
-                      maxDistance={isAdminMode ? 20 : 15}
+                      {...getCameraConstraints(isAdminAuthenticated, isUserAuthenticated)}
                       maxPolarAngle={Math.PI * 0.8}
                       minPolarAngle={Math.PI * 0.2}
-                      enableDamping={isAdminMode}
-                      dampingFactor={0.05}
                     />
                   )}
                 </Suspense>

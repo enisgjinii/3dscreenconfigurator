@@ -1,96 +1,203 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import useStore from '@/store/useStore';
 
 export function ScreenModel() {
   const { selectedModel, texture, imageRotation, imageScale, brightness, contrast, saturation } = useStore();
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [loadAttempts, setLoadAttempts] = useState(0);
+  const [modelLoaded, setModelLoaded] = useState(false);
   
-  if (!selectedModel) return null;
+  // Reset loading state when selectedModel changes
+  useEffect(() => {
+    if (selectedModel) {
+      setIsLoading(true);
+      setError(null);
+      setLoadAttempts(prev => prev + 1);
+      
+      // Add a timeout to handle loading issues
+      const timeout = setTimeout(() => {
+        if (isLoading) {
+          console.warn('Model loading timeout');
+          setError('Model loading timeout');
+          setIsLoading(false);
+        }
+      }, 30000); // 30 second timeout
+      
+      return () => clearTimeout(timeout);
+    }
+  }, [selectedModel, isLoading]);
+  
+  if (!selectedModel) {
+    return (
+      <mesh>
+        <boxGeometry args={[1, 1, 1]} />
+        <meshStandardMaterial color="purple" />
+      </mesh>
+    );
+  }
   
   const { modelPath } = selectedModel;
-  const gltf = useGLTF(modelPath);
-  const scene = Array.isArray(gltf) ? gltf[0].scene : gltf.scene;
-  const clonedScene = scene.clone();
-
-  useEffect(() => {
-    clonedScene.traverse((child: THREE.Object3D) => {
-      if (child instanceof THREE.Mesh && child.material) {
-        if (Array.isArray(child.material)) {
-          child.material.forEach(mat => {
-            if (mat instanceof THREE.MeshStandardMaterial) {
-              if (texture) {
-                mat.map = texture;
-                mat.map.rotation = imageRotation * (Math.PI / 180);
-                mat.map.flipY = false;
-                mat.onBeforeCompile = (shader) => {
-                  shader.uniforms.brightness = { value: brightness };
-                  shader.uniforms.contrast = { value: contrast };
-                  shader.uniforms.saturation = { value: saturation };
-                  shader.fragmentShader = `
-                    uniform float brightness;
-                    uniform float contrast;
-                    uniform float saturation;
-                    ${shader.fragmentShader}
-                  `.replace(
-                    'gl_FragColor = vec4( outgoingLight, diffuseColor.a );',
-                    `
-                    vec3 finalColor = outgoingLight;
-                    finalColor = (finalColor - 0.5) * contrast + 0.5;
-                    finalColor += brightness - 1.0;
-                    vec3 gray = vec3(dot(finalColor, vec3(0.299, 0.587, 0.114)));
-                    finalColor = mix(gray, finalColor, saturation);
-                    gl_FragColor = vec4(finalColor, diffuseColor.a);
-                    `
-                  );
-                };
-              } else {
-                mat.map = null;
-              }
-              mat.needsUpdate = true;
-            }
-          });
-        } else if (child.material instanceof THREE.MeshStandardMaterial) {
-          if (texture) {
-            child.material.map = texture;
-            child.material.map.rotation = imageRotation * (Math.PI / 180);
-            child.material.map.flipY = false;
-            child.material.onBeforeCompile = (shader) => {
-              shader.uniforms.brightness = { value: brightness };
-              shader.uniforms.contrast = { value: contrast };
-              shader.uniforms.saturation = { value: saturation };
-              shader.fragmentShader = `
-                uniform float brightness;
-                uniform float contrast;
-                uniform float saturation;
-                ${shader.fragmentShader}
-              `.replace(
-                'gl_FragColor = vec4( outgoingLight, diffuseColor.a );',
-                `
-                vec3 finalColor = outgoingLight;
-                finalColor = (finalColor - 0.5) * contrast + 0.5;
-                finalColor += brightness - 1.0;
-                vec3 gray = vec3(dot(finalColor, vec3(0.299, 0.587, 0.114)));
-                finalColor = mix(gray, finalColor, saturation);
-                gl_FragColor = vec4(finalColor, diffuseColor.a);
-                `
-              );
-            };
-          } else {
-            child.material.map = null;
-          }
-          child.material.needsUpdate = true;
-        }
+  
+  try {
+    console.log('Attempting to load model from path:', modelPath);
+    
+    // Try to load the model
+    const gltf = useGLTF(modelPath);
+    console.log('GLTF loaded:', gltf);
+    
+    // Set loading to false when model is loaded
+    useEffect(() => {
+      const scene = Array.isArray(gltf) ? gltf[0]?.scene : gltf?.scene;
+      if (gltf && scene) {
+        console.log('Model loaded successfully, setting loading to false');
+        setIsLoading(false);
+        setError(null);
+        setModelLoaded(true);
       }
-    });
-  }, [texture, imageRotation, clonedScene, brightness, contrast, saturation]);
+    }, [gltf]);
+    
+    // Check if GLTF is still loading
+    if (!gltf) {
+      console.log('GLTF is still loading...');
+      return (
+        <mesh>
+          <boxGeometry args={[1, 1, 1]} />
+          <meshStandardMaterial color="blue" />
+        </mesh>
+      );
+    }
+    
+    // Extract scene from GLTF
+    const scene = Array.isArray(gltf) ? gltf[0]?.scene : gltf?.scene;
+    console.log('Scene extracted:', scene);
+    
+    if (!scene) {
+      console.error('Scene is null or undefined');
+      setError('Failed to extract scene from GLTF');
+      return (
+        <mesh>
+          <boxGeometry args={[1, 1, 1]} />
+          <meshStandardMaterial color="yellow" />
+        </mesh>
+      );
+    }
+    
+    console.log('Model loaded successfully! Scene:', scene);
+    
+    const clonedScene = scene.clone();
 
-  return (
-    <primitive 
-      object={clonedScene} 
-      scale={[imageScale, imageScale, imageScale]} 
-      position={[0, 0, 0]} 
-      rotation={[0, 0, 0]}
-    />
-  );
-} 
+    useEffect(() => {
+      clonedScene.traverse((child: THREE.Object3D) => {
+        if (child instanceof THREE.Mesh && child.material) {
+          if (Array.isArray(child.material)) {
+            child.material.forEach(mat => {
+              if (mat instanceof THREE.MeshStandardMaterial) {
+                if (texture) {
+                  mat.map = texture;
+                  mat.map.rotation = imageRotation * (Math.PI / 180);
+                  mat.map.flipY = false;
+                  mat.onBeforeCompile = (shader) => {
+                    shader.uniforms.brightness = { value: brightness };
+                    shader.uniforms.contrast = { value: contrast };
+                    shader.uniforms.saturation = { value: saturation };
+                    shader.fragmentShader = `
+                      uniform float brightness;
+                      uniform float contrast;
+                      uniform float saturation;
+                      ${shader.fragmentShader}
+                    `.replace(
+                      'gl_FragColor = vec4( outgoingLight, diffuseColor.a );',
+                      `
+                      vec3 finalColor = outgoingLight;
+                      finalColor = (finalColor - 0.5) * contrast + 0.5;
+                      finalColor += brightness - 1.0;
+                      vec3 gray = vec3(dot(finalColor, vec3(0.299, 0.587, 0.114)));
+                      finalColor = mix(gray, finalColor, saturation);
+                      gl_FragColor = vec4(finalColor, diffuseColor.a);
+                      `
+                    );
+                  };
+                } else {
+                  mat.map = null;
+                }
+                mat.needsUpdate = true;
+              }
+            });
+          } else if (child.material instanceof THREE.MeshStandardMaterial) {
+            if (texture) {
+              child.material.map = texture;
+              child.material.map.rotation = imageRotation * (Math.PI / 180);
+              child.material.map.flipY = false;
+              child.material.onBeforeCompile = (shader) => {
+                shader.uniforms.brightness = { value: brightness };
+                shader.uniforms.contrast = { value: contrast };
+                shader.uniforms.saturation = { value: saturation };
+                shader.fragmentShader = `
+                  uniform float brightness;
+                  uniform float contrast;
+                  uniform float saturation;
+                  ${shader.fragmentShader}
+                `.replace(
+                  'gl_FragColor = vec4( outgoingLight, diffuseColor.a );',
+                  `
+                  vec3 finalColor = outgoingLight;
+                  finalColor = (finalColor - 0.5) * contrast + 0.5;
+                  finalColor += brightness - 1.0;
+                  vec3 gray = vec3(dot(finalColor, vec3(0.299, 0.587, 0.114)));
+                  finalColor = mix(gray, finalColor, saturation);
+                  gl_FragColor = vec4(finalColor, diffuseColor.a);
+                  `
+                );
+              };
+            } else {
+              child.material.map = null;
+            }
+            child.material.needsUpdate = true;
+          }
+        }
+      });
+    }, [texture, imageRotation, clonedScene, brightness, contrast, saturation]);
+
+    return (
+      <>
+        {isLoading && !modelLoaded && (
+          <mesh>
+            <boxGeometry args={[1, 1, 1]} />
+            <meshStandardMaterial color="blue" />
+          </mesh>
+        )}
+        {error && (
+          <mesh>
+            <boxGeometry args={[1, 1, 1]} />
+            <meshStandardMaterial color="red" />
+          </mesh>
+        )}
+        {modelLoaded && !error && (
+          <primitive 
+            object={clonedScene} 
+            scale={[imageScale, imageScale, imageScale]} 
+            position={[0, 0, 0]} 
+            rotation={[0, 0, 0]}
+          />
+        )}
+      </>
+    );
+  } catch (error) {
+    console.error('Error loading 3D model:', error);
+    setError(error instanceof Error ? error.message : 'Unknown error loading model');
+    return (
+      <mesh>
+        <boxGeometry args={[1, 1, 1]} />
+        <meshStandardMaterial color="red" />
+      </mesh>
+    );
+  }
+}
+
+// Preload the models to avoid loading delays
+useGLTF.preload('/Screen.glb');
+useGLTF.preload('/Table-stand.glb');
+useGLTF.preload('/Banner1.glb'); 
