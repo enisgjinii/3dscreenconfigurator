@@ -15,6 +15,7 @@ export interface UserRole {
 export const getUserRole = (
   isAdminAuthenticated: boolean,
   isUserAuthenticated: boolean,
+  isGuestUser: boolean,
   currentUser: any
 ): UserRole => {
   if (isAdminAuthenticated) {
@@ -32,7 +33,7 @@ export const getUserRole = (
     };
   }
 
-  if (isUserAuthenticated) {
+  if (isUserAuthenticated && !isGuestUser) {
     return {
       type: 'user',
       permissions: {
@@ -65,33 +66,39 @@ export const getUserRole = (
 export const getDisplayName = (
   isAdminAuthenticated: boolean,
   isUserAuthenticated: boolean,
+  isGuestUser: boolean,
   currentUser: any
 ): string => {
   if (isAdminAuthenticated) return 'Administrator';
-  if (isUserAuthenticated) return 'Authenticated User';
+  if (isUserAuthenticated && !isGuestUser) return 'Authenticated User';
+  if (isGuestUser) return 'Guest User';
   return 'Guest User';
 };
 
 export const getDisplayDescription = (
   isAdminAuthenticated: boolean,
   isUserAuthenticated: boolean,
+  isGuestUser: boolean,
   currentUser: any
 ): string => {
   if (isAdminAuthenticated) return 'Full access to all features';
-  if (isUserAuthenticated) return 'Enhanced user experience';
+  if (isUserAuthenticated && !isGuestUser) return 'Enhanced user experience';
+  if (isGuestUser) return 'Limited access - sign in for more features';
   return 'Limited access - sign in for more features';
 };
 
 export const shouldShowHeader = (
   isAdminAuthenticated: boolean,
-  isUserAuthenticated: boolean
+  isUserAuthenticated: boolean,
+  isGuestUser: boolean
 ): boolean => {
   return isAdminAuthenticated || isUserAuthenticated;
 };
 
 export const shouldShowAdminPanel = (
   isAdminAuthenticated: boolean,
-  isUserAuthenticated: boolean
+  isUserAuthenticated: boolean,
+  isGuestUser: boolean
 ): boolean => {
   return isAdminAuthenticated;
 };
@@ -99,26 +106,29 @@ export const shouldShowAdminPanel = (
 export const canUseCameraControls = (
   isAdminAuthenticated: boolean,
   isUserAuthenticated: boolean,
+  isGuestUser: boolean,
   modelAllowsControls: boolean,
   globalSetting: boolean
 ): boolean => {
   if (isAdminAuthenticated) return true; // Admin always has access
-  if (isUserAuthenticated) return modelAllowsControls && globalSetting;
+  if (isUserAuthenticated && !isGuestUser) return modelAllowsControls && globalSetting;
   return false; // Guests cannot use camera controls
 };
 
 export const getSidebarWidth = (
   isAdminAuthenticated: boolean,
-  isUserAuthenticated: boolean
+  isUserAuthenticated: boolean,
+  isGuestUser: boolean
 ): number => {
   if (isAdminAuthenticated) return 360;
-  if (isUserAuthenticated) return 340;
+  if (isUserAuthenticated && !isGuestUser) return 340;
   return 320;
 };
 
 export const getCanvasPadding = (
   isAdminAuthenticated: boolean,
-  isUserAuthenticated: boolean
+  isUserAuthenticated: boolean,
+  isGuestUser: boolean
 ): number => {
   if (isAdminAuthenticated) return 2;
   return 0;
@@ -126,7 +136,8 @@ export const getCanvasPadding = (
 
 export const getCanvasBackground = (
   isAdminAuthenticated: boolean,
-  isUserAuthenticated: boolean
+  isUserAuthenticated: boolean,
+  isGuestUser: boolean
 ): string => {
   if (isAdminAuthenticated) return 'background.paper';
   return 'transparent';
@@ -134,7 +145,8 @@ export const getCanvasBackground = (
 
 export const getCanvasElevation = (
   isAdminAuthenticated: boolean,
-  isUserAuthenticated: boolean
+  isUserAuthenticated: boolean,
+  isGuestUser: boolean
 ): number => {
   if (isAdminAuthenticated) return 3;
   return 0;
@@ -142,7 +154,8 @@ export const getCanvasElevation = (
 
 export const getCameraConstraints = (
   isAdminAuthenticated: boolean,
-  isUserAuthenticated: boolean
+  isUserAuthenticated: boolean,
+  isGuestUser: boolean
 ): {
   minDistance: number;
   maxDistance: number;
@@ -158,7 +171,7 @@ export const getCameraConstraints = (
     };
   }
   
-  if (isUserAuthenticated) {
+  if (isUserAuthenticated && !isGuestUser) {
     return {
       minDistance: 2,
       maxDistance: 15,

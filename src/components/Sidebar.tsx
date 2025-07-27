@@ -97,6 +97,7 @@ export const Sidebar: React.FC = () => {
     settings,
     isAdminAuthenticated,
     isUserAuthenticated,
+    isGuestUser,
     currentUser,
     isAdminPanelOpen,
     openAdminPanel,
@@ -127,7 +128,7 @@ export const Sidebar: React.FC = () => {
       window.removeEventListener('offline', handleOffline);
     };
   }, []);
-  const userRole = getUserRole(isAdminAuthenticated, isUserAuthenticated, currentUser);
+  const userRole = getUserRole(isAdminAuthenticated, isUserAuthenticated, isGuestUser, currentUser);
   const LIGHTING_PRESETS = [
     { label: 'Studio', value: 'studio' },
     { label: 'Sunset', value: 'sunset' },
@@ -172,7 +173,7 @@ export const Sidebar: React.FC = () => {
   };
 
   const getUserDisplayName = () => {
-    return getDisplayName(isAdminAuthenticated, isUserAuthenticated, currentUser);
+    return getDisplayName(isAdminAuthenticated, isUserAuthenticated, isGuestUser, currentUser);
   };
 
   return (
@@ -180,7 +181,7 @@ export const Sidebar: React.FC = () => {
       <Paper
         elevation={3}
         sx={{
-          width: { xs: '100%', md: getSidebarWidth(isAdminAuthenticated, isUserAuthenticated) },
+          width: { xs: '100%', md: getSidebarWidth(isAdminAuthenticated, isUserAuthenticated, isGuestUser) },
           height: { xs: 'auto', md: '100vh' },
           p: { xs: 2, sm: 3 },
           display: 'flex',
@@ -257,28 +258,34 @@ export const Sidebar: React.FC = () => {
             </Typography>
           </Box>
         </Box>
-        {userRole.type === 'user' && (
-          <Alert severity="info" sx={{ mb: 2 }}>
-            <Typography variant="body2" fontWeight="bold">
-              <Person sx={{ mr: 1, verticalAlign: 'middle' }} />
-              USER MODE
-            </Typography>
-            <Typography variant="caption" display="block" sx={{ mt: 0.5 }}>
-              Enhanced user experience with additional features
-            </Typography>
-          </Alert>
-        )}
-        {userRole.type === 'guest' && (
-          <Alert severity="info" sx={{ mb: 2 }}>
-            <Typography variant="body2" fontWeight="bold">
-              <Person sx={{ mr: 1, verticalAlign: 'middle' }} />
-              GUEST MODE
-            </Typography>
-            <Typography variant="caption" display="block" sx={{ mt: 0.5 }}>
-              Limited access - sign in for enhanced features
-            </Typography>
-          </Alert>
-        )}
+        {/* Comprehensive Status Info */}
+        <Alert severity="info" sx={{ mb: 2 }}>
+          <Typography variant="body2" fontWeight="bold" sx={{ mb: 0.5 }}>
+            {userRole.type === 'admin' && (
+              <>
+                <AdminPanelSettings sx={{ mr: 1, verticalAlign: 'middle' }} />
+                ADMIN MODE
+              </>
+            )}
+            {userRole.type === 'user' && (
+              <>
+                <Person sx={{ mr: 1, verticalAlign: 'middle' }} />
+                USER MODE
+              </>
+            )}
+            {userRole.type === 'guest' && (
+              <>
+                <Person sx={{ mr: 1, verticalAlign: 'middle' }} />
+                GUEST MODE
+              </>
+            )}
+          </Typography>
+          <Typography variant="caption" display="block">
+            {userRole.type === 'admin' && 'Full access to all features, camera controls, model management, and advanced settings.'}
+            {userRole.type === 'user' && 'Enhanced experience with camera controls and export features available.'}
+            {userRole.type === 'guest' && 'Limited access - sign in for camera controls, export, and advanced features.'}
+          </Typography>
+        </Alert>
 
         {/* User Authentication Section */}
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 2 }}>
@@ -286,7 +293,7 @@ export const Sidebar: React.FC = () => {
             <>
               <Avatar
                 sx={{ 
-                  bgcolor: userRole.type === 'admin' ? 'error.main' : 'primary.main',
+                  bgcolor: userRole.type === 'admin' ? 'error.main' : isGuestUser ? 'warning.main' : 'primary.main',
                   cursor: 'pointer'
                 }}
                 onClick={handleUserMenuOpen}
@@ -298,7 +305,7 @@ export const Sidebar: React.FC = () => {
                   {getUserDisplayName()}
                 </Typography>
                 <Typography variant="caption" color="text.secondary">
-                  {getDisplayDescription(isAdminAuthenticated, isUserAuthenticated, currentUser)}
+                  {getDisplayDescription(isAdminAuthenticated, isUserAuthenticated, isGuestUser, currentUser)}
                 </Typography>
               </Box>
               <IconButton size="small" onClick={handleUserMenuOpen}>
@@ -462,18 +469,14 @@ export const Sidebar: React.FC = () => {
             </Typography>
           )}
           {userRole.type === 'admin' && (
-            <Alert severity="info" sx={{ mt: 1 }}>
-              <Typography variant="caption">
-                Total models: {models.length} | Active: {activeModels.length}
-              </Typography>
-            </Alert>
+            <Typography variant="caption" color="text.secondary" sx={{ mt: 1, display: 'block' }}>
+              Total models: {models.length} | Active: {activeModels.length}
+            </Typography>
           )}
           {userRole.type === 'guest' && (
-            <Alert severity="info" sx={{ mt: 1 }}>
-              <Typography variant="caption">
-                Sign in to access more models and features
-              </Typography>
-            </Alert>
+            <Typography variant="caption" color="text.secondary" sx={{ mt: 1, display: 'block' }}>
+              Sign in to access more models and features
+            </Typography>
           )}
         </Box>
 
@@ -916,34 +919,7 @@ export const Sidebar: React.FC = () => {
             </Button>
           )}
 
-          {/* User Role Info */}
-          {userRole.type === 'admin' && (
-            <Alert severity="info" sx={{ mt: 2 }}>
-              <Typography variant="body2">
-                <strong>Admin Mode:</strong> Full access to all features
-                <br />
-                Camera controls, model management, and advanced settings available.
-              </Typography>
-            </Alert>
-          )}
-          {userRole.type === 'user' && (
-            <Alert severity="info" sx={{ mt: 2 }}>
-              <Typography variant="body2">
-                <strong>User Mode:</strong> Enhanced experience
-                <br />
-                Camera controls and export features available.
-              </Typography>
-            </Alert>
-          )}
-          {userRole.type === 'guest' && (
-            <Alert severity="info" sx={{ mt: 2 }}>
-              <Typography variant="body2">
-                <strong>Guest Mode:</strong> Limited access
-                <br />
-                Sign in for camera controls, export, and advanced features.
-              </Typography>
-            </Alert>
-          )}
+
         </Box>
       </Paper>
 

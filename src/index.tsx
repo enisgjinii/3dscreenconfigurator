@@ -6,6 +6,11 @@ import reportWebVitals from './reportWebVitals';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { SnackbarProvider } from 'notistack';
 
+// Font loading check
+document.fonts.ready.then(() => {
+  console.log('Fonts loaded:', document.fonts.check('1em Inter'));
+});
+
 const root = ReactDOM.createRoot(
   document.getElementById('root') as HTMLElement
 );

@@ -9,6 +9,7 @@ export interface AdminState {
   // Authentication
   isAdminAuthenticated: boolean;
   isUserAuthenticated: boolean;
+  isGuestUser: boolean;
   currentSession: SessionData | null;
   currentUser: UserData | null;
   
@@ -93,6 +94,7 @@ export const useAdminStore = create<AdminState>()(
         // Initial state
         isAdminAuthenticated: !!initialData.currentSession?.isAdmin,
         isUserAuthenticated: !!initialData.currentSession && !initialData.currentSession.isAdmin,
+        isGuestUser: false, // Initialize as false
         currentSession: initialData.currentSession,
         currentUser: initialData.currentUser,
         models: initialData.models,
@@ -141,6 +143,7 @@ export const useAdminStore = create<AdminState>()(
               set({ 
                 isAdminAuthenticated: true,
                 isUserAuthenticated: false,
+                isGuestUser: false, // Reset guest user status
                 currentSession: session,
                 currentUser: user,
                 isLoading: false 
@@ -193,6 +196,7 @@ export const useAdminStore = create<AdminState>()(
               set({ 
                 isUserAuthenticated: true,
                 isAdminAuthenticated: false,
+                isGuestUser: false, // Reset guest user status
                 currentSession: session,
                 currentUser: user,
                 isLoading: false 
@@ -245,6 +249,7 @@ export const useAdminStore = create<AdminState>()(
             set({ 
               isUserAuthenticated: true,
               isAdminAuthenticated: false,
+              isGuestUser: false, // Reset guest user status
               currentSession: session,
               currentUser: user,
               isLoading: false 
@@ -283,6 +288,7 @@ export const useAdminStore = create<AdminState>()(
             set({ 
               isUserAuthenticated: true,
               isAdminAuthenticated: false,
+              isGuestUser: true, // Set as guest user
               currentSession: session,
               currentUser: user,
             });
@@ -298,6 +304,7 @@ export const useAdminStore = create<AdminState>()(
           set({ 
             isAdminAuthenticated: false,
             isUserAuthenticated: false,
+            isGuestUser: false, // Reset guest user status
             currentSession: null, 
             currentUser: null,
             previewAsUser: false,
@@ -309,6 +316,7 @@ export const useAdminStore = create<AdminState>()(
           clientDatabase.clearSession();
           set({ 
             isUserAuthenticated: false,
+            isGuestUser: false, // Reset guest user status
             currentSession: null, 
             currentUser: null,
           });
@@ -468,6 +476,7 @@ export const useAdminStore = create<AdminState>()(
         settings: state.settings,
         isAdminAuthenticated: state.isAdminAuthenticated,
         isUserAuthenticated: state.isUserAuthenticated,
+        isGuestUser: state.isGuestUser, // Add isGuestUser to partialize
         currentSession: state.currentSession,
         currentUser: state.currentUser,
       }),

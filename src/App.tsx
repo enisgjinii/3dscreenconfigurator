@@ -100,7 +100,8 @@ function App() {
     settings, 
     previewAsUser, 
     isAdminAuthenticated,
-    isUserAuthenticated 
+    isUserAuthenticated,
+    isGuestUser
   } = useAdminStore();
   
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -109,6 +110,75 @@ function App() {
       mode: isDark ? 'dark' : 'light',
       primary: { main: '#1976d2' },
       secondary: { main: '#dc004e' },
+    },
+    typography: {
+      fontFamily: [
+        'Inter',
+        '-apple-system',
+        'BlinkMacSystemFont',
+        '"Segoe UI"',
+        'Roboto',
+        'Helvetica',
+        'Arial',
+        'sans-serif'
+      ].join(','),
+      h1: {
+        fontFamily: 'Inter, sans-serif',
+        fontWeight: 700,
+      },
+      h2: {
+        fontFamily: 'Inter, sans-serif',
+        fontWeight: 600,
+      },
+      h3: {
+        fontFamily: 'Inter, sans-serif',
+        fontWeight: 600,
+      },
+      h4: {
+        fontFamily: 'Inter, sans-serif',
+        fontWeight: 500,
+      },
+      h5: {
+        fontFamily: 'Inter, sans-serif',
+        fontWeight: 500,
+      },
+      h6: {
+        fontFamily: 'Inter, sans-serif',
+        fontWeight: 500,
+      },
+      body1: {
+        fontFamily: 'Inter, sans-serif',
+        fontWeight: 400,
+      },
+      body2: {
+        fontFamily: 'Inter, sans-serif',
+        fontWeight: 400,
+      },
+      button: {
+        fontFamily: 'Inter, sans-serif',
+        fontWeight: 500,
+        textTransform: 'none',
+      },
+      caption: {
+        fontFamily: 'Inter, sans-serif',
+        fontWeight: 400,
+      },
+      overline: {
+        fontFamily: 'Inter, sans-serif',
+        fontWeight: 500,
+      },
+    },
+    components: {
+      MuiCssBaseline: {
+        styleOverrides: {
+          body: {
+            fontFamily: 'Inter, sans-serif',
+            '-webkit-font-smoothing': 'antialiased',
+            '-moz-osx-font-smoothing': 'grayscale',
+            'text-rendering': 'optimizeLegibility',
+          },
+        },
+      },
     },
   });
   
@@ -120,6 +190,7 @@ function App() {
   const canUseControls = canUseCameraControls(
     isAdminAuthenticated,
     isUserAuthenticated,
+    isGuestUser,
     allowCameraControls,
     settings.allowUserCameraControls
   );
@@ -205,7 +276,7 @@ function App() {
       }}>
         {/* Sidebar - Responsive layout */}
         <Box sx={{ 
-          width: { xs: '100%', md: getSidebarWidth(isAdminAuthenticated, isUserAuthenticated) },
+          width: { xs: '100%', md: getSidebarWidth(isAdminAuthenticated, isUserAuthenticated, isGuestUser) },
           height: { xs: 'auto', md: '100vh' },
           order: { xs: 2, md: 1 } // Show sidebar after canvas on mobile
         }}>
@@ -220,20 +291,20 @@ function App() {
           order: { xs: 1, md: 2 } // Show canvas first on mobile
         }}>
           {/* Header - Only show for authenticated users */}
-          {shouldShowHeader(isAdminAuthenticated, isUserAuthenticated) && (
+          {shouldShowHeader(isAdminAuthenticated, isUserAuthenticated, isGuestUser) && (
             <Header onToggleTheme={toggleTheme} isDark={isDark} />
           )}
           
           {/* 3D Canvas Area */}
           <Box sx={{ 
             flex: 1, 
-            p: { xs: 1, sm: getCanvasPadding(isAdminAuthenticated, isUserAuthenticated) }, 
+            p: { xs: 1, sm: getCanvasPadding(isAdminAuthenticated, isUserAuthenticated, isGuestUser) }, 
             position: 'relative',
-            bgcolor: getCanvasBackground(isAdminAuthenticated, isUserAuthenticated),
+                          bgcolor: getCanvasBackground(isAdminAuthenticated, isUserAuthenticated, isGuestUser),
             minHeight: { xs: '60vh', md: 'auto' } // Ensure minimum height on mobile
           }}>
             <Paper 
-              elevation={getCanvasElevation(isAdminAuthenticated, isUserAuthenticated)} 
+              elevation={getCanvasElevation(isAdminAuthenticated, isUserAuthenticated, isGuestUser)} 
               sx={{ 
                 width: '100%', 
                 height: '100%', 
@@ -284,7 +355,7 @@ function App() {
                       enablePan={true}
                       enableZoom={true}
                       enableRotate={true}
-                      {...getCameraConstraints(isAdminAuthenticated, isUserAuthenticated)}
+                      {...getCameraConstraints(isAdminAuthenticated, isUserAuthenticated, isGuestUser)}
                       maxPolarAngle={Math.PI * 0.8}
                       minPolarAngle={Math.PI * 0.2}
                       enableDamping={true}
