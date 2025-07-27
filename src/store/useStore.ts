@@ -124,7 +124,7 @@ const useStore = create<AppState>((set, get) => {
     saturation: 1,
 
     // Camera and lighting state initialization
-    cameraPosition: [0, 0, 8],
+    cameraPosition: [0, 2, 8], // Head-height view
     lightingPreset: LIGHTING_PRESETS[0],
     showControls: true,
     exportFormat: EXPORT_FORMATS[0],

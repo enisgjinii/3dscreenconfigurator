@@ -35,6 +35,7 @@ import {
   VisibilityOff,
   Info,
   Warning,
+  CheckCircle,
 } from '@mui/icons-material';
 import useStore from '@/store/useStore';
 import { useAdminStore } from '@/store/adminStore';
@@ -381,125 +382,92 @@ export const Sidebar: React.FC = () => {
           )}
         </Box>
 
-        {/* Image Adjustments - Enhanced for different user types */}
-        <Box>
-          <Typography variant="h6" gutterBottom>
-            Image Adjustments
-            {userRole.type === 'admin' && (
+        {/* Image Adjustments - Admin only */}
+        {userRole.type === 'admin' && (
+          <Box>
+            <Typography variant="h6" gutterBottom>
+              Image Adjustments
               <Chip 
                 label="ADMIN" 
                 size="small" 
                 color="error" 
                 sx={{ ml: 1, fontSize: '0.6rem' }} 
               />
-            )}
-            {userRole.type === 'user' && (
-              <Chip 
-                label="USER" 
-                size="small" 
-                color="primary" 
-                sx={{ ml: 1, fontSize: '0.6rem' }} 
+            </Typography>
+            
+            <Box sx={{ mb: 2 }}>
+              <Typography gutterBottom>Rotation</Typography>
+              <Slider
+                value={imageRotation}
+                onChange={(_, value) => setImageRotation(value as number)}
+                min={0}
+                max={360}
+                valueLabelDisplay="auto"
               />
-            )}
-            {userRole.type === 'guest' && (
-              <Chip 
-                label="GUEST" 
-                size="small" 
-                color="default" 
-                sx={{ ml: 1, fontSize: '0.6rem' }} 
+            </Box>
+            
+            <Box sx={{ mb: 2 }}>
+              <Typography gutterBottom>Scale</Typography>
+              <Slider
+                value={imageScale}
+                onChange={(_, value) => setImageScale(value as number)}
+                min={0.1}
+                max={3}
+                step={0.1}
+                valueLabelDisplay="auto"
               />
-            )}
-          </Typography>
-          
-          <Box sx={{ mb: 2 }}>
-            <Typography gutterBottom>Rotation</Typography>
-            <Slider
-              value={imageRotation}
-              onChange={(_, value) => setImageRotation(value as number)}
-              min={0}
-              max={360}
-              valueLabelDisplay="auto"
-            />
+            </Box>
+            
+            <Box sx={{ mb: 2 }}>
+              <Typography gutterBottom>Brightness</Typography>
+              <Slider
+                value={brightness}
+                onChange={(_, value) => setBrightness(value as number)}
+                min={0}
+                max={2}
+                step={0.1}
+                valueLabelDisplay="auto"
+              />
+            </Box>
+            
+            <Box sx={{ mb: 2 }}>
+              <Typography gutterBottom>Contrast</Typography>
+              <Slider
+                value={contrast}
+                onChange={(_, value) => setContrast(value as number)}
+                min={0}
+                max={2}
+                step={0.1}
+                valueLabelDisplay="auto"
+              />
+            </Box>
+            
+            <Box sx={{ mb: 2 }}>
+              <Typography gutterBottom>Saturation</Typography>
+              <Slider
+                value={saturation}
+                onChange={(_, value) => setSaturation(value as number)}
+                min={0}
+                max={2}
+                step={0.1}
+                valueLabelDisplay="auto"
+              />
+            </Box>
           </Box>
-          
-          <Box sx={{ mb: 2 }}>
-            <Typography gutterBottom>Scale</Typography>
-            <Slider
-              value={imageScale}
-              onChange={(_, value) => setImageScale(value as number)}
-              min={0.1}
-              max={3}
-              step={0.1}
-              valueLabelDisplay="auto"
-            />
-          </Box>
-          
-          <Box sx={{ mb: 2 }}>
-            <Typography gutterBottom>Brightness</Typography>
-            <Slider
-              value={brightness}
-              onChange={(_, value) => setBrightness(value as number)}
-              min={0}
-              max={2}
-              step={0.1}
-              valueLabelDisplay="auto"
-            />
-          </Box>
-          
-          <Box sx={{ mb: 2 }}>
-            <Typography gutterBottom>Contrast</Typography>
-            <Slider
-              value={contrast}
-              onChange={(_, value) => setContrast(value as number)}
-              min={0}
-              max={2}
-              step={0.1}
-              valueLabelDisplay="auto"
-            />
-          </Box>
-          
-          <Box sx={{ mb: 2 }}>
-            <Typography gutterBottom>Saturation</Typography>
-            <Slider
-              value={saturation}
-              onChange={(_, value) => setSaturation(value as number)}
-              min={0}
-              max={2}
-              step={0.1}
-              valueLabelDisplay="auto"
-            />
-          </Box>
-        </Box>
+        )}
 
-        {/* Lighting and Export - Enhanced for different user types */}
-        <Box>
-          <Typography variant="h6" gutterBottom>
-            Lighting & Export
-            {userRole.type === 'admin' && (
+        {/* Lighting and Export - Admin only */}
+        {userRole.type === 'admin' && (
+          <Box>
+            <Typography variant="h6" gutterBottom>
+              Lighting & Export
               <Chip 
                 label="ADMIN" 
                 size="small" 
                 color="error" 
                 sx={{ ml: 1, fontSize: '0.6rem' }} 
               />
-            )}
-            {userRole.type === 'user' && (
-              <Chip 
-                label="USER" 
-                size="small" 
-                color="primary" 
-                sx={{ ml: 1, fontSize: '0.6rem' }} 
-              />
-            )}
-            {userRole.type === 'guest' && (
-              <Chip 
-                label="GUEST" 
-                size="small" 
-                color="default" 
-                sx={{ ml: 1, fontSize: '0.6rem' }} 
-              />
-            )}
-          </Typography>
+            </Typography>
           
           <FormControl fullWidth sx={{ mb: 2 }}>
             <InputLabel>Lighting Preset</InputLabel>
@@ -543,61 +511,66 @@ export const Sidebar: React.FC = () => {
             />
           </Box>
         </Box>
+        )}
 
-        {/* History Controls - Enhanced for different user types */}
-        <Box>
-          <Typography variant="h6" gutterBottom>
-            History
-            {userRole.type === 'admin' && (
+        {/* History Controls - Admin only */}
+        {userRole.type === 'admin' && (
+          <Box>
+            <Typography variant="h6" gutterBottom>
+              History
               <Chip 
                 label="ADMIN" 
                 size="small" 
                 color="error" 
                 sx={{ ml: 1, fontSize: '0.6rem' }} 
               />
-            )}
-            {userRole.type === 'user' && (
-              <Chip 
-                label="USER" 
-                size="small" 
-                color="primary" 
-                sx={{ ml: 1, fontSize: '0.6rem' }} 
-              />
-            )}
-            {userRole.type === 'guest' && (
-              <Chip 
-                label="GUEST" 
-                size="small" 
-                color="default" 
-                sx={{ ml: 1, fontSize: '0.6rem' }} 
-              />
-            )}
-          </Typography>
-          <Box sx={{ display: 'flex', gap: 1 }}>
-            <Button
-              variant="outlined"
-              onClick={handleUndo}
-              disabled={!canUndo()}
-              startIcon={<Undo />}
-              fullWidth
-            >
-              Undo
-            </Button>
-            <Button
-              variant="outlined"
-              onClick={handleRedo}
-              disabled={!canRedo()}
-              startIcon={<Redo />}
-              fullWidth
-            >
-              Redo
-            </Button>
+            </Typography>
+            <Box sx={{ display: 'flex', gap: 1 }}>
+              <Button
+                variant="outlined"
+                onClick={handleUndo}
+                disabled={!canUndo()}
+                startIcon={<Undo />}
+                fullWidth
+              >
+                Undo
+              </Button>
+              <Button
+                variant="outlined"
+                onClick={handleRedo}
+                disabled={!canRedo()}
+                startIcon={<Redo />}
+                fullWidth
+              >
+                Redo
+              </Button>
+            </Box>
           </Box>
-        </Box>
+        )}
 
         {/* Action Buttons */}
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, mt: 'auto' }}>
-          {uploadedImage && (
+          {/* Simple Submit button for guest/user */}
+          {userRole.type !== 'admin' && uploadedImage && (
+            <Button
+              startIcon={<CheckCircle />}
+              variant="contained"
+              color="success"
+              onClick={() => {
+                // Simple submit action for guest/user
+                import('notistack').then(({ enqueueSnackbar }) => {
+                  enqueueSnackbar('Image submitted successfully!', { variant: 'success' });
+                });
+              }}
+              disabled={isLoading}
+              fullWidth
+            >
+              Submit
+            </Button>
+          )}
+          
+          {/* Admin controls */}
+          {userRole.type === 'admin' && uploadedImage && (
             <Button
               startIcon={<Delete />}
               variant="outlined"

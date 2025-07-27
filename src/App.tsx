@@ -90,38 +90,38 @@ function App() {
     img.src = uploadedImage;
   }, [uploadedImage, selectedModel, setUploadedImage]);
 
-  // Lighting setup based on preset
+  // Lighting setup based on preset - Enhanced for brighter, more even illumination
   const getLightingSetup = () => {
     switch (lightingPreset.value) {
       case 'studio':
         return {
-          ambient: { intensity: 0.6, color: '#ffffff' },
-          directional: { intensity: 1.2, color: '#ffffff', position: [5, 5, 5] as [number, number, number] },
-          point: { intensity: 0.8, color: '#ffffff', position: [-5, -5, -5] as [number, number, number] }
+          ambient: { intensity: 0.8, color: '#ffffff' },
+          directional: { intensity: 1.5, color: '#ffffff', position: [3, 3, 3] as [number, number, number] },
+          point: { intensity: 1.0, color: '#ffffff', position: [-3, 2, -3] as [number, number, number] }
         };
       case 'sunset':
         return {
-          ambient: { intensity: 0.4, color: '#ff7f50' },
-          directional: { intensity: 1.0, color: '#ff6b35', position: [3, 2, 5] as [number, number, number] },
-          point: { intensity: 0.6, color: '#ff8c42', position: [-3, -2, -3] as [number, number, number] }
+          ambient: { intensity: 0.6, color: '#ff7f50' },
+          directional: { intensity: 1.3, color: '#ff6b35', position: [2, 2, 4] as [number, number, number] },
+          point: { intensity: 0.8, color: '#ff8c42', position: [-2, 1, -2] as [number, number, number] }
         };
       case 'night':
         return {
-          ambient: { intensity: 0.2, color: '#1a1a2e' },
-          directional: { intensity: 0.8, color: '#4a90e2', position: [2, 1, 3] as [number, number, number] },
-          point: { intensity: 0.4, color: '#7b68ee', position: [-2, -1, -2] as [number, number, number] }
+          ambient: { intensity: 0.4, color: '#1a1a2e' },
+          directional: { intensity: 1.0, color: '#4a90e2', position: [1, 1, 2] as [number, number, number] },
+          point: { intensity: 0.6, color: '#7b68ee', position: [-1, 0, -1] as [number, number, number] }
         };
       case 'dramatic':
         return {
-          ambient: { intensity: 0.3, color: '#2c2c2c' },
-          directional: { intensity: 1.5, color: '#ffffff', position: [8, 8, 8] as [number, number, number] },
-          point: { intensity: 0.5, color: '#ff4444', position: [-8, -8, -8] as [number, number, number] }
+          ambient: { intensity: 0.5, color: '#2c2c2c' },
+          directional: { intensity: 1.8, color: '#ffffff', position: [6, 6, 6] as [number, number, number] },
+          point: { intensity: 0.7, color: '#ff4444', position: [-6, -6, -6] as [number, number, number] }
         };
       default:
         return {
-          ambient: { intensity: 0.6, color: '#ffffff' },
-          directional: { intensity: 1.2, color: '#ffffff', position: [5, 5, 5] as [number, number, number] },
-          point: { intensity: 0.8, color: '#ffffff', position: [-5, -5, -5] as [number, number, number] }
+          ambient: { intensity: 0.8, color: '#ffffff' },
+          directional: { intensity: 1.5, color: '#ffffff', position: [3, 3, 3] as [number, number, number] },
+          point: { intensity: 1.0, color: '#ffffff', position: [-3, 2, -3] as [number, number, number] }
         };
     }
   };
