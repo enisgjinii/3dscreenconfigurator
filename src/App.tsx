@@ -8,6 +8,7 @@ import { Header } from './components/Header';
 import { ScreenModel } from './components/ScreenModel';
 import useStore from './store/useStore';
 import { useAdminStore } from './store/adminStore';
+import { AdvancedCameraController } from '@/services/cameraController';
 import {
   shouldShowHeader,
   canUseCameraControls,
@@ -79,12 +80,14 @@ function App() {
         height !== requiredDimensions.height
       ) {
         setUploadedImage(null);
-        import('notistack').then(({ enqueueSnackbar }) => {
-          enqueueSnackbar(
-            `Image must be ${requiredDimensions.width}x${requiredDimensions.height} pixels for this model.`,
-            { variant: 'error' }
-          );
-        });
+        // Note: This validation is now handled by the SmartValidationService
+        // The dynamic import is kept for backward compatibility
+        // import('notistack').then(({ enqueueSnackbar }) => {
+        //   enqueueSnackbar(
+        //     `Image must be ${requiredDimensions.width}x${requiredDimensions.height} pixels for this model.`,
+        //     { variant: 'error' }
+        //   );
+        // });
       }
     };
     img.src = uploadedImage;

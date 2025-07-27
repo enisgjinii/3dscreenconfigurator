@@ -18,6 +18,7 @@ import {
   ListItemText,
   Chip,
   Alert,
+  LinearProgress,
 } from '@mui/material';
 import {
   Undo,
@@ -43,6 +44,7 @@ import { AdminPanel } from './AdminPanel';
 import { AdminLogin } from './AdminLogin';
 import { UserLogin } from './UserLogin';
 import { UserRegister } from './UserRegister';
+import { AdvancedFeatures } from './AdvancedFeatures';
 import {
   getUserRole,
   getDisplayName,
@@ -545,6 +547,32 @@ export const Sidebar: React.FC = () => {
                 Redo
               </Button>
             </Box>
+          </Box>
+        )}
+
+        {/* Advanced Features - Admin only */}
+        {userRole.type === 'admin' && (
+          <Box>
+            <Typography variant="h6" gutterBottom>
+              Advanced Features
+              <Chip 
+                label="ADMIN" 
+                size="small" 
+                color="error" 
+                sx={{ ml: 1, fontSize: '0.6rem' }} 
+              />
+            </Typography>
+            <AdvancedFeatures />
+          </Box>
+        )}
+
+        {/* Loading Indicator */}
+        {isLoading && (
+          <Box sx={{ mt: 2 }}>
+            <Typography variant="body2" color="text.secondary" gutterBottom>
+              Processing...
+            </Typography>
+            <LinearProgress />
           </Box>
         )}
 

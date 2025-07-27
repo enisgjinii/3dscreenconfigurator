@@ -1,6 +1,10 @@
 import { create } from 'zustand';
 import * as THREE from 'three';
 import { useAdminStore } from './adminStore';
+import { SmartImageProcessor, ImageAnalysis, ImageOptimization } from '@/services/imageProcessor';
+import { AdvancedCameraController, CameraPreset } from '@/services/cameraController';
+import { SmartValidationService, ValidationResult } from '@/services/validationService';
+import { enqueueSnackbar } from 'notistack';
 
 interface HistoryState {
   image: string | null;
@@ -25,6 +29,14 @@ interface AppState {
   setDragActive: (active: boolean) => void;
   isDark: boolean;
   toggleTheme: () => void;
+
+  // Advanced features state
+  imageAnalysis: ImageAnalysis | null;
+  validationResult: ValidationResult | null;
+  cameraPresets: CameraPreset[];
+  currentCameraPreset: string;
+  isImageOptimizing: boolean;
+  optimizationResult: ImageOptimization | null;
 
   // Image processing state
   imageRotation: number;
@@ -59,11 +71,16 @@ interface AppState {
   canRedo: () => boolean;
   applyHistoryState: (state: HistoryState) => void;
 
-  // Actions
+  // Advanced Actions
   handleImageUpload: (file: File) => void;
   handleDrop: (e: React.DragEvent) => void;
   handleDownload: (canvas: HTMLCanvasElement | null) => void;
   handleClearTexture: () => void;
+  analyzeImage: (file: File) => Promise<void>;
+  validateImage: (file: File) => Promise<void>;
+  optimizeImage: (file: File) => Promise<void>;
+  switchCameraPreset: (presetId: string) => Promise<void>;
+  autoOptimizeImage: (file: File) => Promise<void>;
 
   // Synced admin data
   getActiveModels: () => any[];
@@ -116,6 +133,14 @@ const useStore = create<AppState>((set, get) => {
     dragActive: false,
     isDark: false,
 
+    // Advanced features state initialization
+    imageAnalysis: null,
+    validationResult: null,
+    cameraPresets: AdvancedCameraController.getPresets(),
+    currentCameraPreset: 'head-height',
+    isImageOptimizing: false,
+    optimizationResult: null,
+
     // Image processing state initialization
     imageRotation: 0,
     imageScale: 1,
@@ -143,19 +168,15 @@ const useStore = create<AppState>((set, get) => {
         loader.load(
           image,
           (tex) => {
-            set({ texture: tex, isLoading: false });
-            get().saveToHistory({ image });
-            import('notistack').then(({ enqueueSnackbar }) => {
-              enqueueSnackbar('Texture loaded successfully!', { variant: 'success' });
-            });
+                    set({ texture: tex, isLoading: false });
+        get().saveToHistory({ image });
+        enqueueSnackbar('Texture loaded successfully!', { variant: 'success' });
           },
           undefined,
-          () => {
-            set({ isLoading: false });
-            import('notistack').then(({ enqueueSnackbar }) => {
-              enqueueSnackbar('Failed to load texture.', { variant: 'error' });
-            });
-          }
+                  () => {
+          set({ isLoading: false });
+          enqueueSnackbar('Failed to load texture.', { variant: 'error' });
+        }
         );
       } else {
         set({ texture: null });
@@ -287,15 +308,11 @@ const useStore = create<AppState>((set, get) => {
             const result = event.target?.result as string;
             // For now, show PDF as placeholder - could integrate PDF.js for rendering
             get().setUploadedImage(result);
-            import('notistack').then(({ enqueueSnackbar }) => {
-              enqueueSnackbar('PDF uploaded! First page will be used for rendering.', { variant: 'info' });
-            });
+            enqueueSnackbar('PDF uploaded! First page will be used for rendering.', { variant: 'info' });
           };
           reader.readAsDataURL(file);
         } else {
-          import('notistack').then(({ enqueueSnackbar }) => {
-            enqueueSnackbar('Please upload an image or PDF file.', { variant: 'error' });
-          });
+          enqueueSnackbar('Please upload an image or PDF file.', { variant: 'error' });
         }
       }
     },
@@ -319,13 +336,9 @@ const useStore = create<AppState>((set, get) => {
         link.download = `screen-render.${exportFormat.value}`;
         link.href = canvas.toDataURL(`image/${exportFormat.value}`, exportQuality);
         link.click();
-        import('notistack').then(({ enqueueSnackbar }) => {
-          enqueueSnackbar('Render downloaded!', { variant: 'success' });
-        });
+        enqueueSnackbar('Render downloaded!', { variant: 'success' });
       } else {
-        import('notistack').then(({ enqueueSnackbar }) => {
-          enqueueSnackbar('Could not find canvas to download.', { variant: 'error' });
-        });
+        enqueueSnackbar('Could not find canvas to download.', { variant: 'error' });
       }
     },
 
@@ -338,6 +351,9 @@ const useStore = create<AppState>((set, get) => {
         brightness: 1,
         contrast: 1,
         saturation: 1,
+        imageAnalysis: null,
+        validationResult: null,
+        optimizationResult: null,
       });
       get().saveToHistory({
         image: null,
@@ -347,9 +363,84 @@ const useStore = create<AppState>((set, get) => {
         contrast: 1,
         saturation: 1,
       });
-      import('notistack').then(({ enqueueSnackbar }) => {
-        enqueueSnackbar('Image cleared.', { variant: 'info' });
-      });
+      enqueueSnackbar('Image cleared.', { variant: 'info' });
+    },
+
+    // Advanced Actions
+    analyzeImage: async (file: File) => {
+      try {
+        set({ isLoading: true });
+        const analysis = await SmartImageProcessor.analyzeImage(file);
+        set({ imageAnalysis: analysis });
+        enqueueSnackbar('Image analysis completed!', { variant: 'success' });
+      } catch (error) {
+        enqueueSnackbar('Image analysis failed.', { variant: 'error' });
+      } finally {
+        set({ isLoading: false });
+      }
+    },
+
+    validateImage: async (file: File) => {
+      try {
+        set({ isLoading: true });
+        const validation = await SmartValidationService.validateFile(file);
+        set({ validationResult: validation });
+        
+        if (validation.isValid) {
+          enqueueSnackbar('Image validation passed!', { variant: 'success' });
+        } else {
+          enqueueSnackbar(`Validation failed: ${validation.errors[0]}`, { variant: 'error' });
+        }
+      } catch (error) {
+        enqueueSnackbar('Image validation failed.', { variant: 'error' });
+      } finally {
+        set({ isLoading: false });
+      }
+    },
+
+    optimizeImage: async (file: File) => {
+      try {
+        set({ isImageOptimizing: true });
+        const optimization = await SmartImageProcessor.optimizeForRendering(file);
+        set({ optimizationResult: optimization });
+        
+        if (optimization.optimizationApplied) {
+          enqueueSnackbar(`Image optimized! Size reduced by ${((1 - optimization.compressionRatio) * 100).toFixed(1)}%`, { variant: 'success' });
+        } else {
+          enqueueSnackbar('Image is already optimized.', { variant: 'info' });
+        }
+      } catch (error) {
+        enqueueSnackbar('Image optimization failed.', { variant: 'error' });
+      } finally {
+        set({ isImageOptimizing: false });
+      }
+    },
+
+    switchCameraPreset: async (presetId: string) => {
+      try {
+        await AdvancedCameraController.switchToPreset(presetId);
+        set({ currentCameraPreset: presetId });
+        enqueueSnackbar('Camera preset switched!', { variant: 'success' });
+      } catch (error) {
+        enqueueSnackbar('Failed to switch camera preset.', { variant: 'error' });
+      }
+    },
+
+    autoOptimizeImage: async (file: File) => {
+      try {
+        set({ isImageOptimizing: true });
+        
+        // Analyze, validate, and optimize in sequence
+        await get().analyzeImage(file);
+        await get().validateImage(file);
+        await get().optimizeImage(file);
+        
+        enqueueSnackbar('Auto-optimization completed!', { variant: 'success' });
+      } catch (error) {
+        enqueueSnackbar('Auto-optimization failed.', { variant: 'error' });
+      } finally {
+        set({ isImageOptimizing: false });
+      }
     },
 
     // Synced admin data

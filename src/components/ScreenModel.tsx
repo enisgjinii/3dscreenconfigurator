@@ -58,6 +58,16 @@ export function ScreenModel() {
         setModelLoaded(true);
       }
     }, [gltf]);
+
+    // Cleanup effect
+    useEffect(() => {
+      return () => {
+        // Clean up textures and materials
+        if (texture) {
+          texture.dispose();
+        }
+      };
+    }, [texture]);
     
     // Check if GLTF is still loading
     if (!gltf) {
