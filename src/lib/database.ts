@@ -133,7 +133,7 @@ class BrowserDatabase {
         enableImageValidation: true,
         enableUndoRedo: true,
         maxFileSize: 10485760, // 10MB
-        allowedFormats: ['image/jpeg', 'image/png', 'image/webp'],
+        allowedFormats: ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'],
         defaultLightingPreset: 'studio',
         defaultExportFormat: 'png',
         defaultExportQuality: 0.9,

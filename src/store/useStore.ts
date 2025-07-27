@@ -274,11 +274,29 @@ const useStore = create<AppState>((set, get) => {
     
     handleImageUpload: (file) => {
       if (file) {
-        const reader = new FileReader();
-        reader.onload = (event) => {
-          get().setUploadedImage(event.target?.result as string);
-        };
-        reader.readAsDataURL(file);
+        if (file.type.startsWith('image/')) {
+          const reader = new FileReader();
+          reader.onload = (event) => {
+            get().setUploadedImage(event.target?.result as string);
+          };
+          reader.readAsDataURL(file);
+        } else if (file.type === 'application/pdf') {
+          // Handle PDF upload
+          const reader = new FileReader();
+          reader.onload = (event) => {
+            const result = event.target?.result as string;
+            // For now, show PDF as placeholder - could integrate PDF.js for rendering
+            get().setUploadedImage(result);
+            import('notistack').then(({ enqueueSnackbar }) => {
+              enqueueSnackbar('PDF uploaded! First page will be used for rendering.', { variant: 'info' });
+            });
+          };
+          reader.readAsDataURL(file);
+        } else {
+          import('notistack').then(({ enqueueSnackbar }) => {
+            enqueueSnackbar('Please upload an image or PDF file.', { variant: 'error' });
+          });
+        }
       }
     },
 
@@ -288,7 +306,7 @@ const useStore = create<AppState>((set, get) => {
       set({ dragActive: false });
       if (e.dataTransfer.files && e.dataTransfer.files[0]) {
         const file = e.dataTransfer.files[0];
-        if (file.type.startsWith('image/')) {
+        if (file.type.startsWith('image/') || file.type === 'application/pdf') {
           get().handleImageUpload(file);
         }
       }

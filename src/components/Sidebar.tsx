@@ -295,7 +295,7 @@ export const Sidebar: React.FC = () => {
         {/* File Upload Section */}
         <Box>
           <Typography variant="h6" gutterBottom>
-            Upload Image
+            Upload Image or PDF
           </Typography>
           
           <Box
@@ -327,7 +327,7 @@ export const Sidebar: React.FC = () => {
             <input
               ref={fileInputRef}
               type="file"
-              accept="image/*"
+              accept="image/*,.pdf"
               onChange={(e) => e.target.files?.[0] && handleImageUpload(e.target.files[0])}
               style={{ display: 'none' }}
             />
@@ -603,12 +603,14 @@ export const Sidebar: React.FC = () => {
             </Button>
           )}
 
-          {/* Admin Login Button - Only show if not in admin mode */}
-          {!isAdminView && userRole.type === 'admin' && (
+          {/* Admin Login Button - Show for guests and users */}
+          {!isAdminAuthenticated && (
             <Button
               startIcon={<AdminPanelSettings />}
               variant="outlined"
+              color="error"
               onClick={() => setShowAdminLogin(true)}
+              fullWidth
             >
               Admin Login
             </Button>
