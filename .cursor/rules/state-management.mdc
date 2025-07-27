@@ -1,0 +1,232 @@
+# State Management Patterns
+
+## Store Structure
+
+### Main Store (Zustand)
+Reference: [src/store/useStore.ts](mdc:src/store/useStore.ts)
+
+### Store Pattern
+```typescript
+interface AppState {
+  // UI State
+  isDark: boolean;
+  isLoading: boolean;
+  showControls: boolean;
+  
+  // 3D Model State
+  selectedModel: Model | null;
+  uploadedImage: string | null;
+  
+  // Image Adjustments
+  imageRotation: number;
+  imageScale: number;
+  brightness: number;
+  contrast: number;
+  saturation: number;
+  
+  // Actions
+  setSelectedModel: (model: string) => void;
+  setUploadedImage: (image: string | null) => void;
+  handleImageUpload: (file: File) => void;
+}
+```
+
+### Admin Store
+Reference: [src/store/adminStore.ts](mdc:src/store/adminStore.ts)
+
+## State Management Best Practices
+
+### Immutable Updates
+```typescript
+setSelectedModel: (modelValue: string) => set((state) => ({
+  selectedModel: models.find(m => m.value === modelValue) || null
+}))
+```
+
+### Async State Handling
+```typescript
+handleImageUpload: async (file: File) => {
+  set({ isLoading: true });
+  try {
+    const imageUrl = await processImage(file);
+    set({ uploadedImage: imageUrl, isLoading: false });
+  } catch (error) {
+    set({ isLoading: false });
+    // Handle error
+  }
+}
+```
+
+### Computed State
+```typescript
+const canSubmit = uploadedImage && selectedModel && !isLoading;
+const hasValidImage = uploadedImage && selectedModel?.requiredDimensions;
+```
+
+## Mobile State Patterns
+
+### Network Status
+```typescript
+const [isOnline, setIsOnline] = useState(navigator.onLine);
+
+useEffect(() => {
+  const handleOnline = () => setIsOnline(true);
+  const handleOffline = () => setIsOnline(false);
+  
+  window.addEventListener('online', handleOnline);
+  window.addEventListener('offline', handleOffline);
+  
+  return () => {
+    window.removeEventListener('online', handleOnline);
+    window.removeEventListener('offline', handleOffline);
+  };
+}, []);
+```
+
+### Performance State
+```typescript
+const [performanceMode, setPerformanceMode] = useState(false);
+
+useEffect(() => {
+  const handleVisibilityChange = () => {
+    setPerformanceMode(document.hidden);
+  };
+  
+  document.addEventListener('visibilitychange', handleVisibilityChange);
+  return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
+}, []);
+```
+
+## State Synchronization
+
+### Cross-Component State
+- Use Zustand stores for global state
+- Implement local state for component-specific data
+- Use React Context for theme and authentication state
+- Synchronize state between admin and user modes
+
+### State Validation
+```typescript
+// Validate image dimensions on upload
+useEffect(() => {
+  if (!uploadedImage || !selectedModel) return;
+  
+  const img = new window.Image();
+  img.onload = () => {
+    const { width, height } = img;
+    const { requiredDimensions } = selectedModel;
+    
+    if (width !== requiredDimensions.width || height !== requiredDimensions.height) {
+      setUploadedImage(null);
+    }
+  };
+  img.src = uploadedImage;
+}, [uploadedImage, selectedModel]);
+```
+
+## Mobile-Specific State
+
+### Touch State Management
+```typescript
+const [touchStart, setTouchStart] = useState<{ x: number; y: number } | null>(null);
+const [touchEnd, setTouchEnd] = useState<{ x: number; y: number } | null>(null);
+
+const onTouchStart = (e: React.TouchEvent) => {
+  setTouchEnd(null);
+  setTouchStart({
+    x: e.targetTouches[0].clientX,
+    y: e.targetTouches[0].clientY,
+  });
+};
+```
+
+### Gesture State
+```typescript
+const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+const [showGestureTutorial, setShowGestureTutorial] = useState(true);
+```
+
+## Error State Management
+
+### Loading States
+```typescript
+const [isLoading, setIsLoading] = useState(false);
+const [error, setError] = useState<string | null>(null);
+const [loadAttempts, setLoadAttempts] = useState(0);
+
+// Reset loading state when model changes
+useEffect(() => {
+  if (selectedModel) {
+    setIsLoading(true);
+    setError(null);
+    setLoadAttempts(prev => prev + 1);
+  }
+}, [selectedModel]);
+```
+
+### Error Boundaries
+```typescript
+// Handle model loading errors
+try {
+  const gltf = useGLTF(modelPath);
+  // Process model
+} catch (error) {
+  console.error('Error loading 3D model:', error);
+  setError(error instanceof Error ? error.message : 'Unknown error');
+  return <FallbackComponent />;
+}
+```
+
+## State Persistence
+
+### Local Storage Integration
+```typescript
+// Persist theme preference
+const [isDark, setIsDark] = useState(() => {
+  const saved = localStorage.getItem('theme');
+  return saved ? JSON.parse(saved) : false;
+});
+
+useEffect(() => {
+  localStorage.setItem('theme', JSON.stringify(isDark));
+}, [isDark]);
+```
+
+### Session State
+- Store temporary upload state
+- Cache model loading progress
+- Remember user preferences
+- Maintain camera position state
+
+## Performance Optimization
+
+### State Memoization
+```typescript
+const activeModels = useMemo(() => 
+  models.filter(model => model.isActive), 
+  [models]
+);
+
+const userRole = useMemo(() => 
+  getUserRole(isAdminAuthenticated, isUserAuthenticated, currentUser),
+  [isAdminAuthenticated, isUserAuthenticated, currentUser]
+);
+```
+
+### Selective Re-renders
+```typescript
+// Use shallow comparison for object updates
+set((state) => ({ ...state, selectedModel: newModel }));
+
+// Batch multiple state updates
+set((state) => ({
+  ...state,
+  uploadedImage: null,
+  imageRotation: 0,
+  imageScale: 1
+}));
+```
+description:
+globs:
+alwaysApply: false
+---

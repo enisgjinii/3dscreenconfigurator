@@ -1,8 +1,9 @@
-import React, { useRef, useEffect } from 'react';
-import { Box, Paper, CssBaseline, ThemeProvider, createTheme } from '@mui/material';
+import React, { useRef, useEffect, useState } from 'react';
+import { Box, Paper, CssBaseline, ThemeProvider, createTheme, IconButton, Typography } from '@mui/material';
+import { Info } from '@mui/icons-material';
 import { Canvas } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
-import { Suspense } from 'react';
+import { Suspense, lazy } from 'react';
 import { Sidebar } from './components/Sidebar';
 import { Header } from './components/Header';
 import { ScreenModel } from './components/ScreenModel';
@@ -16,6 +17,7 @@ import {
   getCanvasBackground,
   getCanvasElevation,
   getCameraConstraints,
+  getSidebarWidth,
 } from './lib/authUtils';
 
 function isAdminView() {
@@ -37,6 +39,62 @@ function App() {
     setUploadedImage,
     getAllowCameraControls,
   } = useStore();
+
+  // Mobile swipe gesture handling
+  const [touchStart, setTouchStart] = useState<{ x: number; y: number } | null>(null);
+  const [touchEnd, setTouchEnd] = useState<{ x: number; y: number } | null>(null);
+  const [performanceMode, setPerformanceMode] = useState(false);
+
+  const minSwipeDistance = 50;
+
+  // Mobile performance optimization
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        // App is in background, reduce performance
+        setPerformanceMode(true);
+      } else {
+        // App is visible, restore performance
+        setPerformanceMode(false);
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
+  }, []);
+
+  const onTouchStart = (e: React.TouchEvent) => {
+    setTouchEnd(null);
+    setTouchStart({
+      x: e.targetTouches[0].clientX,
+      y: e.targetTouches[0].clientY,
+    });
+  };
+
+  const onTouchMove = (e: React.TouchEvent) => {
+    setTouchEnd({
+      x: e.targetTouches[0].clientX,
+      y: e.targetTouches[0].clientY,
+    });
+  };
+
+  const onTouchEnd = () => {
+    if (!touchStart || !touchEnd) return;
+    
+    const distanceX = touchStart.x - touchEnd.x;
+    const distanceY = touchStart.y - touchEnd.y;
+    const isHorizontalSwipe = Math.abs(distanceX) > Math.abs(distanceY);
+
+    if (isHorizontalSwipe && Math.abs(distanceX) > minSwipeDistance) {
+      if (distanceX > 0) {
+        // Swipe left - could be used for next model
+        console.log('Swipe left detected');
+      } else {
+        // Swipe right - could be used for previous model
+        console.log('Swipe right detected');
+      }
+    }
+  };
 
   const { 
     settings, 
@@ -93,38 +151,43 @@ function App() {
     img.src = uploadedImage;
   }, [uploadedImage, selectedModel, setUploadedImage]);
 
-  // Lighting setup based on preset - Enhanced for brighter, more even illumination
+  // Enhanced lighting setup for brighter, more even illumination
   const getLightingSetup = () => {
     switch (lightingPreset.value) {
       case 'studio':
         return {
-          ambient: { intensity: 0.8, color: '#ffffff' },
-          directional: { intensity: 1.5, color: '#ffffff', position: [3, 3, 3] as [number, number, number] },
-          point: { intensity: 1.0, color: '#ffffff', position: [-3, 2, -3] as [number, number, number] }
+          ambient: { intensity: 1.2, color: '#ffffff' },
+          directional: { intensity: 2.0, color: '#ffffff', position: [4, 4, 4] as [number, number, number] },
+          point: { intensity: 1.5, color: '#ffffff', position: [-4, 3, -4] as [number, number, number] },
+          fill: { intensity: 1.0, color: '#ffffff', position: [0, 2, 2] as [number, number, number] }
         };
       case 'sunset':
         return {
-          ambient: { intensity: 0.6, color: '#ff7f50' },
-          directional: { intensity: 1.3, color: '#ff6b35', position: [2, 2, 4] as [number, number, number] },
-          point: { intensity: 0.8, color: '#ff8c42', position: [-2, 1, -2] as [number, number, number] }
+          ambient: { intensity: 1.0, color: '#ff7f50' },
+          directional: { intensity: 1.8, color: '#ff6b35', position: [3, 3, 5] as [number, number, number] },
+          point: { intensity: 1.2, color: '#ff8c42', position: [-3, 2, -3] as [number, number, number] },
+          fill: { intensity: 0.8, color: '#ffd700', position: [0, 2, 2] as [number, number, number] }
         };
       case 'night':
         return {
-          ambient: { intensity: 0.4, color: '#1a1a2e' },
-          directional: { intensity: 1.0, color: '#4a90e2', position: [1, 1, 2] as [number, number, number] },
-          point: { intensity: 0.6, color: '#7b68ee', position: [-1, 0, -1] as [number, number, number] }
+          ambient: { intensity: 0.8, color: '#1a1a2e' },
+          directional: { intensity: 1.5, color: '#4a90e2', position: [2, 2, 3] as [number, number, number] },
+          point: { intensity: 1.0, color: '#7b68ee', position: [-2, 1, -2] as [number, number, number] },
+          fill: { intensity: 0.6, color: '#4a90e2', position: [0, 2, 2] as [number, number, number] }
         };
       case 'dramatic':
         return {
-          ambient: { intensity: 0.5, color: '#2c2c2c' },
-          directional: { intensity: 1.8, color: '#ffffff', position: [6, 6, 6] as [number, number, number] },
-          point: { intensity: 0.7, color: '#ff4444', position: [-6, -6, -6] as [number, number, number] }
+          ambient: { intensity: 0.8, color: '#2c2c2c' },
+          directional: { intensity: 2.5, color: '#ffffff', position: [8, 8, 8] as [number, number, number] },
+          point: { intensity: 1.2, color: '#ff4444', position: [-8, -8, -8] as [number, number, number] },
+          fill: { intensity: 0.8, color: '#ffffff', position: [0, 3, 3] as [number, number, number] }
         };
       default:
         return {
-          ambient: { intensity: 0.8, color: '#ffffff' },
-          directional: { intensity: 1.5, color: '#ffffff', position: [3, 3, 3] as [number, number, number] },
-          point: { intensity: 1.0, color: '#ffffff', position: [-3, 2, -3] as [number, number, number] }
+          ambient: { intensity: 1.2, color: '#ffffff' },
+          directional: { intensity: 2.0, color: '#ffffff', position: [4, 4, 4] as [number, number, number] },
+          point: { intensity: 1.5, color: '#ffffff', position: [-4, 3, -4] as [number, number, number] },
+          fill: { intensity: 1.0, color: '#ffffff', position: [0, 2, 2] as [number, number, number] }
         };
     }
   };
@@ -134,12 +197,28 @@ function App() {
   return (
     <ThemeProvider theme={theme}>
       <CssBaseline />
-      <Box sx={{ display: 'flex', height: '100vh', bgcolor: 'background.default' }}>
-        {/* Sidebar - Always visible for users, enhanced for admins */}
-        <Sidebar />
+      <Box sx={{ 
+        display: 'flex', 
+        height: '100vh', 
+        bgcolor: 'background.default',
+        flexDirection: { xs: 'column', md: 'row' } // Stack vertically on mobile
+      }}>
+        {/* Sidebar - Responsive layout */}
+        <Box sx={{ 
+          width: { xs: '100%', md: getSidebarWidth(isAdminAuthenticated, isUserAuthenticated) },
+          height: { xs: 'auto', md: '100vh' },
+          order: { xs: 2, md: 1 } // Show sidebar after canvas on mobile
+        }}>
+          <Sidebar />
+        </Box>
         
         {/* Main Content Area */}
-        <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
+        <Box sx={{ 
+          flex: 1, 
+          display: 'flex', 
+          flexDirection: 'column',
+          order: { xs: 1, md: 2 } // Show canvas first on mobile
+        }}>
           {/* Header - Only show for authenticated users */}
           {shouldShowHeader(isAdminAuthenticated, isUserAuthenticated) && (
             <Header onToggleTheme={toggleTheme} isDark={isDark} />
@@ -148,9 +227,10 @@ function App() {
           {/* 3D Canvas Area */}
           <Box sx={{ 
             flex: 1, 
-            p: getCanvasPadding(isAdminAuthenticated, isUserAuthenticated), 
+            p: { xs: 1, sm: getCanvasPadding(isAdminAuthenticated, isUserAuthenticated) }, 
             position: 'relative',
-            bgcolor: getCanvasBackground(isAdminAuthenticated, isUserAuthenticated)
+            bgcolor: getCanvasBackground(isAdminAuthenticated, isUserAuthenticated),
+            minHeight: { xs: '60vh', md: 'auto' } // Ensure minimum height on mobile
           }}>
             <Paper 
               elevation={getCanvasElevation(isAdminAuthenticated, isUserAuthenticated)} 
@@ -166,9 +246,12 @@ function App() {
             >
               <Canvas 
                 gl={{ preserveDrawingBuffer: true }}
-                camera={{ position: cameraPosition, fov: 45 }} 
+                camera={{ position: [0, 2, 5], fov: 45 }} // Higher camera position for head-height view
                 style={{ width: '100%', height: '100%' }}
                 ref={canvasRef}
+                onTouchStart={onTouchStart}
+                onTouchMove={onTouchMove}
+                onTouchEnd={onTouchEnd}
               >
                 <Suspense fallback={null}>
                   {/* Custom lighting setup instead of Environment */}
@@ -186,6 +269,11 @@ function App() {
                     intensity={lighting.point.intensity}
                     color={lighting.point.color}
                   />
+                  <pointLight 
+                    position={lighting.fill.position} 
+                    intensity={lighting.fill.intensity}
+                    color={lighting.fill.color}
+                  />
                   
                   {/* 3D Model will be rendered here */}
                   {selectedModel && <ScreenModel />}
@@ -199,6 +287,11 @@ function App() {
                       {...getCameraConstraints(isAdminAuthenticated, isUserAuthenticated)}
                       maxPolarAngle={Math.PI * 0.8}
                       minPolarAngle={Math.PI * 0.2}
+                      enableDamping={true}
+                      dampingFactor={0.05}
+                      rotateSpeed={window.innerWidth < 768 ? 0.5 : 1}
+                      zoomSpeed={window.innerWidth < 768 ? 0.5 : 1}
+                      panSpeed={window.innerWidth < 768 ? 0.5 : 1}
                     />
                   )}
                 </Suspense>
@@ -209,8 +302,8 @@ function App() {
                 <Box
                   sx={{
                     position: 'absolute',
-                    top: 16,
-                    right: 16,
+                    top: { xs: 8, sm: 16 },
+                    right: { xs: 8, sm: 16 },
                     display: 'flex',
                     flexDirection: 'column',
                     gap: 1,
@@ -220,33 +313,44 @@ function App() {
                   {/* Admin Status Indicator */}
                   <Paper
                     sx={{
-                      p: 1,
+                      p: { xs: 0.5, sm: 1 },
                       bgcolor: 'error.main',
                       color: 'white',
                       borderRadius: 1,
                       display: 'flex',
                       alignItems: 'center',
-                      gap: 1,
+                      gap: { xs: 0.5, sm: 1 },
                     }}
                   >
                     <Box
                       sx={{
-                        width: 8,
-                        height: 8,
+                        width: { xs: 6, sm: 8 },
+                        height: { xs: 6, sm: 8 },
                         borderRadius: '50%',
                         bgcolor: 'success.main',
                         animation: 'pulse 2s infinite',
                       }}
                     />
-                    <Box sx={{ fontSize: '0.75rem', fontWeight: 'bold' }}>
+                    <Box sx={{ 
+                      fontSize: { xs: '0.6rem', sm: '0.75rem' }, 
+                      fontWeight: 'bold',
+                      display: { xs: 'none', sm: 'block' }
+                    }}>
                       ADMIN MODE
+                    </Box>
+                    <Box sx={{ 
+                      fontSize: '0.6rem', 
+                      fontWeight: 'bold',
+                      display: { xs: 'block', sm: 'none' }
+                    }}>
+                      ADMIN
                     </Box>
                   </Paper>
                   
                   {/* Camera Controls Toggle for Admin */}
                   <Paper
                     sx={{
-                      p: 1,
+                      p: { xs: 0.5, sm: 1 },
                       bgcolor: 'rgba(0,0,0,0.7)',
                       color: 'white',
                       borderRadius: 1,
@@ -255,8 +359,11 @@ function App() {
                     }}
                     onClick={() => setShowControls(!showControls)}
                   >
-                    <Box sx={{ fontSize: '0.75rem', textAlign: 'center' }}>
-                      {showControls ? 'Hide' : 'Show'} Controls
+                    <Box sx={{ 
+                      fontSize: { xs: '0.6rem', sm: '0.75rem' }, 
+                      textAlign: 'center' 
+                    }}>
+                      {showControls ? 'Hide' : 'Show'} {window.innerWidth < 600 ? '' : 'Controls'}
                     </Box>
                   </Paper>
                 </Box>
@@ -280,16 +387,17 @@ function App() {
                 >
                   <Box
                     sx={{
-                      p: 3,
+                      p: { xs: 2, sm: 3 },
                       bgcolor: 'background.paper',
                       borderRadius: 2,
                       boxShadow: 3,
+                      maxWidth: { xs: '90%', sm: 'auto' }
                     }}
                   >
                     <Box
                       sx={{
-                        width: 40,
-                        height: 40,
+                        width: { xs: 32, sm: 40 },
+                        height: { xs: 32, sm: 40 },
                         border: '3px solid',
                         borderColor: 'primary.main',
                         borderTopColor: 'transparent',
@@ -300,12 +408,158 @@ function App() {
                   </Box>
                 </Box>
               )}
+
+              {/* Mobile Help Button */}
+              <Box
+                sx={{
+                  position: 'absolute',
+                  bottom: { xs: 16, md: 'auto' },
+                  left: { xs: 16, md: 'auto' },
+                  top: { xs: 'auto', md: 'auto' },
+                  zIndex: 1000,
+                  display: { xs: 'block', md: 'none' }
+                }}
+              >
+                <IconButton
+                  sx={{
+                    bgcolor: 'rgba(0,0,0,0.7)',
+                    color: 'white',
+                    '&:hover': { bgcolor: 'rgba(0,0,0,0.8)' },
+                    width: 48,
+                    height: 48,
+                  }}
+                  onClick={() => {
+                    import('notistack').then(({ enqueueSnackbar }) => {
+                      enqueueSnackbar('Tap and drag to rotate, pinch to zoom', { 
+                        variant: 'info',
+                        autoHideDuration: 4000
+                      });
+                    });
+                  }}
+                >
+                  <Info sx={{ fontSize: 20 }} />
+                </IconButton>
+              </Box>
+
+              {/* Mobile Gesture Indicator */}
+              {!useStore.getState().uploadedImage && (
+                <Box
+                  sx={{
+                    position: 'absolute',
+                    top: '50%',
+                    left: '50%',
+                    transform: 'translate(-50%, -50%)',
+                    zIndex: 1000,
+                    display: { xs: 'block', md: 'none' },
+                    textAlign: 'center',
+                    color: 'rgba(255,255,255,0.7)',
+                    pointerEvents: 'none'
+                  }}
+                >
+                  <Box sx={{ 
+                    fontSize: '3rem', 
+                    mb: 1,
+                    opacity: 0.5,
+                    animation: 'pulse 2s infinite'
+                  }}>
+                    👆
+                  </Box>
+                  <Typography variant="body2" sx={{ opacity: 0.8 }}>
+                    Upload an image to get started
+                  </Typography>
+                </Box>
+              )}
+
+              {/* Mobile Gesture Tutorial */}
+              {useStore.getState().uploadedImage && !useStore.getState().selectedModel && (
+                <Box
+                  sx={{
+                    position: 'absolute',
+                    bottom: { xs: 80, sm: 100 },
+                    left: '50%',
+                    transform: 'translateX(-50%)',
+                    zIndex: 1000,
+                    display: { xs: 'block', md: 'none' },
+                    textAlign: 'center',
+                    animation: 'slideUp 0.5s ease-out'
+                  }}
+                >
+                  <Paper
+                    sx={{
+                      p: { xs: 1.5, sm: 2 },
+                      bgcolor: 'rgba(0,0,0,0.8)',
+                      color: 'white',
+                      borderRadius: 2,
+                      maxWidth: 280
+                    }}
+                  >
+                    <Typography variant="body2" sx={{ mb: 1, fontWeight: 'medium' }}>
+                      💡 Quick Tips
+                    </Typography>
+                    <Typography variant="caption" sx={{ opacity: 0.9, display: 'block', mb: 0.5 }}>
+                      • Tap and drag to rotate the model
+                    </Typography>
+                    <Typography variant="caption" sx={{ opacity: 0.9, display: 'block', mb: 0.5 }}>
+                      • Pinch to zoom in and out
+                    </Typography>
+                    <Typography variant="caption" sx={{ opacity: 0.9, display: 'block' }}>
+                      • Select a model to continue
+                    </Typography>
+                  </Paper>
+                </Box>
+              )}
+
+              {/* Mobile Success Animation */}
+              {useStore.getState().uploadedImage && useStore.getState().selectedModel && (
+                <Box
+                  sx={{
+                    position: 'absolute',
+                    top: { xs: 16, sm: 24 },
+                    left: '50%',
+                    transform: 'translateX(-50%)',
+                    zIndex: 1000,
+                    display: { xs: 'block', md: 'none' },
+                    animation: 'slideDown 0.5s ease-out'
+                  }}
+                >
+                  <Paper
+                    sx={{
+                      p: { xs: 1, sm: 1.5 },
+                      bgcolor: 'success.main',
+                      color: 'white',
+                      borderRadius: 2,
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 1,
+                      boxShadow: '0 4px 12px rgba(0,0,0,0.15)'
+                    }}
+                  >
+                    <Box
+                      sx={{
+                        width: 16,
+                        height: 16,
+                        borderRadius: '50%',
+                        bgcolor: 'white',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        animation: 'bounce 0.6s ease-in-out'
+                      }}
+                    >
+                      ✓
+                    </Box>
+                    <Typography variant="body2" fontWeight="medium">
+                      Ready to Submit!
+                    </Typography>
+                  </Paper>
+                </Box>
+              )}
             </Paper>
           </Box>
         </Box>
       </Box>
       
-      {/* Global Styles for Animations */}
+      {/* Global Styles for Animations and Mobile Optimizations */}
       <style>
         {`
           @keyframes pulse {
@@ -315,6 +569,113 @@ function App() {
           @keyframes spin {
             from { transform: rotate(0deg); }
             to { transform: rotate(360deg); }
+          }
+          
+          @keyframes slideDown {
+            from { 
+              transform: translateX(-50%) translateY(-100%);
+              opacity: 0;
+            }
+            to { 
+              transform: translateX(-50%) translateY(0);
+              opacity: 1;
+            }
+          }
+          
+          @keyframes bounce {
+            0%, 20%, 50%, 80%, 100% {
+              transform: translateY(0);
+            }
+            40% {
+              transform: translateY(-10px);
+            }
+            60% {
+              transform: translateY(-5px);
+            }
+          }
+          
+          @keyframes slideUp {
+            from {
+              transform: translateY(20px);
+              opacity: 0;
+            }
+            to {
+              transform: translateY(0);
+              opacity: 1;
+            }
+          }
+          
+          @keyframes progressPulse {
+            0%, 100% {
+              opacity: 1;
+            }
+            50% {
+              opacity: 0.7;
+            }
+          }
+          
+          @keyframes rotate {
+            from {
+              transform: rotate(0deg);
+            }
+            to {
+              transform: rotate(180deg);
+            }
+          }
+          
+          /* Mobile optimizations */
+          @media (max-width: 768px) {
+            input, select, textarea {
+              font-size: 16px !important;
+            }
+            
+            .MuiSlider-root {
+              touch-action: pan-x;
+            }
+            
+            .MuiButton-root {
+              touch-action: manipulation;
+            }
+            
+            /* Prevent zoom on input focus */
+            input:focus, select:focus, textarea:focus {
+              font-size: 16px !important;
+            }
+          }
+          
+          /* Touch-friendly button hover states */
+          @media (hover: none) and (pointer: coarse) {
+            .MuiButton-root:hover {
+              background-color: inherit !important;
+            }
+          }
+          
+          /* Mobile-specific optimizations */
+          @media (max-width: 768px) {
+            /* Prevent text selection on buttons */
+            .MuiButton-root {
+              -webkit-touch-callout: none;
+              -webkit-user-select: none;
+              -khtml-user-select: none;
+              -moz-user-select: none;
+              -ms-user-select: none;
+              user-select: none;
+            }
+            
+            /* Smooth scrolling for mobile */
+            * {
+              -webkit-overflow-scrolling: touch;
+            }
+            
+            /* Better touch targets */
+            .MuiChip-root {
+              min-height: 32px;
+            }
+            
+            /* Prevent zoom on double tap */
+            .MuiSlider-root {
+              touch-action: pan-x;
+            }
           }
         `}
       </style>

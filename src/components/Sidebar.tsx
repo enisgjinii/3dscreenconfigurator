@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useRef, useState, useEffect } from 'react';
 import {
   Box,
   Typography,
@@ -37,6 +37,10 @@ import {
   Info,
   Warning,
   CheckCircle,
+  MoreVert,
+  Refresh,
+  ZoomIn,
+  ZoomOut,
 } from '@mui/icons-material';
 import useStore from '@/store/useStore';
 import { useAdminStore } from '@/store/adminStore';
@@ -105,8 +109,24 @@ export const Sidebar: React.FC = () => {
   const [showUserLogin, setShowUserLogin] = useState(false);
   const [showUserRegister, setShowUserRegister] = useState(false);
   const [userMenuAnchor, setUserMenuAnchor] = useState<null | HTMLElement>(null);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [isOnline, setIsOnline] = useState(navigator.onLine);
 
   const activeModels = models.filter(model => model.isActive);
+
+  // Mobile network status monitoring
+  useEffect(() => {
+    const handleOnline = () => setIsOnline(true);
+    const handleOffline = () => setIsOnline(false);
+
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, []);
   const userRole = getUserRole(isAdminAuthenticated, isUserAuthenticated, currentUser);
   const LIGHTING_PRESETS = [
     { label: 'Studio', value: 'studio' },
@@ -160,13 +180,15 @@ export const Sidebar: React.FC = () => {
       <Paper
         elevation={3}
         sx={{
-          width: getSidebarWidth(isAdminAuthenticated, isUserAuthenticated),
-          height: '100vh',
-          p: 3,
+          width: { xs: '100%', md: getSidebarWidth(isAdminAuthenticated, isUserAuthenticated) },
+          height: { xs: 'auto', md: '100vh' },
+          p: { xs: 2, sm: 3 },
           display: 'flex',
           flexDirection: 'column',
-          gap: 3,
+          gap: { xs: 2, sm: 3 },
           overflowY: 'auto',
+          borderRadius: { xs: '8px 8px 0 0', md: '0' },
+          maxHeight: { xs: '40vh', md: '100vh' },
         }}
       >
         {/* User Role Indicator */}
@@ -181,6 +203,60 @@ export const Sidebar: React.FC = () => {
             </Typography>
           </Alert>
         )}
+
+        {/* Mobile Status Bar */}
+        <Box sx={{ 
+          display: { xs: 'flex', md: 'none' }, 
+          justifyContent: 'space-between', 
+          alignItems: 'center',
+          mb: 2,
+          p: 1,
+          bgcolor: 'background.paper',
+          borderRadius: 1,
+          border: '1px solid',
+          borderColor: 'divider'
+        }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+            <Box
+              sx={{
+                width: 8,
+                height: 8,
+                borderRadius: '50%',
+                bgcolor: uploadedImage ? 'success.main' : 'grey.400',
+              }}
+            />
+            <Typography variant="caption" color="text.secondary">
+              {uploadedImage ? 'Image Ready' : 'No Image'}
+            </Typography>
+          </Box>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+            <Box
+              sx={{
+                width: 8,
+                height: 8,
+                borderRadius: '50%',
+                bgcolor: selectedModel ? 'success.main' : 'grey.400',
+              }}
+            />
+            <Typography variant="caption" color="text.secondary">
+              {selectedModel ? 'Model Selected' : 'No Model'}
+            </Typography>
+          </Box>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+            <Box
+              sx={{
+                width: 8,
+                height: 8,
+                borderRadius: '50%',
+                bgcolor: isOnline ? 'success.main' : 'error.main',
+                animation: isOnline ? 'pulse 2s infinite' : 'none'
+              }}
+            />
+            <Typography variant="caption" color="text.secondary">
+              {isOnline ? 'Online' : 'Offline'}
+            </Typography>
+          </Box>
+        </Box>
         {userRole.type === 'user' && (
           <Alert severity="info" sx={{ mb: 2 }}>
             <Typography variant="body2" fontWeight="bold">
@@ -305,11 +381,16 @@ export const Sidebar: React.FC = () => {
               border: '2px dashed',
               borderColor: dragActive ? 'primary.main' : 'grey.300',
               borderRadius: 2,
-              p: 3,
+              p: { xs: 2, sm: 3 },
               textAlign: 'center',
               cursor: 'pointer',
               transition: 'all 0.2s',
               bgcolor: dragActive ? 'primary.50' : 'transparent',
+              minHeight: { xs: 120, sm: 160 },
+              display: 'flex',
+              flexDirection: 'column',
+              justifyContent: 'center',
+              alignItems: 'center',
             }}
             onDragOver={(e) => {
               e.preventDefault();
@@ -320,11 +401,17 @@ export const Sidebar: React.FC = () => {
               handleDrop(e);
               setDragActive(false);
             }}
-            onClick={handleFileUploadClick}
+            onClick={() => {
+              // Haptic feedback for mobile
+              if ('vibrate' in navigator) {
+                navigator.vibrate(25);
+              }
+              handleFileUploadClick();
+            }}
           >
-            <CloudUpload sx={{ fontSize: 48, color: 'grey.400', mb: 2 }} />
-            <Typography variant="body2" color="text.secondary">
-              Drag & drop an image here or click to browse
+            <CloudUpload sx={{ fontSize: { xs: 36, sm: 48 }, color: 'grey.400', mb: { xs: 1, sm: 2 } }} />
+            <Typography variant="body2" color="text.secondary" sx={{ textAlign: 'center' }}>
+              {window.innerWidth < 600 ? 'Tap to upload image' : 'Drag & drop an image here or click to browse'}
             </Typography>
             <input
               ref={fileInputRef}
@@ -355,6 +442,12 @@ export const Sidebar: React.FC = () => {
               value={selectedModel?.value || ''}
               onChange={(e) => setSelectedModel(e.target.value)}
               label="3D Model"
+              sx={{
+                '& .MuiSelect-select': {
+                  minHeight: { xs: '48px', sm: 'auto' },
+                  fontSize: { xs: '1rem', sm: 'inherit' }
+                }
+              }}
             >
               {activeModels.map((model) => (
                 <MenuItem key={model.id} value={model.value}>
@@ -405,6 +498,18 @@ export const Sidebar: React.FC = () => {
                 min={0}
                 max={360}
                 valueLabelDisplay="auto"
+                sx={{
+                  '& .MuiSlider-thumb': {
+                    width: { xs: 24, sm: 20 },
+                    height: { xs: 24, sm: 20 },
+                  },
+                  '& .MuiSlider-track': {
+                    height: { xs: 6, sm: 4 },
+                  },
+                  '& .MuiSlider-rail': {
+                    height: { xs: 6, sm: 4 },
+                  }
+                }}
               />
             </Box>
             
@@ -417,6 +522,18 @@ export const Sidebar: React.FC = () => {
                 max={3}
                 step={0.1}
                 valueLabelDisplay="auto"
+                sx={{
+                  '& .MuiSlider-thumb': {
+                    width: { xs: 24, sm: 20 },
+                    height: { xs: 24, sm: 20 },
+                  },
+                  '& .MuiSlider-track': {
+                    height: { xs: 6, sm: 4 },
+                  },
+                  '& .MuiSlider-rail': {
+                    height: { xs: 6, sm: 4 },
+                  }
+                }}
               />
             </Box>
             
@@ -429,6 +546,18 @@ export const Sidebar: React.FC = () => {
                 max={2}
                 step={0.1}
                 valueLabelDisplay="auto"
+                sx={{
+                  '& .MuiSlider-thumb': {
+                    width: { xs: 24, sm: 20 },
+                    height: { xs: 24, sm: 20 },
+                  },
+                  '& .MuiSlider-track': {
+                    height: { xs: 6, sm: 4 },
+                  },
+                  '& .MuiSlider-rail': {
+                    height: { xs: 6, sm: 4 },
+                  }
+                }}
               />
             </Box>
             
@@ -441,6 +570,18 @@ export const Sidebar: React.FC = () => {
                 max={2}
                 step={0.1}
                 valueLabelDisplay="auto"
+                sx={{
+                  '& .MuiSlider-thumb': {
+                    width: { xs: 24, sm: 20 },
+                    height: { xs: 24, sm: 20 },
+                  },
+                  '& .MuiSlider-track': {
+                    height: { xs: 6, sm: 4 },
+                  },
+                  '& .MuiSlider-rail': {
+                    height: { xs: 6, sm: 4 },
+                  }
+                }}
               />
             </Box>
             
@@ -453,6 +594,66 @@ export const Sidebar: React.FC = () => {
                 max={2}
                 step={0.1}
                 valueLabelDisplay="auto"
+                sx={{
+                  '& .MuiSlider-thumb': {
+                    width: { xs: 24, sm: 20 },
+                    height: { xs: 24, sm: 20 },
+                  },
+                  '& .MuiSlider-track': {
+                    height: { xs: 6, sm: 4 },
+                  },
+                  '& .MuiSlider-rail': {
+                    height: { xs: 6, sm: 4 },
+                  }
+                }}
+              />
+            </Box>
+          </Box>
+        )}
+
+        {/* Simple User Interface - For non-admin users */}
+        {userRole.type !== 'admin' && uploadedImage && selectedModel && (
+          <Box>
+            <Typography variant="h6" gutterBottom>
+              Ready to Submit
+            </Typography>
+            <Alert severity="success" sx={{ mb: 2 }}>
+              <Typography variant="body2">
+                ✓ Image uploaded successfully
+                <br />
+                ✓ Model selected: {selectedModel.name}
+                <br />
+                ✓ Ready for submission
+              </Typography>
+            </Alert>
+            
+            {/* Mobile Quick Actions */}
+            <Box sx={{ 
+              display: { xs: 'flex', md: 'none' }, 
+              gap: 1, 
+              mb: 2,
+              flexWrap: 'wrap'
+            }}>
+              <Chip 
+                label="Preview" 
+                size="small" 
+                color="primary" 
+                variant="outlined"
+                onClick={() => {
+                  // Quick preview action
+                  import('notistack').then(({ enqueueSnackbar }) => {
+                    enqueueSnackbar('Preview mode activated', { variant: 'info' });
+                  });
+                }}
+                sx={{ fontSize: '0.7rem' }}
+              />
+              <Chip 
+                label="Reset" 
+                size="small" 
+                color="default" 
+                variant="outlined"
+                onClick={handleClearTexture}
+                sx={{ fontSize: '0.7rem' }}
               />
             </Box>
           </Box>
@@ -477,6 +678,12 @@ export const Sidebar: React.FC = () => {
               value={lightingPreset.value}
               onChange={(e) => setLightingPreset(e.target.value)}
               label="Lighting Preset"
+              sx={{
+                '& .MuiSelect-select': {
+                  minHeight: { xs: '48px', sm: 'auto' },
+                  fontSize: { xs: '1rem', sm: 'inherit' }
+                }
+              }}
             >
               {LIGHTING_PRESETS.map((preset) => (
                 <MenuItem key={preset.value} value={preset.value}>
@@ -492,6 +699,12 @@ export const Sidebar: React.FC = () => {
               value={exportFormat.value}
               onChange={(e) => setExportFormat(e.target.value)}
               label="Export Format"
+              sx={{
+                '& .MuiSelect-select': {
+                  minHeight: { xs: '48px', sm: 'auto' },
+                  fontSize: { xs: '1rem', sm: 'inherit' }
+                }
+              }}
             >
               {EXPORT_FORMATS.map((format) => (
                 <MenuItem key={format.value} value={format.value}>
@@ -510,6 +723,18 @@ export const Sidebar: React.FC = () => {
               max={1}
               step={0.1}
               valueLabelDisplay="auto"
+              sx={{
+                '& .MuiSlider-thumb': {
+                  width: { xs: 24, sm: 20 },
+                  height: { xs: 24, sm: 20 },
+                },
+                '& .MuiSlider-track': {
+                  height: { xs: 6, sm: 4 },
+                },
+                '& .MuiSlider-rail': {
+                  height: { xs: 6, sm: 4 },
+                }
+              }}
             />
           </Box>
         </Box>
@@ -566,25 +791,63 @@ export const Sidebar: React.FC = () => {
           </Box>
         )}
 
-        {/* Loading Indicator */}
+        {/* Enhanced Loading Indicator */}
         {isLoading && (
-          <Box sx={{ mt: 2 }}>
-            <Typography variant="body2" color="text.secondary" gutterBottom>
-              Processing...
+          <Box sx={{ 
+            mt: 2,
+            p: { xs: 2, sm: 1 },
+            bgcolor: 'background.paper',
+            borderRadius: 2,
+            border: '1px solid',
+            borderColor: 'divider',
+            animation: 'slideUp 0.3s ease-out'
+          }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
+              <Box
+                sx={{
+                  width: 16,
+                  height: 16,
+                  border: '2px solid',
+                  borderColor: 'primary.main',
+                  borderTopColor: 'transparent',
+                  borderRadius: '50%',
+                  animation: 'spin 1s linear infinite',
+                }}
+              />
+              <Typography variant="body2" color="text.secondary" fontWeight="medium">
+                Processing...
+              </Typography>
+            </Box>
+            <LinearProgress 
+              sx={{
+                height: { xs: 6, sm: 4 },
+                borderRadius: { xs: 3, sm: 2 },
+                '& .MuiLinearProgress-bar': {
+                  animation: 'progressPulse 2s ease-in-out infinite'
+                }
+              }}
+            />
+            <Typography variant="caption" color="text.secondary" sx={{ mt: 1, display: 'block' }}>
+              Please wait while we prepare your render...
             </Typography>
-            <LinearProgress />
           </Box>
         )}
 
         {/* Action Buttons */}
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, mt: 'auto' }}>
           {/* Simple Submit button for guest/user */}
-          {userRole.type !== 'admin' && uploadedImage && (
+          {userRole.type !== 'admin' && uploadedImage && selectedModel && (
             <Button
               startIcon={<CheckCircle />}
               variant="contained"
               color="success"
+              size="large"
               onClick={() => {
+                // Haptic feedback for mobile
+                if ('vibrate' in navigator) {
+                  navigator.vibrate(50);
+                }
+                
                 // Simple submit action for guest/user
                 import('notistack').then(({ enqueueSnackbar }) => {
                   enqueueSnackbar('Image submitted successfully!', { variant: 'success' });
@@ -592,6 +855,15 @@ export const Sidebar: React.FC = () => {
               }}
               disabled={isLoading}
               fullWidth
+              sx={{ 
+                py: { xs: 2, sm: 1.5 },
+                fontSize: { xs: '1.1rem', sm: '1rem' },
+                minHeight: { xs: 56, sm: 48 },
+                position: { xs: 'sticky', md: 'static' },
+                bottom: { xs: 16, md: 'auto' },
+                zIndex: { xs: 1000, md: 'auto' },
+                boxShadow: { xs: '0 4px 12px rgba(0,0,0,0.15)', md: 'none' }
+              }}
             >
               Submit
             </Button>
@@ -674,6 +946,87 @@ export const Sidebar: React.FC = () => {
           )}
         </Box>
       </Paper>
+
+      {/* Mobile Floating Action Menu */}
+      <Box
+        sx={{
+          position: 'fixed',
+          bottom: { xs: 16, md: 'auto' },
+          right: { xs: 16, md: 'auto' },
+          zIndex: 1200,
+          display: { xs: 'block', md: 'none' }
+        }}
+      >
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1, alignItems: 'flex-end' }}>
+          {/* Quick Actions */}
+          {mobileMenuOpen && (
+            <>
+              <Paper
+                sx={{
+                  p: 1,
+                  bgcolor: 'rgba(0,0,0,0.8)',
+                  color: 'white',
+                  borderRadius: 2,
+                  mb: 1,
+                  animation: 'slideUp 0.3s ease-out'
+                }}
+              >
+                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
+                  <IconButton
+                    size="small"
+                    sx={{ color: 'white' }}
+                    onClick={() => {
+                      if ('vibrate' in navigator) navigator.vibrate(25);
+                      // Reset camera
+                    }}
+                  >
+                    <Refresh sx={{ fontSize: 20 }} />
+                  </IconButton>
+                  <IconButton
+                    size="small"
+                    sx={{ color: 'white' }}
+                    onClick={() => {
+                      if ('vibrate' in navigator) navigator.vibrate(25);
+                      // Zoom in
+                    }}
+                  >
+                    <ZoomIn sx={{ fontSize: 20 }} />
+                  </IconButton>
+                  <IconButton
+                    size="small"
+                    sx={{ color: 'white' }}
+                    onClick={() => {
+                      if ('vibrate' in navigator) navigator.vibrate(25);
+                      // Zoom out
+                    }}
+                  >
+                    <ZoomOut sx={{ fontSize: 20 }} />
+                  </IconButton>
+                </Box>
+              </Paper>
+            </>
+          )}
+          
+          {/* Main FAB */}
+          <IconButton
+            sx={{
+              bgcolor: 'primary.main',
+              color: 'white',
+              width: 56,
+              height: 56,
+              boxShadow: '0 4px 12px rgba(0,0,0,0.15)',
+              '&:hover': { bgcolor: 'primary.dark' },
+              animation: mobileMenuOpen ? 'rotate 0.3s ease-out' : 'none'
+            }}
+            onClick={() => {
+              if ('vibrate' in navigator) navigator.vibrate(25);
+              setMobileMenuOpen(!mobileMenuOpen);
+            }}
+          >
+            <MoreVert />
+          </IconButton>
+        </Box>
+      </Box>
 
       {/* Admin Components */}
       <AdminPanel />

@@ -190,7 +190,7 @@ export function ScreenModel() {
             object={clonedScene} 
             scale={[imageScale, imageScale, imageScale]} 
             position={[0, 0, 0]} 
-            rotation={[0, Math.PI, 0]} // Fix reverse printing by rotating 180 degrees
+            rotation={[0, 0, 0]} // Fixed: Removed 180-degree rotation that was causing reverse printing
           />
         )}
       </>
