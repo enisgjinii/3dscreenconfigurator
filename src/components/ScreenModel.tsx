@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import useStore from '@/store/useStore';
@@ -30,6 +30,15 @@ export function ScreenModel() {
     }
   }, [selectedModel, isLoading]);
   
+  // Cleanup effect for texture disposal
+  useEffect(() => {
+    return () => {
+      if (texture) {
+        texture.dispose();
+      }
+    };
+  }, [texture]);
+  
   if (!selectedModel) {
     return (
       <mesh>
@@ -58,16 +67,6 @@ export function ScreenModel() {
         setModelLoaded(true);
       }
     }, [gltf]);
-
-    // Cleanup effect
-    useEffect(() => {
-      return () => {
-        // Clean up textures and materials
-        if (texture) {
-          texture.dispose();
-        }
-      };
-    }, [texture]);
     
     // Check if GLTF is still loading
     if (!gltf) {
@@ -97,10 +96,12 @@ export function ScreenModel() {
     
     console.log('Model loaded successfully! Scene:', scene);
     
-    const clonedScene = scene.clone();
-
-    useEffect(() => {
-      clonedScene.traverse((child: THREE.Object3D) => {
+    // Use useMemo to prevent unnecessary re-cloning
+    const clonedScene = useMemo(() => {
+      const cloned = scene.clone();
+      
+      // Apply texture and material modifications
+      cloned.traverse((child: THREE.Object3D) => {
         if (child instanceof THREE.Mesh && child.material) {
           if (Array.isArray(child.material)) {
             child.material.forEach(mat => {
@@ -169,7 +170,9 @@ export function ScreenModel() {
           }
         }
       });
-    }, [texture, imageRotation, clonedScene, brightness, contrast, saturation]);
+      
+      return cloned;
+    }, [scene, texture, imageRotation, brightness, contrast, saturation]);
 
     return (
       <>
