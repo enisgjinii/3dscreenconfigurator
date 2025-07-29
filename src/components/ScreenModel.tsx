@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import useStore from '@/store/useStore';
 
 export function ScreenModel() {
-  const { selectedModel, texture, imageRotation, imageScale, brightness, contrast, saturation } = useStore();
+  const { selectedModel, texture, imageRotation, imageScale, brightness, contrast, saturation, selfIllumination } = useStore();
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [loadAttempts, setLoadAttempts] = useState(0);
@@ -110,14 +110,21 @@ export function ScreenModel() {
                   mat.map = texture;
                   mat.map.rotation = imageRotation * (Math.PI / 180);
                   mat.map.flipY = false;
+                  
+                  // Add self-illumination
+                  mat.emissive = new THREE.Color(0xffffff);
+                  mat.emissiveIntensity = selfIllumination;
+                  
                   mat.onBeforeCompile = (shader) => {
                     shader.uniforms.brightness = { value: brightness };
                     shader.uniforms.contrast = { value: contrast };
                     shader.uniforms.saturation = { value: saturation };
+                    shader.uniforms.selfIllumination = { value: selfIllumination };
                     shader.fragmentShader = `
                       uniform float brightness;
                       uniform float contrast;
                       uniform float saturation;
+                      uniform float selfIllumination;
                       ${shader.fragmentShader}
                     `.replace(
                       'gl_FragColor = vec4( outgoingLight, diffuseColor.a );',
@@ -127,12 +134,16 @@ export function ScreenModel() {
                       finalColor += brightness - 1.0;
                       vec3 gray = vec3(dot(finalColor, vec3(0.299, 0.587, 0.114)));
                       finalColor = mix(gray, finalColor, saturation);
+                      // Add self-illumination
+                      finalColor += selfIllumination * diffuseColor.rgb;
                       gl_FragColor = vec4(finalColor, diffuseColor.a);
                       `
                     );
                   };
                 } else {
                   mat.map = null;
+                  mat.emissive = new THREE.Color(0x000000);
+                  mat.emissiveIntensity = 0;
                 }
                 mat.needsUpdate = true;
               }
@@ -142,14 +153,21 @@ export function ScreenModel() {
               child.material.map = texture;
               child.material.map.rotation = imageRotation * (Math.PI / 180);
               child.material.map.flipY = false;
+              
+              // Add self-illumination
+              child.material.emissive = new THREE.Color(0xffffff);
+              child.material.emissiveIntensity = selfIllumination;
+              
               child.material.onBeforeCompile = (shader) => {
                 shader.uniforms.brightness = { value: brightness };
                 shader.uniforms.contrast = { value: contrast };
                 shader.uniforms.saturation = { value: saturation };
+                shader.uniforms.selfIllumination = { value: selfIllumination };
                 shader.fragmentShader = `
                   uniform float brightness;
                   uniform float contrast;
                   uniform float saturation;
+                  uniform float selfIllumination;
                   ${shader.fragmentShader}
                 `.replace(
                   'gl_FragColor = vec4( outgoingLight, diffuseColor.a );',
@@ -159,12 +177,16 @@ export function ScreenModel() {
                   finalColor += brightness - 1.0;
                   vec3 gray = vec3(dot(finalColor, vec3(0.299, 0.587, 0.114)));
                   finalColor = mix(gray, finalColor, saturation);
+                  // Add self-illumination
+                  finalColor += selfIllumination * diffuseColor.rgb;
                   gl_FragColor = vec4(finalColor, diffuseColor.a);
                   `
                 );
               };
             } else {
               child.material.map = null;
+              child.material.emissive = new THREE.Color(0x000000);
+              child.material.emissiveIntensity = 0;
             }
             child.material.needsUpdate = true;
           }
@@ -172,7 +194,7 @@ export function ScreenModel() {
       });
       
       return cloned;
-    }, [scene, texture, imageRotation, brightness, contrast, saturation]);
+    }, [scene, texture, imageRotation, brightness, contrast, saturation, selfIllumination]);
 
     return (
       <>

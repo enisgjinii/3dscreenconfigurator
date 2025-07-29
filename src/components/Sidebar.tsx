@@ -67,6 +67,9 @@ export const Sidebar: React.FC = () => {
     brightness,
     contrast,
     saturation,
+    selfIllumination,
+    pdfPageNumber,
+    pdfTotalPages,
     lightingPreset,
     exportFormat,
     exportQuality,
@@ -81,6 +84,8 @@ export const Sidebar: React.FC = () => {
     setBrightness,
     setContrast,
     setSaturation,
+    setSelfIllumination,
+    setPdfPageNumber,
     setSelectedModel,
     setLightingPreset,
     setExportFormat,
@@ -430,6 +435,44 @@ export const Sidebar: React.FC = () => {
           </Box>
         </Box>
 
+        {/* PDF Page Selection - Only show if PDF is uploaded */}
+        {uploadedImage && pdfTotalPages > 1 && (
+          <Box sx={{ mb: 2 }}>
+            <Typography variant="h6" gutterBottom>
+              PDF Page Selection
+            </Typography>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+              <Typography variant="body2" color="text.secondary">
+                Page {pdfPageNumber} of {pdfTotalPages}
+              </Typography>
+              <Button
+                size="small"
+                variant="outlined"
+                onClick={() => {
+                  const newPage = Math.max(1, pdfPageNumber - 1);
+                  setPdfPageNumber(newPage);
+                  // TODO: Re-render PDF with new page
+                }}
+                disabled={pdfPageNumber <= 1}
+              >
+                Previous
+              </Button>
+              <Button
+                size="small"
+                variant="outlined"
+                onClick={() => {
+                  const newPage = Math.min(pdfTotalPages, pdfPageNumber + 1);
+                  setPdfPageNumber(newPage);
+                  // TODO: Re-render PDF with new page
+                }}
+                disabled={pdfPageNumber >= pdfTotalPages}
+              >
+                Next
+              </Button>
+            </Box>
+          </Box>
+        )}
+
         {/* Model Selection */}
         <Box>
           <Typography variant="h6" gutterBottom>
@@ -595,6 +638,30 @@ export const Sidebar: React.FC = () => {
                 onChange={(_, value) => setSaturation(value as number)}
                 min={0}
                 max={2}
+                step={0.1}
+                valueLabelDisplay="auto"
+                sx={{
+                  '& .MuiSlider-thumb': {
+                    width: { xs: 24, sm: 20 },
+                    height: { xs: 24, sm: 20 },
+                  },
+                  '& .MuiSlider-track': {
+                    height: { xs: 6, sm: 4 },
+                  },
+                  '& .MuiSlider-rail': {
+                    height: { xs: 6, sm: 4 },
+                  }
+                }}
+              />
+            </Box>
+            
+            <Box sx={{ mb: 2 }}>
+              <Typography gutterBottom>Self-Illumination</Typography>
+              <Slider
+                value={selfIllumination}
+                onChange={(_, value) => setSelfIllumination(value as number)}
+                min={0}
+                max={1}
                 step={0.1}
                 valueLabelDisplay="auto"
                 sx={{

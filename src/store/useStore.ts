@@ -5,6 +5,7 @@ import { SmartImageProcessor, ImageAnalysis, ImageOptimization } from '@/service
 import { AdvancedCameraController, CameraPreset } from '@/services/cameraController';
 import { SmartValidationService, ValidationResult } from '@/services/validationService';
 import { enqueueSnackbar } from 'notistack';
+import PDFRenderer from '@/services/pdfRenderer';
 
 interface HistoryState {
   image: string | null;
@@ -37,6 +38,12 @@ interface AppState {
   currentCameraPreset: string;
   isImageOptimizing: boolean;
   optimizationResult: ImageOptimization | null;
+  
+  // PDF state
+  pdfPageNumber: number;
+  setPdfPageNumber: (pageNumber: number) => void;
+  pdfTotalPages: number;
+  setPdfTotalPages: (totalPages: number) => void;
 
   // Image processing state
   imageRotation: number;
@@ -49,6 +56,10 @@ interface AppState {
   setContrast: (contrast: number) => void;
   saturation: number;
   setSaturation: (saturation: number) => void;
+  
+  // Self-illumination state
+  selfIllumination: number;
+  setSelfIllumination: (intensity: number) => void;
 
   // Camera and lighting state
   cameraPosition: [number, number, number];
@@ -81,6 +92,7 @@ interface AppState {
   optimizeImage: (file: File) => Promise<void>;
   switchCameraPreset: (presetId: string) => Promise<void>;
   autoOptimizeImage: (file: File) => Promise<void>;
+  handlePDFUpload: (file: File, pageNumber?: number) => Promise<void>;
 
   // Synced admin data
   getActiveModels: () => any[];
@@ -141,12 +153,17 @@ const useStore = create<AppState>((set, get) => {
     isImageOptimizing: false,
     optimizationResult: null,
 
+    // PDF state initialization
+    pdfPageNumber: 1,
+    pdfTotalPages: 1,
+
     // Image processing state initialization
     imageRotation: 0,
     imageScale: 1,
     brightness: 1,
     contrast: 1,
     saturation: 1,
+    selfIllumination: 0,
 
     // Camera and lighting state initialization
     cameraPosition: [0, 2, 8], // Head-height view
@@ -211,6 +228,18 @@ const useStore = create<AppState>((set, get) => {
     setSaturation: (saturation) => {
       set({ saturation });
       get().saveToHistory({ saturation });
+    },
+
+    setSelfIllumination: (intensity) => {
+      set({ selfIllumination: intensity });
+    },
+
+    setPdfPageNumber: (pageNumber) => {
+      set({ pdfPageNumber: pageNumber });
+    },
+
+    setPdfTotalPages: (totalPages) => {
+      set({ pdfTotalPages: totalPages });
     },
 
     setLightingPreset: (presetValue) => {
@@ -293,7 +322,7 @@ const useStore = create<AppState>((set, get) => {
     canUndo: () => get().historyIndex > 0,
     canRedo: () => get().historyIndex < get().history.length - 1,
     
-    handleImageUpload: (file) => {
+    handleImageUpload: async (file) => {
       if (file) {
         if (file.type.startsWith('image/')) {
           const reader = new FileReader();
@@ -302,15 +331,8 @@ const useStore = create<AppState>((set, get) => {
           };
           reader.readAsDataURL(file);
         } else if (file.type === 'application/pdf') {
-          // Handle PDF upload
-          const reader = new FileReader();
-          reader.onload = (event) => {
-            const result = event.target?.result as string;
-            // For now, show PDF as placeholder - could integrate PDF.js for rendering
-            get().setUploadedImage(result);
-            enqueueSnackbar('PDF uploaded! First page will be used for rendering.', { variant: 'info' });
-          };
-          reader.readAsDataURL(file);
+          // Use the new PDF handler
+          await get().handlePDFUpload(file);
         } else {
           enqueueSnackbar('Please upload an image or PDF file.', { variant: 'error' });
         }
@@ -440,6 +462,50 @@ const useStore = create<AppState>((set, get) => {
         enqueueSnackbar('Auto-optimization failed.', { variant: 'error' });
       } finally {
         set({ isImageOptimizing: false });
+      }
+    },
+
+    handlePDFUpload: async (file: File, pageNumber: number = 1) => {
+      try {
+        set({ isLoading: true });
+        
+        // Get total pages first
+        const totalPages = await PDFRenderer.getPDFPages(file);
+        set({ pdfTotalPages: totalPages });
+        
+        // Validate page number
+        if (pageNumber < 1 || pageNumber > totalPages) {
+          pageNumber = 1;
+        }
+        set({ pdfPageNumber: pageNumber });
+        
+        // Render PDF page to canvas
+        const pdfData = await PDFRenderer.renderPDFToCanvas(file, pageNumber, 2.0);
+        
+        // Convert canvas to data URL
+        const dataURL = PDFRenderer.canvasToDataURL(pdfData.canvas, 0.9);
+        
+        // Set the image and create texture
+        set({ uploadedImage: dataURL });
+        
+        const loader = new THREE.TextureLoader();
+        loader.load(
+          dataURL,
+          (tex) => {
+            set({ texture: tex, isLoading: false });
+            get().saveToHistory({ image: dataURL });
+            enqueueSnackbar(`PDF page ${pageNumber} of ${totalPages} loaded successfully!`, { variant: 'success' });
+          },
+          undefined,
+          () => {
+            set({ isLoading: false });
+            enqueueSnackbar('Failed to load PDF texture.', { variant: 'error' });
+          }
+        );
+        
+      } catch (error) {
+        set({ isLoading: false });
+        enqueueSnackbar(`PDF processing failed: ${error instanceof Error ? error.message : 'Unknown error'}`, { variant: 'error' });
       }
     },
 
