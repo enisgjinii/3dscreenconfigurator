@@ -10,6 +10,14 @@ export default defineConfig({
       '@': path.resolve(__dirname, './src'),
     },
   },
+  server: {
+    port: 5173,
+    host: true,
+    strictPort: true,
+    hmr: {
+      port: 5173,
+    },
+  },
   build: {
     rollupOptions: {
       output: {
@@ -24,6 +32,6 @@ export default defineConfig({
     chunkSizeWarningLimit: 1000,
   },
   optimizeDeps: {
-    include: ['three', '@react-three/fiber', '@react-three/drei'],
+    include: ['three', '@react-three/fiber', '@react-three/drei', 'pdfjs-dist'],
   },
 }) 

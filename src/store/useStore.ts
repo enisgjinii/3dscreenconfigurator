@@ -159,14 +159,14 @@ const useStore = create<AppState>((set, get) => {
 
     // Image processing state initialization
     imageRotation: 0,
-    imageScale: 1,
+    imageScale: 1, // Reset to 1 since we're only centering, not auto-scaling
     brightness: 1,
     contrast: 1,
     saturation: 1,
     selfIllumination: 0,
 
     // Camera and lighting state initialization
-    cameraPosition: [0, 2, 8], // Head-height view
+    cameraPosition: [0, 2, 5], // Adjusted back for original-sized models
     lightingPreset: LIGHTING_PRESETS[0],
     showControls: true,
     exportFormat: EXPORT_FORMATS[0],

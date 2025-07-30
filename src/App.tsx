@@ -322,7 +322,7 @@ function App() {
             >
               <Canvas 
                 gl={{ preserveDrawingBuffer: true }}
-                camera={{ position: [0, 2, 5], fov: 45 }} // Mid-height camera position as requested
+                camera={{ position: [0, 2, 5], fov: 45 }} // Adjusted back for original-sized models
                 style={{ width: '100%', height: '100%' }}
                 ref={canvasRef}
                 onTouchStart={onTouchStart}

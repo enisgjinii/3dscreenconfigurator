@@ -564,9 +564,9 @@ export const Sidebar: React.FC = () => {
               <Slider
                 value={imageScale}
                 onChange={(_, value) => setImageScale(value as number)}
-                min={0.1}
-                max={3}
-                step={0.1}
+                min={0.05}
+                max={2}
+                step={0.05}
                 valueLabelDisplay="auto"
                 sx={{
                   '& .MuiSlider-thumb': {

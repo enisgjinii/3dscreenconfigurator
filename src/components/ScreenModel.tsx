@@ -99,8 +99,18 @@ export function ScreenModel() {
     // Use useMemo to prevent unnecessary re-cloning
     const clonedScene = useMemo(() => {
       const cloned = scene.clone();
+
+      // Calculate model bounds for centering only
+      const box = new THREE.Box3().setFromObject(cloned);
+      const center = box.getCenter(new THREE.Vector3());
       
-      // Apply texture and material modifications
+      // Apply only centering, no auto-scaling
+      // This centers the model at the origin while keeping its original size
+      cloned.position.sub(center);
+      
+      // Apply user's manual scale adjustment
+      cloned.scale.setScalar(imageScale);
+
       cloned.traverse((child: THREE.Object3D) => {
         if (child instanceof THREE.Mesh && child.material) {
           if (Array.isArray(child.material)) {
@@ -213,7 +223,6 @@ export function ScreenModel() {
         {modelLoaded && !error && (
           <primitive 
             object={clonedScene} 
-            scale={[imageScale, imageScale, imageScale]} 
             position={[0, 0, 0]} 
             rotation={[0, 0, 0]} // Fixed: Removed 180-degree rotation that was causing reverse printing
           />
