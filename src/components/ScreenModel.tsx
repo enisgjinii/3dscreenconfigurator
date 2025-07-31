@@ -100,26 +100,45 @@ export function ScreenModel() {
     const clonedScene = useMemo(() => {
       const cloned = scene.clone();
 
-      // Calculate model bounds for centering only
+      // Calculate model bounds for better centering
       const box = new THREE.Box3().setFromObject(cloned);
       const center = box.getCenter(new THREE.Vector3());
+      const size = box.getSize(new THREE.Vector3());
       
-      // Apply only centering, no auto-scaling
-      // This centers the model at the origin while keeping its original size
+      // Center the model at origin
       cloned.position.sub(center);
       
       // Apply user's manual scale adjustment
       cloned.scale.setScalar(imageScale);
+      
+      // Recalculate bounds after scaling
+      const scaledBox = new THREE.Box3().setFromObject(cloned);
+      const scaledSize = scaledBox.getSize(new THREE.Vector3());
+      
+      // Store model size in store for camera positioning
+      useStore.getState().setModelSize(scaledSize);
+      
+      // Ensure model is properly centered after scaling
+      const scaledCenter = scaledBox.getCenter(new THREE.Vector3());
+      if (scaledCenter.length() > 0.1) {
+        cloned.position.sub(scaledCenter);
+      }
 
       cloned.traverse((child: THREE.Object3D) => {
         if (child instanceof THREE.Mesh && child.material) {
           if (Array.isArray(child.material)) {
             child.material.forEach(mat => {
               if (mat instanceof THREE.MeshStandardMaterial) {
-                if (texture) {
+                // Special handling for feet models - should be grey without texture
+                if (selectedModel?.value === 'main-panel-feet' && child.name?.toLowerCase().includes('feet')) {
+                  mat.map = null;
+                  mat.color = new THREE.Color(0x808080); // Grey color
+                  mat.emissive = new THREE.Color(0x000000);
+                  mat.emissiveIntensity = 0;
+                } else if (texture) {
                   mat.map = texture;
                   mat.map.rotation = imageRotation * (Math.PI / 180);
-                  mat.map.flipY = false;
+                  mat.map.flipY = true;
                   
                   // Add self-illumination
                   mat.emissive = new THREE.Color(0xffffff);
@@ -159,10 +178,16 @@ export function ScreenModel() {
               }
             });
           } else if (child.material instanceof THREE.MeshStandardMaterial) {
-            if (texture) {
+            // Special handling for feet models - should be grey without texture
+            if (selectedModel?.value === 'main-panel-feet' && child.name?.toLowerCase().includes('feet')) {
+              child.material.map = null;
+              child.material.color = new THREE.Color(0x808080); // Grey color
+              child.material.emissive = new THREE.Color(0x000000);
+              child.material.emissiveIntensity = 0;
+            } else if (texture) {
               child.material.map = texture;
               child.material.map.rotation = imageRotation * (Math.PI / 180);
-              child.material.map.flipY = false;
+              child.material.map.flipY = true;
               
               // Add self-illumination
               child.material.emissive = new THREE.Color(0xffffff);
@@ -204,7 +229,7 @@ export function ScreenModel() {
       });
       
       return cloned;
-    }, [scene, texture, imageRotation, brightness, contrast, saturation, selfIllumination]);
+    }, [scene, texture, imageRotation, brightness, contrast, saturation, selfIllumination, imageScale]);
 
     return (
       <>
@@ -224,7 +249,7 @@ export function ScreenModel() {
           <primitive 
             object={clonedScene} 
             position={[0, 0, 0]} 
-            rotation={[0, 0, 0]} // Fixed: Removed 180-degree rotation that was causing reverse printing
+            rotation={[0, 0, 0]}
           />
         )}
       </>
@@ -244,4 +269,6 @@ export function ScreenModel() {
 // Preload the models to avoid loading delays
 useGLTF.preload('/Screen.glb');
 useGLTF.preload('/Table-stand.glb');
-useGLTF.preload('/Banner1.glb'); 
+useGLTF.preload('/Banner1.glb');
+useGLTF.preload('/Main Panel- Feet Version 2.glb');
+useGLTF.preload('/Main Panel- Version 2.glb'); 

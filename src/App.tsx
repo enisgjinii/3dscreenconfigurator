@@ -1,7 +1,7 @@
 import React, { useRef, useEffect, useState } from 'react';
 import { Box, Paper, CssBaseline, ThemeProvider, createTheme, IconButton, Typography } from '@mui/material';
 import { Info } from '@mui/icons-material';
-import { Canvas } from '@react-three/fiber';
+import { Canvas, useThree } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import { Suspense, lazy } from 'react';
 import { Sidebar } from './components/Sidebar';
@@ -19,6 +19,27 @@ import {
   getCameraConstraints,
   getSidebarWidth,
 } from './lib/authUtils';
+
+// Camera adjustment component
+function CameraAdjuster() {
+  const { camera } = useThree();
+  const { modelSize } = useStore();
+  
+  useEffect(() => {
+    if (modelSize) {
+      // Calculate optimal camera distance based on model size
+      const maxDimension = Math.max(modelSize.x, modelSize.y, modelSize.z);
+      const distance = maxDimension * 2.5; // Adjust multiplier as needed
+      
+      // Position camera for good framing
+      camera.position.set(0, distance * 0.4, distance);
+      camera.lookAt(0, 0, 0);
+      camera.updateMatrixWorld();
+    }
+  }, [camera, modelSize]);
+  
+  return null;
+}
 
 function isAdminView() {
   if (typeof window === 'undefined') return false;
@@ -173,9 +194,9 @@ function App() {
         styleOverrides: {
           body: {
             fontFamily: 'Inter, sans-serif',
-            '-webkit-font-smoothing': 'antialiased',
-            '-moz-osx-font-smoothing': 'grayscale',
-            'text-rendering': 'optimizeLegibility',
+            WebkitFontSmoothing: 'antialiased',
+            MozOsxFontSmoothing: 'grayscale',
+            textRendering: 'optimizeLegibility',
           },
         },
       },
@@ -227,43 +248,48 @@ function App() {
     switch (lightingPreset.value) {
       case 'studio':
         return {
-          ambient: { intensity: 1.5, color: '#ffffff' },
-          directional: { intensity: 2.5, color: '#ffffff', position: [0, 3, 4] as [number, number, number] },
-          point: { intensity: 2.0, color: '#ffffff', position: [-3, 2, 3] as [number, number, number] },
-          fill: { intensity: 1.5, color: '#ffffff', position: [3, 2, 3] as [number, number, number] },
-          backlight: { intensity: 1.0, color: '#ffffff', position: [0, 1, -2] as [number, number, number] }
+          ambient: { intensity: 2.5, color: '#ffffff' },
+          directional: { intensity: 4.0, color: '#ffffff', position: [0, 2, 4] as [number, number, number] },
+          point: { intensity: 3.0, color: '#ffffff', position: [-3, 1, 3] as [number, number, number] },
+          fill: { intensity: 2.8, color: '#ffffff', position: [3, 1, 3] as [number, number, number] },
+          backlight: { intensity: 2.0, color: '#ffffff', position: [0, 0, -2] as [number, number, number] },
+          frontFill: { intensity: 3.5, color: '#ffffff', position: [0, 0, 5] as [number, number, number] }
         };
       case 'sunset':
         return {
-          ambient: { intensity: 1.2, color: '#ff7f50' },
-          directional: { intensity: 2.2, color: '#ff6b35', position: [0, 3, 4] as [number, number, number] },
-          point: { intensity: 1.8, color: '#ff8c42', position: [-3, 2, 3] as [number, number, number] },
-          fill: { intensity: 1.2, color: '#ffd700', position: [3, 2, 3] as [number, number, number] },
-          backlight: { intensity: 0.8, color: '#ffd700', position: [0, 1, -2] as [number, number, number] }
+          ambient: { intensity: 2.0, color: '#ff7f50' },
+          directional: { intensity: 3.5, color: '#ff6b35', position: [0, 2, 4] as [number, number, number] },
+          point: { intensity: 2.5, color: '#ff8c42', position: [-3, 1, 3] as [number, number, number] },
+          fill: { intensity: 2.3, color: '#ffd700', position: [3, 1, 3] as [number, number, number] },
+          backlight: { intensity: 1.5, color: '#ffd700', position: [0, 0, -2] as [number, number, number] },
+          frontFill: { intensity: 3.0, color: '#ffd700', position: [0, 0, 5] as [number, number, number] }
         };
       case 'night':
         return {
-          ambient: { intensity: 1.0, color: '#1a1a2e' },
-          directional: { intensity: 2.0, color: '#4a90e2', position: [0, 3, 4] as [number, number, number] },
-          point: { intensity: 1.5, color: '#7b68ee', position: [-3, 2, 3] as [number, number, number] },
-          fill: { intensity: 1.0, color: '#4a90e2', position: [3, 2, 3] as [number, number, number] },
-          backlight: { intensity: 0.6, color: '#4a90e2', position: [0, 1, -2] as [number, number, number] }
+          ambient: { intensity: 1.8, color: '#1a1a2e' },
+          directional: { intensity: 3.2, color: '#4a90e2', position: [0, 2, 4] as [number, number, number] },
+          point: { intensity: 2.2, color: '#7b68ee', position: [-3, 1, 3] as [number, number, number] },
+          fill: { intensity: 2.0, color: '#4a90e2', position: [3, 1, 3] as [number, number, number] },
+          backlight: { intensity: 1.3, color: '#4a90e2', position: [0, 0, -2] as [number, number, number] },
+          frontFill: { intensity: 2.8, color: '#4a90e2', position: [0, 0, 5] as [number, number, number] }
         };
       case 'dramatic':
         return {
-          ambient: { intensity: 1.0, color: '#2c2c2c' },
-          directional: { intensity: 3.0, color: '#ffffff', position: [0, 4, 5] as [number, number, number] },
-          point: { intensity: 1.8, color: '#ff4444', position: [-4, 2, 4] as [number, number, number] },
-          fill: { intensity: 1.2, color: '#ffffff', position: [4, 2, 4] as [number, number, number] },
-          backlight: { intensity: 1.0, color: '#ffffff', position: [0, 1, -3] as [number, number, number] }
+          ambient: { intensity: 2.0, color: '#2c2c2c' },
+          directional: { intensity: 4.5, color: '#ffffff', position: [0, 2, 5] as [number, number, number] },
+          point: { intensity: 3.0, color: '#ff4444', position: [-4, 1, 4] as [number, number, number] },
+          fill: { intensity: 2.5, color: '#ffffff', position: [4, 1, 4] as [number, number, number] },
+          backlight: { intensity: 2.0, color: '#ffffff', position: [0, 0, -3] as [number, number, number] },
+          frontFill: { intensity: 3.5, color: '#ffffff', position: [0, 0, 6] as [number, number, number] }
         };
       default:
         return {
-          ambient: { intensity: 1.5, color: '#ffffff' },
-          directional: { intensity: 2.5, color: '#ffffff', position: [0, 3, 4] as [number, number, number] },
-          point: { intensity: 2.0, color: '#ffffff', position: [-3, 2, 3] as [number, number, number] },
-          fill: { intensity: 1.5, color: '#ffffff', position: [3, 2, 3] as [number, number, number] },
-          backlight: { intensity: 1.0, color: '#ffffff', position: [0, 1, -2] as [number, number, number] }
+          ambient: { intensity: 2.5, color: '#ffffff' },
+          directional: { intensity: 4.0, color: '#ffffff', position: [0, 2, 4] as [number, number, number] },
+          point: { intensity: 3.0, color: '#ffffff', position: [-3, 1, 3] as [number, number, number] },
+          fill: { intensity: 2.8, color: '#ffffff', position: [3, 1, 3] as [number, number, number] },
+          backlight: { intensity: 2.0, color: '#ffffff', position: [0, 0, -2] as [number, number, number] },
+          frontFill: { intensity: 3.5, color: '#ffffff', position: [0, 0, 5] as [number, number, number] }
         };
     }
   };
@@ -322,7 +348,12 @@ function App() {
             >
               <Canvas 
                 gl={{ preserveDrawingBuffer: true }}
-                camera={{ position: [0, 2, 5], fov: 45 }} // Adjusted back for original-sized models
+                camera={{ 
+                  position: [0, 1, 5], 
+                  fov: 45,
+                  near: 0.1,
+                  far: 1000
+                }}
                 style={{ width: '100%', height: '100%' }}
                 ref={canvasRef}
                 onTouchStart={onTouchStart}
@@ -330,6 +361,9 @@ function App() {
                 onTouchEnd={onTouchEnd}
               >
                 <Suspense fallback={null}>
+                  {/* Camera adjustment for optimal framing */}
+                  <CameraAdjuster />
+                  
                   {/* Custom lighting setup instead of Environment */}
                   <ambientLight 
                     intensity={lighting.ambient.intensity} 
@@ -355,6 +389,11 @@ function App() {
                     intensity={lighting.backlight.intensity}
                     color={lighting.backlight.color}
                   />
+                  <pointLight 
+                    position={lighting.frontFill.position} 
+                    intensity={lighting.frontFill.intensity}
+                    color={lighting.frontFill.color}
+                  />
                   
                   {/* 3D Model will be rendered here */}
                   {selectedModel && <ScreenModel />}
@@ -373,6 +412,9 @@ function App() {
                       rotateSpeed={window.innerWidth < 768 ? 0.5 : 1}
                       zoomSpeed={window.innerWidth < 768 ? 0.5 : 1}
                       panSpeed={window.innerWidth < 768 ? 0.5 : 1}
+                      minDistance={0.5}
+                      maxDistance={20}
+                      target={[0, 0, 0]}
                     />
                   )}
                 </Suspense>

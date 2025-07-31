@@ -71,6 +71,10 @@ interface AppState {
   setExportFormat: (formatValue: string) => void;
   exportQuality: number;
   setExportQuality: (quality: number) => void;
+  
+  // Model size state for camera positioning
+  modelSize: THREE.Vector3 | null;
+  setModelSize: (size: THREE.Vector3) => void;
 
   // History state
   history: HistoryState[];
@@ -163,14 +167,15 @@ const useStore = create<AppState>((set, get) => {
     brightness: 1,
     contrast: 1,
     saturation: 1,
-    selfIllumination: 0,
+    selfIllumination: 0.3, // Default self-illumination for brighter, clearer images
 
     // Camera and lighting state initialization
-    cameraPosition: [0, 2, 5], // Adjusted back for original-sized models
+    cameraPosition: [0, 1, 5], // Head height positioning for better viewing angle
     lightingPreset: LIGHTING_PRESETS[0],
     showControls: true,
     exportFormat: EXPORT_FORMATS[0],
     exportQuality: 0.9,
+    modelSize: null,
 
     // History state initialization
     history: [],
@@ -252,6 +257,7 @@ const useStore = create<AppState>((set, get) => {
       if (format) set({ exportFormat: format });
     },
     setExportQuality: (quality) => set({ exportQuality: quality }),
+    setModelSize: (size) => set({ modelSize: size }),
     
     saveToHistory: (newState) => {
       const { uploadedImage, imageRotation, imageScale, brightness, contrast, saturation, history, historyIndex } = get();
