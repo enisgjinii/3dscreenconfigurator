@@ -1,4 +1,5 @@
 import React, { useRef, useEffect, useState } from 'react';
+import useSocket from '@/hooks/useSocket';
 import { Box, Paper, CssBaseline, ThemeProvider, createTheme, IconButton, Typography } from '@mui/material';
 import { Info } from '@mui/icons-material';
 import { Canvas, useThree } from '@react-three/fiber';
@@ -47,6 +48,8 @@ function isAdminView() {
 }
 
 function App() {
+  // Establish websocket connection and syncing
+  useSocket();
   const {
     isDark,
     toggleTheme,
