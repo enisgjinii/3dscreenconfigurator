@@ -23,7 +23,7 @@ export class AdvancedCameraController {
       id: 'front',
       name: 'Front View',
       description: 'Direct front view of the model',
-      position: [0, 2, 8],
+      position: [0, 1.5, 5],
       target: [0, 0, 0],
       fov: 45,
       transitionDuration: 1000,
@@ -33,7 +33,7 @@ export class AdvancedCameraController {
       id: 'side',
       name: 'Side View',
       description: 'Side perspective of the model',
-      position: [8, 2, 0],
+      position: [5, 1.5, 0],
       target: [0, 0, 0],
       fov: 45,
       transitionDuration: 1000,
@@ -53,7 +53,7 @@ export class AdvancedCameraController {
       id: 'isometric',
       name: 'Isometric',
       description: 'Classic isometric perspective',
-      position: [6, 4, 6],
+      position: [4, 2.5, 4],
       target: [0, 0, 0],
       fov: 45,
       transitionDuration: 1000,
@@ -63,7 +63,7 @@ export class AdvancedCameraController {
       id: 'close-up',
       name: 'Close-up',
       description: 'Detailed close-up view',
-      position: [0, 1, 3],
+      position: [0, 0.8, 2],
       target: [0, 0, 0],
       fov: 60,
       transitionDuration: 800,
@@ -93,7 +93,7 @@ export class AdvancedCameraController {
       id: 'head-height',
       name: 'Head Height',
       description: 'Natural head-height perspective',
-      position: [0, 1.7, 6],
+      position: [0, 1.5, 4],
       target: [0, 0, 0],
       fov: 45,
       transitionDuration: 1000,
@@ -102,7 +102,7 @@ export class AdvancedCameraController {
   ];
 
   private static currentState: CameraState = {
-    position: [0, 2, 8],
+    position: [0, 1.5, 5],
     target: [0, 0, 0],
     fov: 45,
     isTransitioning: false,
@@ -335,7 +335,7 @@ export class AdvancedCameraController {
    */
   static reset(): void {
     this.currentState = {
-      position: [0, 2, 8],
+      position: [0, 1.5, 5],
       target: [0, 0, 0],
       fov: 45,
       isTransitioning: false,
@@ -362,8 +362,8 @@ export class AdvancedCameraController {
       };
     } else {
       return {
-        minDistance: 3,
-        maxDistance: 10,
+        minDistance: 1.5,
+        maxDistance: 6,
         enableDamping: false,
         dampingFactor: 0.05
       };

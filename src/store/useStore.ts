@@ -511,7 +511,17 @@ const useStore = create<AppState>((set, get) => {
         
       } catch (error) {
         set({ isLoading: false });
-        enqueueSnackbar(`PDF processing failed: ${error instanceof Error ? error.message : 'Unknown error'}`, { variant: 'error' });
+        console.error('PDF processing error:', error);
+        
+        // Show a more user-friendly error message
+        if (error instanceof Error && error.message.includes('PDF processing failed')) {
+          enqueueSnackbar('PDF processing is currently unavailable. Please try uploading an image file instead.', { 
+            variant: 'warning',
+            autoHideDuration: 5000
+          });
+        } else {
+          enqueueSnackbar(`PDF processing failed: ${error instanceof Error ? error.message : 'Unknown error'}`, { variant: 'error' });
+        }
       }
     },
 

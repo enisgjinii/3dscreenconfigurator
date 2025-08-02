@@ -173,16 +173,16 @@ export const getCameraConstraints = (
   
   if (isUserAuthenticated && !isGuestUser) {
     return {
-      minDistance: 2,
-      maxDistance: 15,
+      minDistance: 1.5,
+      maxDistance: 8,
       enableDamping: true,
       dampingFactor: 0.05,
     };
   }
   
   return {
-    minDistance: 3,
-    maxDistance: 10,
+    minDistance: 1.5,
+    maxDistance: 6,
     enableDamping: false,
     dampingFactor: 0.05,
   };
