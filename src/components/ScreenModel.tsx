@@ -4,7 +4,34 @@ import * as THREE from 'three';
 import useStore from '@/store/useStore';
 
 export function ScreenModel() {
-  const { selectedModel, texture, imageRotation, imageScale, brightness, contrast, saturation, selfIllumination } = useStore();
+  const { selectedModel, texture, imageRotation, imageScale, brightness, contrast, saturation, selfIllumination, highlightedMesh, setHighlightedMesh } = useStore();
+  
+  // Debug logging
+  console.log('ScreenModel render:', {
+    selectedModel: selectedModel?.name,
+    hasTexture: !!texture,
+    textureUrl: texture?.image?.src,
+    imageRotation,
+    imageScale,
+    brightness,
+    contrast,
+    saturation,
+    selfIllumination
+  });
+
+  // Debug mode: Show textured cube when texture is loaded
+  const debugMode = false; // Set to true to test texture application
+  if (debugMode && texture) {
+    return (
+      <mesh>
+        <boxGeometry args={[2, 2, 2]} />
+        <meshStandardMaterial 
+          map={texture}
+          color="white"
+        />
+      </mesh>
+    );
+  }
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [loadAttempts, setLoadAttempts] = useState(0);
@@ -44,6 +71,16 @@ export function ScreenModel() {
       <mesh>
         <boxGeometry args={[1, 1, 1]} />
         <meshStandardMaterial color="purple" />
+      </mesh>
+    );
+  }
+
+  // Test texture application with a simple cube when no model is selected
+  if (texture && !selectedModel) {
+    return (
+      <mesh>
+        <boxGeometry args={[1, 1, 1]} />
+        <meshStandardMaterial map={texture} />
       </mesh>
     );
   }
@@ -125,7 +162,25 @@ export function ScreenModel() {
       }
 
       cloned.traverse((child: THREE.Object3D) => {
+        console.log('Traversing child:', child.name, child.type);
         if (child instanceof THREE.Mesh && child.material) {
+          console.log('Found mesh with material:', child.name, child.material);
+          
+          // Handle mesh highlighting
+          if (highlightedMesh && child.name === highlightedMesh) {
+            // Add highlight effect
+            if (Array.isArray(child.material)) {
+              child.material.forEach(mat => {
+                if (mat instanceof THREE.MeshStandardMaterial) {
+                  mat.emissive = new THREE.Color(0xffff00); // Yellow highlight
+                  mat.emissiveIntensity = 0.3;
+                }
+              });
+            } else if (child.material instanceof THREE.MeshStandardMaterial) {
+              child.material.emissive = new THREE.Color(0xffff00); // Yellow highlight
+              child.material.emissiveIntensity = 0.3;
+            }
+          }
           if (Array.isArray(child.material)) {
             child.material.forEach(mat => {
               if (mat instanceof THREE.MeshStandardMaterial) {
@@ -185,9 +240,15 @@ export function ScreenModel() {
               child.material.emissive = new THREE.Color(0x000000);
               child.material.emissiveIntensity = 0;
             } else if (texture) {
+              console.log('Applying texture to material:', child.name, texture);
               child.material.map = texture;
               child.material.map.rotation = imageRotation * (Math.PI / 180);
               child.material.map.flipY = true;
+              if (texture) {
+                texture.wrapS = THREE.ClampToEdgeWrapping;
+                texture.wrapT = THREE.ClampToEdgeWrapping;
+                texture.needsUpdate = true;
+              }
               
               // Add self-illumination
               child.material.emissive = new THREE.Color(0xffffff);
@@ -229,7 +290,7 @@ export function ScreenModel() {
       });
       
       return cloned;
-    }, [scene, texture, imageRotation, brightness, contrast, saturation, selfIllumination, imageScale]);
+    }, [scene, texture, imageRotation, brightness, contrast, saturation, selfIllumination, imageScale, highlightedMesh]);
 
     return (
       <>

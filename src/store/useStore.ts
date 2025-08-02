@@ -75,6 +75,10 @@ interface AppState {
   // Model size state for camera positioning
   modelSize: THREE.Vector3 | null;
   setModelSize: (size: THREE.Vector3) => void;
+  
+  // Mesh highlighting state
+  highlightedMesh: string | null;
+  setHighlightedMesh: (meshName: string | null) => void;
 
   // History state
   history: HistoryState[];
@@ -176,6 +180,7 @@ const useStore = create<AppState>((set, get) => {
     exportFormat: EXPORT_FORMATS[0],
     exportQuality: 0.9,
     modelSize: null,
+    highlightedMesh: null,
 
     // History state initialization
     history: [],
@@ -183,6 +188,7 @@ const useStore = create<AppState>((set, get) => {
 
     // Setters and actions
     setUploadedImage: (image) => {
+      console.log('setUploadedImage called with:', image ? 'image data' : 'null');
       set({ uploadedImage: image });
       if (image) {
         set({ isLoading: true });
@@ -190,17 +196,20 @@ const useStore = create<AppState>((set, get) => {
         loader.load(
           image,
           (tex) => {
-                    set({ texture: tex, isLoading: false });
-        get().saveToHistory({ image });
-        enqueueSnackbar('Texture loaded successfully!', { variant: 'success' });
+            console.log('Texture loaded successfully:', tex);
+            set({ texture: tex, isLoading: false });
+            get().saveToHistory({ image });
+            enqueueSnackbar('Texture loaded successfully!', { variant: 'success' });
           },
           undefined,
-                  () => {
-          set({ isLoading: false });
-          enqueueSnackbar('Failed to load texture.', { variant: 'error' });
-        }
+          () => {
+            console.error('Failed to load texture');
+            set({ isLoading: false });
+            enqueueSnackbar('Failed to load texture.', { variant: 'error' });
+          }
         );
       } else {
+        console.log('Clearing texture');
         set({ texture: null });
       }
     },
@@ -258,6 +267,7 @@ const useStore = create<AppState>((set, get) => {
     },
     setExportQuality: (quality) => set({ exportQuality: quality }),
     setModelSize: (size) => set({ modelSize: size }),
+    setHighlightedMesh: (meshName) => set({ highlightedMesh: meshName }),
     
     saveToHistory: (newState) => {
       const { uploadedImage, imageRotation, imageScale, brightness, contrast, saturation, history, historyIndex } = get();
@@ -329,17 +339,39 @@ const useStore = create<AppState>((set, get) => {
     canRedo: () => get().historyIndex < get().history.length - 1,
     
     handleImageUpload: async (file) => {
+      console.log('handleImageUpload called with file:', file);
       if (file) {
         if (file.type.startsWith('image/')) {
+          console.log('Processing image file:', file.type);
           const reader = new FileReader();
           reader.onload = (event) => {
-            get().setUploadedImage(event.target?.result as string);
+            console.log('FileReader onload triggered');
+            const dataUrl = event.target?.result as string;
+            const img = new Image();
+            img.onload = () => {
+              const expectedRatio = 16 / 9; // fixed ratio requirement
+              const actualRatio = img.width / img.height;
+              if (Math.abs(actualRatio - expectedRatio) > 0.05) {
+                enqueueSnackbar('Image ratio should be 16:9. Please crop or resize.', { variant: 'warning' });
+              }
+              get().setUploadedImage(dataUrl);
+            };
+            img.onerror = () => {
+              enqueueSnackbar('Failed to load image for validation.', { variant: 'error' });
+              get().setUploadedImage(dataUrl);
+            };
+            img.src = dataUrl;
+          };
+          reader.onerror = (error) => {
+            console.error('FileReader error:', error);
           };
           reader.readAsDataURL(file);
         } else if (file.type === 'application/pdf') {
+          console.log('Processing PDF file');
           // Use the new PDF handler
           await get().handlePDFUpload(file);
         } else {
+          console.log('Unsupported file type:', file.type);
           enqueueSnackbar('Please upload an image or PDF file.', { variant: 'error' });
         }
       }

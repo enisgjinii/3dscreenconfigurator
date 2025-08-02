@@ -42,6 +42,7 @@ import { AdminPanel } from './AdminPanel';
 import { AdminLogin } from './AdminLogin';
 import { UserLogin } from './UserLogin';
 import { UserRegister } from './UserRegister';
+
 import {
   getUserRole,
   getDisplayName,
@@ -87,6 +88,7 @@ export const Sidebar: React.FC = () => {
     canRedo,
     handleDownload,
     handleImageUpload,
+    setHighlightedMesh,
   } = useStore();
 
   const {
@@ -108,6 +110,7 @@ export const Sidebar: React.FC = () => {
   const [showAdminLogin, setShowAdminLogin] = useState(false);
   const [showUserLogin, setShowUserLogin] = useState(false);
   const [showUserRegister, setShowUserRegister] = useState(false);
+
   const [userMenuAnchor, setUserMenuAnchor] = useState<null | HTMLElement>(null);
 
   const activeModels = models.filter(model => model.isActive);
@@ -116,7 +119,13 @@ export const Sidebar: React.FC = () => {
 
   const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
+    console.log('File upload triggered:', file);
     if (file) {
+      console.log('File details:', {
+        name: file.name,
+        type: file.type,
+        size: file.size
+      });
       handleImageUpload(file);
     }
   };
@@ -335,39 +344,43 @@ export const Sidebar: React.FC = () => {
 
         {/* Admin Controls - Only show for admin users */}
         {isAdminAuthenticated && (
-          <Card sx={{ mb: 2 }}>
-            <CardContent sx={{ pb: 1 }}>
-              <Typography variant="subtitle2" fontWeight="bold" gutterBottom>
-                Admin Controls
-              </Typography>
-              <Box display="flex" gap={2}>
-                <Box flex={1}>
-                  <FormControlLabel
-                    control={
-                      <Switch
-                        checked={showControls}
-                        onChange={(e) => setShowControls(e.target.checked)}
-                        size="small"
-                      />
-                    }
-                    label="Camera Controls"
-                    sx={{ '& .MuiFormControlLabel-label': { fontSize: '0.75rem' } }}
-                  />
+          <>
+            <Card sx={{ mb: 2 }}>
+              <CardContent sx={{ pb: 1 }}>
+                <Typography variant="subtitle2" fontWeight="bold" gutterBottom>
+                  Admin Controls
+                </Typography>
+                <Box display="flex" gap={2}>
+                  <Box flex={1}>
+                    <FormControlLabel
+                      control={
+                        <Switch
+                          checked={showControls}
+                          onChange={(e) => setShowControls(e.target.checked)}
+                          size="small"
+                        />
+                      }
+                      label="Camera Controls"
+                      sx={{ '& .MuiFormControlLabel-label': { fontSize: '0.75rem' } }}
+                    />
+                  </Box>
+                  <Box flex={1}>
+                    <Button
+                      fullWidth
+                      variant="outlined"
+                      size="small"
+                      startIcon={<Download />}
+                      onClick={handleExport}
+                    >
+                      Export
+                    </Button>
+                  </Box>
                 </Box>
-                <Box flex={1}>
-                  <Button
-                    fullWidth
-                    variant="outlined"
-                    size="small"
-                    startIcon={<Download />}
-                    onClick={handleExport}
-                  >
-                    Export
-                  </Button>
-                </Box>
-              </Box>
-            </CardContent>
-          </Card>
+              </CardContent>
+            </Card>
+
+
+          </>
         )}
 
         {/* Admin Panel Access */}
@@ -435,6 +448,8 @@ export const Sidebar: React.FC = () => {
       )}
 
       {isAdminPanelOpen && <AdminPanel />}
+      
+
     </>
   );
 }; 

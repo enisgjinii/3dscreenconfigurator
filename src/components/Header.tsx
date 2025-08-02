@@ -13,8 +13,6 @@ import {
   Brightness4,
   Brightness7,
   AdminPanelSettings,
-  Download,
-  Settings,
   Info,
 } from '@mui/icons-material';
 import { useAdminStore } from '@/store/adminStore';
@@ -102,36 +100,7 @@ export const Header: React.FC<HeaderProps> = ({ onToggleTheme, isDark }) => {
             {isDark ? <Brightness7 /> : <Brightness4 />}
           </IconButton>
 
-          {/* Admin Controls - Only show in admin mode */}
-          {isAdminView && (
-            <>
-              <Button
-                variant="outlined"
-                size="small"
-                startIcon={<Settings />}
-                sx={{ 
-                  color: 'white', 
-                  borderColor: 'white',
-                  '&:hover': { borderColor: 'white', bgcolor: 'rgba(255,255,255,0.1)' }
-                }}
-              >
-                Settings
-              </Button>
-              
-              <Button
-                variant="outlined"
-                size="small"
-                startIcon={<Download />}
-                sx={{ 
-                  color: 'white', 
-                  borderColor: 'white',
-                  '&:hover': { borderColor: 'white', bgcolor: 'rgba(255,255,255,0.1)' }
-                }}
-              >
-                Export
-              </Button>
-            </>
-          )}
+
         </Box>
       </Toolbar>
     </AppBar>
