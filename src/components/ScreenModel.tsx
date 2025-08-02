@@ -4,20 +4,16 @@ import * as THREE from 'three';
 import useStore from '@/store/useStore';
 
 export function ScreenModel() {
-  const { selectedModel, texture, imageRotation, imageScale, brightness, contrast, saturation, selfIllumination, highlightedMesh, setHighlightedMesh } = useStore();
+  const { selectedModel, texture, imageRotation, imageScale } = useStore();
   
   // Debug logging
-  console.log('ScreenModel render:', {
-    selectedModel: selectedModel?.name,
-    hasTexture: !!texture,
-    textureUrl: texture?.image?.src,
-    imageRotation,
-    imageScale,
-    brightness,
-    contrast,
-    saturation,
-    selfIllumination
-  });
+      console.log('ScreenModel render:', {
+      selectedModel: selectedModel?.name,
+      hasTexture: !!texture,
+      textureUrl: texture?.image?.src,
+      imageRotation,
+      imageScale
+    });
 
   // Debug mode: Show textured cube when texture is loaded
   const debugMode = false; // Set to true to test texture application
@@ -166,80 +162,26 @@ export function ScreenModel() {
         if (child instanceof THREE.Mesh && child.material) {
           console.log('Found mesh with material:', child.name, child.material);
           
-          // Handle mesh highlighting
-          if (highlightedMesh && child.name === highlightedMesh) {
-            // Add highlight effect
-            if (Array.isArray(child.material)) {
-              child.material.forEach(mat => {
-                if (mat instanceof THREE.MeshStandardMaterial) {
-                  mat.emissive = new THREE.Color(0xffff00); // Yellow highlight
-                  mat.emissiveIntensity = 0.3;
-                }
-              });
-            } else if (child.material instanceof THREE.MeshStandardMaterial) {
-              child.material.emissive = new THREE.Color(0xffff00); // Yellow highlight
-              child.material.emissiveIntensity = 0.3;
-            }
-          }
+          
           if (Array.isArray(child.material)) {
             child.material.forEach(mat => {
               if (mat instanceof THREE.MeshStandardMaterial) {
-                // Special handling for feet models - should be grey without texture
-                if (selectedModel?.value === 'main-panel-feet' && child.name?.toLowerCase().includes('feet')) {
-                  mat.map = null;
-                  mat.color = new THREE.Color(0x808080); // Grey color
-                  mat.emissive = new THREE.Color(0x000000);
-                  mat.emissiveIntensity = 0;
-                } else if (texture) {
+                if (texture) {
                   mat.map = texture;
                   mat.map.rotation = imageRotation * (Math.PI / 180);
                   mat.map.flipY = true;
                   
-                  // Add self-illumination
-                  mat.emissive = new THREE.Color(0xffffff);
-                  mat.emissiveIntensity = selfIllumination;
+
                   
-                  mat.onBeforeCompile = (shader) => {
-                    shader.uniforms.brightness = { value: brightness };
-                    shader.uniforms.contrast = { value: contrast };
-                    shader.uniforms.saturation = { value: saturation };
-                    shader.uniforms.selfIllumination = { value: selfIllumination };
-                    shader.fragmentShader = `
-                      uniform float brightness;
-                      uniform float contrast;
-                      uniform float saturation;
-                      uniform float selfIllumination;
-                      ${shader.fragmentShader}
-                    `.replace(
-                      'gl_FragColor = vec4( outgoingLight, diffuseColor.a );',
-                      `
-                      vec3 finalColor = outgoingLight;
-                      finalColor = (finalColor - 0.5) * contrast + 0.5;
-                      finalColor += brightness - 1.0;
-                      vec3 gray = vec3(dot(finalColor, vec3(0.299, 0.587, 0.114)));
-                      finalColor = mix(gray, finalColor, saturation);
-                      // Add self-illumination
-                      finalColor += selfIllumination * diffuseColor.rgb;
-                      gl_FragColor = vec4(finalColor, diffuseColor.a);
-                      `
-                    );
-                  };
+
                 } else {
                   mat.map = null;
-                  mat.emissive = new THREE.Color(0x000000);
-                  mat.emissiveIntensity = 0;
                 }
                 mat.needsUpdate = true;
               }
             });
           } else if (child.material instanceof THREE.MeshStandardMaterial) {
-            // Special handling for feet models - should be grey without texture
-            if (selectedModel?.value === 'main-panel-feet' && child.name?.toLowerCase().includes('feet')) {
-              child.material.map = null;
-              child.material.color = new THREE.Color(0x808080); // Grey color
-              child.material.emissive = new THREE.Color(0x000000);
-              child.material.emissiveIntensity = 0;
-            } else if (texture) {
+            if (texture) {
               console.log('Applying texture to material:', child.name, texture);
               child.material.map = texture;
               child.material.map.rotation = imageRotation * (Math.PI / 180);
@@ -250,39 +192,11 @@ export function ScreenModel() {
                 texture.needsUpdate = true;
               }
               
-              // Add self-illumination
-              child.material.emissive = new THREE.Color(0xffffff);
-              child.material.emissiveIntensity = selfIllumination;
+
               
-              child.material.onBeforeCompile = (shader) => {
-                shader.uniforms.brightness = { value: brightness };
-                shader.uniforms.contrast = { value: contrast };
-                shader.uniforms.saturation = { value: saturation };
-                shader.uniforms.selfIllumination = { value: selfIllumination };
-                shader.fragmentShader = `
-                  uniform float brightness;
-                  uniform float contrast;
-                  uniform float saturation;
-                  uniform float selfIllumination;
-                  ${shader.fragmentShader}
-                `.replace(
-                  'gl_FragColor = vec4( outgoingLight, diffuseColor.a );',
-                  `
-                  vec3 finalColor = outgoingLight;
-                  finalColor = (finalColor - 0.5) * contrast + 0.5;
-                  finalColor += brightness - 1.0;
-                  vec3 gray = vec3(dot(finalColor, vec3(0.299, 0.587, 0.114)));
-                  finalColor = mix(gray, finalColor, saturation);
-                  // Add self-illumination
-                  finalColor += selfIllumination * diffuseColor.rgb;
-                  gl_FragColor = vec4(finalColor, diffuseColor.a);
-                  `
-                );
-              };
+
             } else {
               child.material.map = null;
-              child.material.emissive = new THREE.Color(0x000000);
-              child.material.emissiveIntensity = 0;
             }
             child.material.needsUpdate = true;
           }
@@ -290,7 +204,7 @@ export function ScreenModel() {
       });
       
       return cloned;
-    }, [scene, texture, imageRotation, brightness, contrast, saturation, selfIllumination, imageScale, highlightedMesh]);
+    }, [scene, texture, imageRotation, imageScale]);
 
     return (
       <>
