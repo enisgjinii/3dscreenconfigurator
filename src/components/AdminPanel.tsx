@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Dialog,
   DialogTitle,
@@ -30,6 +30,7 @@ import {
   AccordionSummary,
   AccordionDetails,
   Tooltip,
+  Paper,
 } from '@mui/material';
 import {
   Delete,
@@ -43,9 +44,43 @@ import {
   ExpandMore,
   Info,
   Warning,
+  ViewList,
 } from '@mui/icons-material';
 import { useAdminStore, ModelData } from '@/store/adminStore';
 import { enqueueSnackbar } from 'notistack';
+import useStore from '@/store/useStore';
+import { useGLTF } from '@react-three/drei';
+import * as THREE from 'three';
+
+// Utility function to extract mesh names from a GLTF scene
+const extractMeshNames = (scene: THREE.Object3D): string[] => {
+  const meshNames: string[] = [];
+  
+  scene.traverse((child) => {
+    if (child instanceof THREE.Mesh) {
+      meshNames.push(child.name || 'Unnamed Mesh');
+    }
+  });
+  
+  return meshNames;
+};
+
+// Component to handle GLTF loading and mesh extraction
+const MeshExtractor: React.FC<{ modelPath: string; onMeshesExtracted: (meshes: string[]) => void }> = ({ 
+  modelPath, 
+  onMeshesExtracted 
+}) => {
+  const gltf = useGLTF(modelPath);
+  
+  useEffect(() => {
+    if (gltf && gltf.scene) {
+      const meshNames = extractMeshNames(gltf.scene);
+      onMeshesExtracted(meshNames);
+    }
+  }, [gltf, onMeshesExtracted]);
+  
+  return null; // This component doesn't render anything
+};
 
 export const AdminPanel: React.FC = () => {
   const {
@@ -59,6 +94,27 @@ export const AdminPanel: React.FC = () => {
     toggleModelActive,
     updateSettings,
   } = useAdminStore();
+
+  const { selectedModel } = useStore();
+  const [meshNames, setMeshNames] = useState<string[]>([]);
+  const [isLoadingMeshes, setIsLoadingMeshes] = useState(false);
+
+  // Handle mesh extraction
+  const handleMeshesExtracted = (meshes: string[]) => {
+    setMeshNames(meshes);
+    setIsLoadingMeshes(false);
+  };
+
+  // Reset mesh names when selected model changes
+  useEffect(() => {
+    if (selectedModel && selectedModel.modelPath) {
+      setIsLoadingMeshes(true);
+      setMeshNames([]);
+    } else {
+      setMeshNames([]);
+      setIsLoadingMeshes(false);
+    }
+  }, [selectedModel]);
 
   const [newModel, setNewModel] = useState<Partial<ModelData>>({
     name: '',
@@ -438,6 +494,70 @@ export const AdminPanel: React.FC = () => {
               </Card>
             </Box>
           </Box>
+        </Box>
+
+        {/* Mesh Names Section */}
+        <Box mt={3}>
+          <Card>
+            <CardContent>
+              <Box display="flex" alignItems="center" gap={1} mb={2}>
+                <ViewList />
+                <Typography variant="h6">
+                  Selected Model Mesh Names
+                </Typography>
+                {selectedModel && (
+                  <Chip 
+                    label={selectedModel.name} 
+                    color="primary" 
+                    size="small"
+                  />
+                )}
+              </Box>
+
+              {!selectedModel ? (
+                <Alert severity="info">
+                  No model is currently selected. Select a model to view its mesh names.
+                </Alert>
+              ) : isLoadingMeshes ? (
+                <Box display="flex" alignItems="center" gap={1}>
+                  <Typography variant="body2" color="text.secondary">
+                    Loading mesh names...
+                  </Typography>
+                </Box>
+              ) : meshNames.length === 0 ? (
+                <Alert severity="warning">
+                  No meshes found in the selected model. This might indicate an issue with the model file or structure.
+                </Alert>
+              ) : (
+                <Paper variant="outlined" sx={{ p: 2, maxHeight: 300, overflow: 'auto' }}>
+                  <Typography variant="subtitle2" gutterBottom>
+                    Found {meshNames.length} mesh(es):
+                  </Typography>
+                  <List dense>
+                    {meshNames.map((meshName, index) => (
+                      <ListItem key={index} sx={{ py: 0.5 }}>
+                        <ListItemText
+                          primary={
+                            <Typography variant="body2" fontFamily="monospace">
+                              {meshName}
+                            </Typography>
+                          }
+                        />
+                      </ListItem>
+                    ))}
+                  </List>
+                </Paper>
+              )}
+
+              {/* GLTF Loader Component */}
+              {selectedModel && selectedModel.modelPath && (
+                <MeshExtractor 
+                  modelPath={selectedModel.modelPath} 
+                  onMeshesExtracted={handleMeshesExtracted}
+                />
+              )}
+            </CardContent>
+          </Card>
         </Box>
       </DialogContent>
       
