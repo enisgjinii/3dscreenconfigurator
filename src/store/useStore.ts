@@ -6,6 +6,8 @@ import { AdvancedCameraController, CameraPreset } from '@/services/cameraControl
 import { SmartValidationService, ValidationResult } from '@/services/validationService';
 import { enqueueSnackbar } from 'notistack';
 import PDFRenderer from '@/services/pdfRenderer';
+import AdvancedPDFProcessor from '@/services/advancedPDFProcessor';
+import PDFTextureOptimizer from '@/services/pdfTextureOptimizer';
 
 interface HistoryState {
   image: string | null;
@@ -105,7 +107,7 @@ interface AppState {
   optimizeImage: (file: File) => Promise<void>;
   switchCameraPreset: (presetId: string) => Promise<void>;
   autoOptimizeImage: (file: File) => Promise<void>;
-  handlePDFUpload: (file: File, pageNumber?: number) => Promise<void>;
+  handlePDFUpload: (file: File, pageNumber?: number, quality?: 'low' | 'medium' | 'high' | 'ultra') => Promise<void>;
 
   // Synced admin data
   getActiveModels: () => any[];
@@ -515,7 +517,7 @@ const useStore = create<AppState>((set, get) => {
       }
     },
 
-    handlePDFUpload: async (file: File, pageNumber: number = 1) => {
+    handlePDFUpload: async (file: File, pageNumber: number = 1, quality?: 'low' | 'medium' | 'high' | 'ultra') => {
       try {
         set({ isLoading: true });
         
@@ -529,43 +531,106 @@ const useStore = create<AppState>((set, get) => {
         }
         set({ pdfPageNumber: pageNumber });
         
-        // Render PDF page to canvas
-        const pdfData = await PDFRenderer.renderPDFToCanvas(file, pageNumber, 2.0);
+        // Get current selected model for optimal processing
+        const { selectedModel } = get();
+        const modelType = selectedModel?.value || 'screen';
         
-        // Convert canvas to data URL
-        const dataURL = PDFRenderer.canvasToDataURL(pdfData.canvas, 0.9);
+        // Use advanced PDF texture optimizer for best results
+        const PDFTextureOptimizer = (await import('@/services/pdfTextureOptimizer')).default;
+        const AdvancedPDFProcessor = (await import('@/services/advancedPDFProcessor')).default;
         
-        // Set the image and create texture
-        set({ uploadedImage: dataURL });
+        // Get optimal processing options for the selected model
+        const processingOptions = AdvancedPDFProcessor.getOptimalOptionsForModel(modelType);
+        const textureOptions = PDFTextureOptimizer.getOptimalTextureSettings(modelType);
         
-        const loader = new THREE.TextureLoader();
-        loader.load(
-          dataURL,
-          (tex) => {
-            set({ texture: tex, isLoading: false });
-            get().saveToHistory({ image: dataURL });
-            enqueueSnackbar(`PDF page ${pageNumber} of ${totalPages} loaded successfully!`, { variant: 'success' });
-          },
-          undefined,
-          () => {
-            set({ isLoading: false });
-            enqueueSnackbar('Failed to load PDF texture.', { variant: 'error' });
-          }
+        // Allow quality override if provided
+        const finalProcessingOptions = {
+          ...processingOptions,
+          ...(quality && { quality }), // Override quality if provided
+        };
+        
+        // Create optimized texture using the advanced optimizer
+        const optimizedResult = await PDFTextureOptimizer.createOptimizedTexture(
+          file, 
+          pageNumber, 
+          finalProcessingOptions,
+          textureOptions
         );
+        
+        // Set the processed image and optimized texture
+        set({ 
+          uploadedImage: optimizedResult.dataURL,
+          texture: optimizedResult.texture,
+          isLoading: false 
+        });
+        
+        // Save to history
+        get().saveToHistory({ image: optimizedResult.dataURL });
+        
+        // Show detailed success message
+        const { metadata } = optimizedResult;
+        const processingTimeMs = metadata.processingTime.toFixed(0);
+        const memoryUsageMB = (metadata.processedWidth * metadata.processedHeight * 4 / (1024 * 1024)).toFixed(1);
+        
+        enqueueSnackbar(
+          `PDF page ${pageNumber}/${totalPages} optimized! (${processingTimeMs}ms, ${memoryUsageMB}MB)`, 
+          { variant: 'success', autoHideDuration: 5000 }
+        );
+        
+        // Log detailed processing info
+        console.log('PDF Processing Complete:', {
+          metadata,
+          textureInfo: PDFTextureOptimizer.getTextureInfo(optimizedResult.texture),
+          compressionRatio: `${(metadata.compressionRatio * 100).toFixed(1)}%`,
+          qualityUsed: metadata.quality,
+        });
         
       } catch (error) {
         set({ isLoading: false });
         console.error('PDF processing error:', error);
         
-        // Show a more user-friendly error message
-        if (error instanceof Error && error.message.includes('PDF processing failed')) {
-          enqueueSnackbar('PDF processing is currently unavailable. Please try uploading an image file instead.', { 
-            variant: 'warning',
+        // Show detailed error message based on error type
+        if (error instanceof Error) {
+          if (error.message.includes('Invalid page number')) {
+            enqueueSnackbar(`Invalid page number. PDF has ${get().pdfTotalPages} pages.`, { 
+              variant: 'error',
+              autoHideDuration: 5000
+            });
+          } else if (error.message.includes('worker') || error.message.includes('Worker')) {
+            enqueueSnackbar('PDF processing is having network issues. The system will use a fallback method.', { 
+              variant: 'warning',
+              autoHideDuration: 6000
+            });
+          } else if (error.message.includes('PDF processing failed')) {
+            enqueueSnackbar('PDF processing failed. The file may be corrupted or use unsupported features.', { 
+              variant: 'warning',
+              autoHideDuration: 6000
+            });
+          } else if (error.message.includes('Network') || error.message.includes('fetch')) {
+            enqueueSnackbar('Network error while processing PDF. Please check your connection.', { 
+              variant: 'error',
+              autoHideDuration: 5000
+            });
+          } else {
+            enqueueSnackbar(`PDF processing error: ${error.message}`, { 
+              variant: 'error',
+              autoHideDuration: 5000
+            });
+          }
+        } else {
+          enqueueSnackbar('Unknown error occurred while processing PDF.', { 
+            variant: 'error',
             autoHideDuration: 5000
           });
-        } else {
-          enqueueSnackbar(`PDF processing failed: ${error instanceof Error ? error.message : 'Unknown error'}`, { variant: 'error' });
         }
+        
+        // Suggest alternatives
+        setTimeout(() => {
+          enqueueSnackbar('Try converting the PDF to an image (JPG/PNG) for better compatibility.', { 
+            variant: 'info',
+            autoHideDuration: 6000
+          });
+        }, 1000);
       }
     },
 

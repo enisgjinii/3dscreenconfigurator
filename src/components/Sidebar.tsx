@@ -42,6 +42,10 @@ import { AdminPanel } from './AdminPanel';
 import { AdminLogin } from './AdminLogin';
 import { UserLogin } from './UserLogin';
 import { UserRegister } from './UserRegister';
+import { PDFPageSelector } from './PDFPageSelector';
+import { PDFQualitySelector } from './PDFQualitySelector';
+import { PDFProcessingStatus } from './PDFProcessingStatus';
+import { PDFTroubleshootingGuide } from './PDFTroubleshootingGuide';
 
 import {
   getUserRole,
@@ -89,10 +93,14 @@ export const Sidebar: React.FC = () => {
     canRedo,
     handleDownload,
     handleImageUpload,
+    handlePDFUpload,
+    pdfPageNumber,
+    pdfTotalPages,
     setHighlightedMesh,
     highlightedMesh,
     hiddenMeshes,
     toggleMeshVisibility,
+    isLoading,
   } = useStore();
 
   const {
@@ -114,6 +122,10 @@ export const Sidebar: React.FC = () => {
   const [showAdminLogin, setShowAdminLogin] = useState(false);
   const [showUserLogin, setShowUserLogin] = useState(false);
   const [showUserRegister, setShowUserRegister] = useState(false);
+  const [pdfQuality, setPdfQuality] = useState<'low' | 'medium' | 'high' | 'ultra'>('high');
+  const [currentFileName, setCurrentFileName] = useState<string | null>(null);
+  const [currentFileSize, setCurrentFileSize] = useState<number | null>(null);
+  const [showPDFGuide, setShowPDFGuide] = useState(false);
 
   const [userMenuAnchor, setUserMenuAnchor] = useState<null | HTMLElement>(null);
 
@@ -130,7 +142,19 @@ export const Sidebar: React.FC = () => {
         type: file.type,
         size: file.size
       });
-      handleImageUpload(file);
+      
+      // Track file info for status display
+      setCurrentFileName(file.name);
+      setCurrentFileSize(file.size);
+      
+      // Handle PDF files with quality setting
+      if (file.type === 'application/pdf') {
+        // Use advanced PDF processor with quality setting
+        handlePDFUpload(file, 1, pdfQuality); // Start with page 1
+      } else {
+        // Handle regular image files
+        handleImageUpload(file);
+      }
     }
   };
 
@@ -341,6 +365,74 @@ export const Sidebar: React.FC = () => {
             )}
           </CardContent>
         </Card>
+
+        {/* PDF Processing Status */}
+        <PDFProcessingStatus 
+          fileName={currentFileName || undefined}
+          fileSize={currentFileSize || undefined}
+        />
+
+        {/* PDF Quality Settings - Show only when PDF is uploaded or being processed */}
+        {(currentFileName?.toLowerCase().endsWith('.pdf') || pdfTotalPages > 1) && (
+          <PDFQualitySelector
+            quality={pdfQuality}
+            onQualityChange={(quality) => {
+              setPdfQuality(quality);
+              // Re-process current PDF with new quality if available
+              const fileInput = fileInputRef.current;
+              if (fileInput?.files?.[0] && fileInput.files[0].type === 'application/pdf') {
+                handlePDFUpload(fileInput.files[0], pdfPageNumber, quality);
+              }
+            }}
+            disabled={isLoading}
+          />
+        )}
+
+        {/* PDF Page Navigation */}
+        <PDFPageSelector 
+          onPageChange={(pageNumber) => {
+            // Re-upload the current file with the new page number
+            const fileInput = fileInputRef.current;
+            if (fileInput?.files?.[0]) {
+              handlePDFUpload(fileInput.files[0], pageNumber, pdfQuality);
+            }
+          }}
+          disabled={isLoading}
+        />
+
+        {/* PDF Help & Troubleshooting */}
+        {(currentFileName?.toLowerCase().endsWith('.pdf') || pdfTotalPages > 1 || showPDFGuide) && (
+          <Card sx={{ mb: 2 }}>
+            <CardContent sx={{ pb: 1 }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1 }}>
+                <Typography variant="subtitle2" fontWeight="bold">
+                  PDF Help & Tips
+                </Typography>
+                <Button
+                  size="small"
+                  variant={showPDFGuide ? 'contained' : 'outlined'}
+                  onClick={() => setShowPDFGuide(!showPDFGuide)}
+                  sx={{ minWidth: 'auto', px: 1 }}
+                >
+                  {showPDFGuide ? 'Hide' : 'Help'}
+                </Button>
+              </Box>
+              
+              {showPDFGuide && (
+                <PDFTroubleshootingGuide 
+                  show={showPDFGuide}
+                  onClose={() => setShowPDFGuide(false)}
+                />
+              )}
+              
+              {!showPDFGuide && (
+                <Typography variant="caption" color="text.secondary">
+                  Having issues with PDF processing? Click "Help" for troubleshooting tips and best practices.
+                </Typography>
+              )}
+            </CardContent>
+          </Card>
+        )}
 
         {/* Simple Submit Button */}
         {!isAdminAuthenticated && (

@@ -42,16 +42,7 @@ export function ScreenModel() {
       setLoadAttempts(prev => prev + 1);
       setModelLoaded(false);
       
-      // Add a timeout to handle loading issues
-      const timeout = setTimeout(() => {
-        if (isLoading) {
-          console.warn('Model loading timeout');
-          setError('Model loading timeout');
-          setIsLoading(false);
-        }
-      }, 30000); // 30 second timeout
-      
-      return () => clearTimeout(timeout);
+      // Removed timeout to prevent loading issues
     }
   }, [selectedModel]);
   
@@ -150,8 +141,10 @@ export function ScreenModel() {
       const scaledBox = new THREE.Box3().setFromObject(cloned);
       const scaledSize = scaledBox.getSize(new THREE.Vector3());
       
-      // Store model size in store for camera positioning
-      useStore.getState().setModelSize(scaledSize);
+      // Store model size in store for camera positioning (moved outside render cycle)
+      setTimeout(() => {
+        useStore.getState().setModelSize(scaledSize);
+      }, 0);
       
       // Ensure model is properly centered after scaling
       const scaledCenter = scaledBox.getCenter(new THREE.Vector3());
