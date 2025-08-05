@@ -46,15 +46,14 @@ import { PDFPageSelector } from './PDFPageSelector';
 import { PDFQualitySelector } from './PDFQualitySelector';
 import { PDFProcessingStatus } from './PDFProcessingStatus';
 import { PDFTroubleshootingGuide } from './PDFTroubleshootingGuide';
+import { UserExperience } from './UserExperience';
+import { AdminExperience } from './AdminExperience';
 
 import {
-  getUserRole,
-  getDisplayName,
   getCanvasPadding,
   getCanvasBackground,
   getCanvasElevation,
-  getCameraConstraints,
-} from '@/lib/utils';
+} from '@/lib/authUtils';
 import { enqueueSnackbar } from 'notistack';
 import { MeshList } from './MeshList';
 
@@ -106,7 +105,6 @@ export const Sidebar: React.FC = () => {
   const {
     isAdminAuthenticated,
     isUserAuthenticated,
-    isGuestUser,
     currentUser,
     models,
     settings,
@@ -115,7 +113,7 @@ export const Sidebar: React.FC = () => {
     closeAdminPanel,
     logout,
     logoutUser,
-    createUser,
+    createGuestUser,
   } = useAdminStore();
 
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -127,11 +125,7 @@ export const Sidebar: React.FC = () => {
   const [currentFileSize, setCurrentFileSize] = useState<number | null>(null);
   const [showPDFGuide, setShowPDFGuide] = useState(false);
 
-  const [userMenuAnchor, setUserMenuAnchor] = useState<null | HTMLElement>(null);
-
   const activeModels = models.filter(model => model.isActive);
-  const userRole = getUserRole(isAdminAuthenticated, isUserAuthenticated, isGuestUser);
-  const displayName = getDisplayName(currentUser, userRole);
 
   const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -170,20 +164,8 @@ export const Sidebar: React.FC = () => {
     setTexture(null);
   };
 
-  const handleUserMenuOpen = (event: React.MouseEvent<HTMLElement>) => {
-    setUserMenuAnchor(event.currentTarget);
-  };
-
-  const handleUserMenuClose = () => {
-    setUserMenuAnchor(null);
-  };
-
   const handleGuestLogin = () => {
-    createUser({
-      theme: 'light',
-      defaultModel: undefined,
-      defaultSettings: undefined,
-    });
+    createGuestUser();
     enqueueSnackbar('Logged in as guest!', { variant: 'success' });
   };
 
@@ -195,85 +177,30 @@ export const Sidebar: React.FC = () => {
     }
   };
 
+  const handleFileUploadClick = () => {
+    fileInputRef.current?.click();
+  };
+
   return (
     <>
       <Paper
-        elevation={getCanvasElevation(isAdminAuthenticated, isUserAuthenticated, isGuestUser)}
+        elevation={getCanvasElevation(isAdminAuthenticated, isUserAuthenticated)}
         sx={{
           width: 320,
           height: '100vh',
           overflow: 'auto',
-          backgroundColor: getCanvasBackground(isAdminAuthenticated, isUserAuthenticated, isGuestUser),
-          p: getCanvasPadding(isAdminAuthenticated, isUserAuthenticated, isGuestUser),
+          backgroundColor: getCanvasBackground(isAdminAuthenticated, isUserAuthenticated),
+          p: getCanvasPadding(isAdminAuthenticated, isUserAuthenticated),
         }}
       >
-        {/* User Status & Actions */}
-        <Card sx={{ mb: 2 }}>
-          <CardContent sx={{ pb: 1 }}>
-            <Box display="flex" alignItems="center" gap={1} mb={2}>
-              <Avatar sx={{ bgcolor: userRole === 'admin' ? 'error.main' : 'primary.main' }}>
-                {userRole === 'admin' ? <AdminPanelSettings /> : <Person />}
-              </Avatar>
-              <Box flexGrow={1}>
-                <Typography variant="subtitle2" fontWeight="bold">
-                  {displayName}
-                </Typography>
-                <Chip 
-                  label={userRole} 
-                  size="small" 
-                  color={userRole === 'admin' ? 'error' : 'primary'}
-                />
-              </Box>
-              <IconButton onClick={handleUserMenuOpen} size="small">
-                <Settings />
-              </IconButton>
-            </Box>
-
-            {/* Quick Actions */}
-            <Box display="flex" gap={1}>
-              {!isAdminAuthenticated && !isUserAuthenticated && (
-                <>
-                  <Box flex={1}>
-                    <Button
-                      fullWidth
-                      variant="outlined"
-                      size="small"
-                      startIcon={<Login />}
-                      onClick={() => setShowUserLogin(true)}
-                    >
-                      Login
-                    </Button>
-                  </Box>
-                  <Box flex={1}>
-                    <Button
-                      fullWidth
-                      variant="contained"
-                      size="small"
-                      startIcon={<Person />}
-                      onClick={handleGuestLogin}
-                    >
-                      Guest
-                    </Button>
-                  </Box>
-                </>
-              )}
-              {(isAdminAuthenticated || isUserAuthenticated) && (
-                <Box width="100%">
-                  <Button
-                    fullWidth
-                    variant="outlined"
-                    size="small"
-                    startIcon={<Logout />}
-                    onClick={handleLogout}
-                    color="error"
-                  >
-                    Logout
-                  </Button>
-                </Box>
-              )}
-            </Box>
-          </CardContent>
-        </Card>
+        {/* Hidden file input */}
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/*,application/pdf"
+          onChange={handleFileUpload}
+          style={{ display: 'none' }}
+        />
 
         {/* Model Selection */}
         <Card sx={{ mb: 2 }}>
@@ -322,49 +249,6 @@ export const Sidebar: React.FC = () => {
             </CardContent>
           </Card>
         )}
-
-        {/* Image Upload */}
-        <Card sx={{ mb: 2 }}>
-          <CardContent sx={{ pb: 1 }}>
-            <Typography variant="subtitle2" fontWeight="bold" gutterBottom>
-              Upload Image or PDF
-            </Typography>
-            <Button
-              fullWidth
-              variant="contained"
-              size="medium"
-              startIcon={<CloudUpload />}
-              onClick={() => fileInputRef.current?.click()}
-              sx={{ mb: 1 }}
-            >
-              {texture ? 'Change File' : 'Upload File'}
-            </Button>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/*,application/pdf"
-              onChange={handleFileUpload}
-              style={{ display: 'none' }}
-            />
-            {texture && (
-              <Alert severity="success" sx={{ mt: 1 }}>
-                File loaded successfully
-              </Alert>
-            )}
-            {texture && (
-              <Button
-                fullWidth
-                variant="outlined"
-                size="small"
-                startIcon={<Delete />}
-                onClick={handleClearImage}
-                sx={{ mt: 1 }}
-              >
-                Clear File
-              </Button>
-            )}
-          </CardContent>
-        </Card>
 
         {/* PDF Processing Status */}
         <PDFProcessingStatus 
@@ -434,111 +318,35 @@ export const Sidebar: React.FC = () => {
           </Card>
         )}
 
-        {/* Simple Submit Button */}
-        {!isAdminAuthenticated && (
-          <Card sx={{ mb: 2 }}>
-            <CardContent sx={{ pb: 1 }}>
-              <Button
-                fullWidth
-                variant="contained"
-                size="large"
-                color="success"
-                startIcon={<Download />}
-                onClick={handleExport}
-                disabled={!selectedModel || !texture}
-                sx={{ 
-                  py: 1.5,
-                  fontSize: '1rem',
-                  fontWeight: 'bold'
-                }}
-              >
-                Generate Render
-              </Button>
-            </CardContent>
-          </Card>
+        {/* Render appropriate experience based on user type */}
+        {isAdminAuthenticated ? (
+          <AdminExperience
+            onFileUpload={handleFileUploadClick}
+            onExport={handleExport}
+            onClearImage={handleClearImage}
+            onOpenAdminPanel={openAdminPanel}
+            onLogout={handleLogout}
+            selectedModel={selectedModel}
+            texture={texture}
+            isUploading={isLoading}
+            showControls={showControls}
+            onToggleControls={setShowControls}
+          />
+        ) : (
+          <UserExperience
+            onFileUpload={handleFileUploadClick}
+            onExport={handleExport}
+            onClearImage={handleClearImage}
+            onAdminLogin={() => setShowAdminLogin(true)}
+            onUserLogin={() => setShowUserLogin(true)}
+            onUserRegister={() => setShowUserRegister(true)}
+            onLogout={handleLogout}
+            onGuestLogin={handleGuestLogin}
+            selectedModel={selectedModel}
+            texture={texture}
+            isUploading={isLoading}
+          />
         )}
-
-        {/* Admin Controls - Only show for admin users */}
-        {isAdminAuthenticated && (
-          <>
-            <Card sx={{ mb: 2 }}>
-              <CardContent sx={{ pb: 1 }}>
-                <Typography variant="subtitle2" fontWeight="bold" gutterBottom>
-                  Admin Controls
-                </Typography>
-                <Box display="flex" gap={2}>
-                  <Box flex={1}>
-                    <FormControlLabel
-                      control={
-                        <Switch
-                          checked={showControls}
-                          onChange={(e) => setShowControls(e.target.checked)}
-                          size="small"
-                        />
-                      }
-                      label="Camera Controls"
-                      sx={{ '& .MuiFormControlLabel-label': { fontSize: '0.75rem' } }}
-                    />
-                  </Box>
-                  <Box flex={1}>
-                    <Button
-                      fullWidth
-                      variant="outlined"
-                      size="small"
-                      startIcon={<Download />}
-                      onClick={handleExport}
-                    >
-                      Export
-                    </Button>
-                  </Box>
-                </Box>
-              </CardContent>
-            </Card>
-
-
-          </>
-        )}
-
-        {/* Admin Panel Access */}
-        {isAdminAuthenticated && (
-          <Card>
-            <CardContent sx={{ pb: 1 }}>
-              <Button
-                fullWidth
-                variant="contained"
-                startIcon={<AdminPanelSettings />}
-                onClick={openAdminPanel}
-                color="error"
-              >
-                Admin Panel
-              </Button>
-            </CardContent>
-          </Card>
-        )}
-
-        {/* User Menu */}
-        <Menu
-          anchorEl={userMenuAnchor}
-          open={Boolean(userMenuAnchor)}
-          onClose={handleUserMenuClose}
-        >
-          {!isAdminAuthenticated && (
-            <MenuItem onClick={() => { setShowAdminLogin(true); handleUserMenuClose(); }}>
-              <ListItemIcon>
-                <AdminPanelSettings fontSize="small" />
-              </ListItemIcon>
-              <ListItemText>Admin Login</ListItemText>
-            </MenuItem>
-          )}
-          {!isUserAuthenticated && !isGuestUser && (
-            <MenuItem onClick={() => { setShowUserRegister(true); handleUserMenuClose(); }}>
-              <ListItemIcon>
-                <Person fontSize="small" />
-              </ListItemIcon>
-              <ListItemText>Register</ListItemText>
-            </MenuItem>
-          )}
-        </Menu>
       </Paper>
 
       {/* Dialogs */}
@@ -564,8 +372,6 @@ export const Sidebar: React.FC = () => {
       )}
 
       {isAdminPanelOpen && <AdminPanel />}
-      
-
     </>
   );
 }; 

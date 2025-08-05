@@ -4,460 +4,204 @@ import {
   DialogTitle,
   DialogContent,
   DialogActions,
-  Button,
   TextField,
-  Typography,
-  Box,
+  Button,
   Alert,
+  Box,
+  Typography,
   IconButton,
-  InputAdornment,
-  Avatar,
-  Chip,
-  FormControlLabel,
-  Checkbox,
-  Divider,
   Link,
-  Stepper,
-  Step,
-  StepLabel,
 } from '@mui/material';
-import {
-  Visibility,
-  VisibilityOff,
-  Person,
-  Email,
-  Lock,
-  Google,
-  Facebook,
-  GitHub,
-  CheckCircle,
-} from '@mui/icons-material';
+import { Close, Person, PersonAdd } from '@mui/icons-material';
 import { useAdminStore } from '@/store/adminStore';
 import { enqueueSnackbar } from 'notistack';
 
 interface UserRegisterProps {
   open: boolean;
   onClose: () => void;
-  onSwitchToLogin?: () => void;
 }
 
-interface FormData {
-  firstName: string;
-  lastName: string;
-  email: string;
-  password: string;
-  confirmPassword: string;
-  agreeToTerms: boolean;
-}
-
-const steps = ['Account Details', 'Security', 'Preferences'];
-
-export const UserRegister: React.FC<UserRegisterProps> = ({ 
-  open, 
-  onClose, 
-  onSwitchToLogin 
-}) => {
-  const { registerUser } = useAdminStore();
-  const [activeStep, setActiveStep] = useState(0);
-  const [showPassword, setShowPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  const [error, setError] = useState('');
+export const UserRegister: React.FC<UserRegisterProps> = ({ open, onClose }) => {
+  const [firstName, setFirstName] = useState('');
+  const [lastName, setLastName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  
-  const [formData, setFormData] = useState<FormData>({
-    firstName: '',
-    lastName: '',
-    email: '',
-    password: '',
-    confirmPassword: '',
-    agreeToTerms: false,
-  });
+  const [error, setError] = useState('');
 
-  const handleNext = () => {
-    if (activeStep === 0) {
-      if (!formData.firstName.trim() || !formData.lastName.trim() || !formData.email.trim()) {
-        setError('Please fill in all required fields');
-        return;
-      }
-      if (!isValidEmail(formData.email)) {
-        setError('Please enter a valid email address');
-        return;
-      }
-    } else if (activeStep === 1) {
-      if (!formData.password.trim() || !formData.confirmPassword.trim()) {
-        setError('Please fill in all password fields');
-        return;
-      }
-      if (formData.password.length < 8) {
-        setError('Password must be at least 8 characters long');
-        return;
-      }
-      if (formData.password !== formData.confirmPassword) {
-        setError('Passwords do not match');
-        return;
-      }
-    }
-    
-    setError('');
-    setActiveStep((prevStep) => prevStep + 1);
-  };
+  const { registerUser } = useAdminStore();
 
-  const handleBack = () => {
-    setActiveStep((prevStep) => prevStep - 1);
-    setError('');
-  };
-
-  const handleRegister = async () => {
-    if (!formData.agreeToTerms) {
-      setError('Please agree to the terms and conditions');
-      return;
-    }
-
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
     setIsLoading(true);
     setError('');
 
+    // Validate passwords match
+    if (password !== confirmPassword) {
+      setError('Passwords do not match');
+      setIsLoading(false);
+      return;
+    }
+
+    // Validate password strength
+    if (password.length < 6) {
+      setError('Password must be at least 6 characters long');
+      setIsLoading(false);
+      return;
+    }
+
     try {
       const success = await registerUser({
-        firstName: formData.firstName,
-        lastName: formData.lastName,
-        email: formData.email,
-        password: formData.password,
-        preferences: {
-          theme: 'light',
-          defaultModel: undefined,
-          defaultSettings: undefined,
-        },
+        firstName,
+        lastName,
+        email,
+        password,
       });
-
+      
       if (success) {
-        enqueueSnackbar('Account created successfully! Welcome!', { variant: 'success' });
-        resetForm();
+        enqueueSnackbar('Registration successful! Welcome!', { variant: 'success' });
         onClose();
+        setFirstName('');
+        setLastName('');
+        setEmail('');
+        setPassword('');
+        setConfirmPassword('');
       } else {
-        setError('Registration failed. Please try again.');
-        enqueueSnackbar('Registration failed. Please try again.', { variant: 'error' });
+        setError('Registration failed');
       }
-    } catch (error) {
-      setError('An error occurred during registration');
-      enqueueSnackbar('Registration failed. Please try again.', { variant: 'error' });
+    } catch (error: any) {
+      console.error('User registration error:', error);
+      setError(error.message || 'Registration failed. Please try again.');
     } finally {
       setIsLoading(false);
     }
   };
 
-  const resetForm = () => {
-    setFormData({
-      firstName: '',
-      lastName: '',
-      email: '',
-      password: '',
-      confirmPassword: '',
-      agreeToTerms: false,
-    });
-    setActiveStep(0);
+  const handleClose = () => {
+    setFirstName('');
+    setLastName('');
+    setEmail('');
+    setPassword('');
+    setConfirmPassword('');
     setError('');
-  };
-
-  const isValidEmail = (email: string) => {
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    return emailRegex.test(email);
-  };
-
-  const handleKeyPress = (event: React.KeyboardEvent) => {
-    if (event.key === 'Enter') {
-      if (activeStep < steps.length - 1) {
-        handleNext();
-      } else {
-        handleRegister();
-      }
-    }
-  };
-
-  const handleSocialRegister = (provider: 'google' | 'facebook' | 'github') => {
-    enqueueSnackbar(`${provider} registration coming soon!`, { variant: 'info' });
-  };
-
-  const renderStepContent = (step: number) => {
-    switch (step) {
-      case 0:
-        return (
-          <Box sx={{ mt: 2 }}>
-            <Typography variant="body2" color="text.secondary" gutterBottom>
-              Let's start with your basic information.
-            </Typography>
-            
-            <TextField
-              fullWidth
-              label="First Name"
-              value={formData.firstName}
-              onChange={(e) => {
-                setFormData({ ...formData, firstName: e.target.value });
-                setError('');
-              }}
-              onKeyPress={handleKeyPress}
-              margin="normal"
-              error={!!error}
-            />
-            
-            <TextField
-              fullWidth
-              label="Last Name"
-              value={formData.lastName}
-              onChange={(e) => {
-                setFormData({ ...formData, lastName: e.target.value });
-                setError('');
-              }}
-              onKeyPress={handleKeyPress}
-              margin="normal"
-              error={!!error}
-            />
-            
-            <TextField
-              fullWidth
-              label="Email Address"
-              type="email"
-              value={formData.email}
-              onChange={(e) => {
-                setFormData({ ...formData, email: e.target.value });
-                setError('');
-              }}
-              onKeyPress={handleKeyPress}
-              margin="normal"
-              error={!!error}
-              InputProps={{
-                startAdornment: (
-                  <InputAdornment position="start">
-                    <Email />
-                  </InputAdornment>
-                ),
-              }}
-            />
-          </Box>
-        );
-      
-      case 1:
-        return (
-          <Box sx={{ mt: 2 }}>
-            <Typography variant="body2" color="text.secondary" gutterBottom>
-              Create a strong password to secure your account.
-            </Typography>
-            
-            <TextField
-              fullWidth
-              label="Password"
-              type={showPassword ? 'text' : 'password'}
-              value={formData.password}
-              onChange={(e) => {
-                setFormData({ ...formData, password: e.target.value });
-                setError('');
-              }}
-              onKeyPress={handleKeyPress}
-              margin="normal"
-              error={!!error}
-              helperText="Password must be at least 8 characters long"
-              InputProps={{
-                startAdornment: (
-                  <InputAdornment position="start">
-                    <Lock />
-                  </InputAdornment>
-                ),
-                endAdornment: (
-                  <InputAdornment position="end">
-                    <IconButton
-                      onClick={() => setShowPassword(!showPassword)}
-                      edge="end"
-                    >
-                      {showPassword ? <VisibilityOff /> : <Visibility />}
-                    </IconButton>
-                  </InputAdornment>
-                ),
-              }}
-            />
-            
-            <TextField
-              fullWidth
-              label="Confirm Password"
-              type={showConfirmPassword ? 'text' : 'password'}
-              value={formData.confirmPassword}
-              onChange={(e) => {
-                setFormData({ ...formData, confirmPassword: e.target.value });
-                setError('');
-              }}
-              onKeyPress={handleKeyPress}
-              margin="normal"
-              error={!!error}
-              helperText={error}
-              InputProps={{
-                startAdornment: (
-                  <InputAdornment position="start">
-                    <Lock />
-                  </InputAdornment>
-                ),
-                endAdornment: (
-                  <InputAdornment position="end">
-                    <IconButton
-                      onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                      edge="end"
-                    >
-                      {showConfirmPassword ? <VisibilityOff /> : <Visibility />}
-                    </IconButton>
-                  </InputAdornment>
-                ),
-              }}
-            />
-          </Box>
-        );
-      
-      case 2:
-        return (
-          <Box sx={{ mt: 2 }}>
-            <Typography variant="body2" color="text.secondary" gutterBottom>
-              Finalize your account setup and preferences.
-            </Typography>
-            
-            <FormControlLabel
-              control={
-                <Checkbox
-                  checked={formData.agreeToTerms}
-                  onChange={(e) => {
-                    setFormData({ ...formData, agreeToTerms: e.target.checked });
-                    setError('');
-                  }}
-                  color="primary"
-                />
-              }
-              label={
-                <Typography variant="body2">
-                  I agree to the{' '}
-                  <Link href="#" variant="body2" color="primary">
-                    Terms of Service
-                  </Link>{' '}
-                  and{' '}
-                  <Link href="#" variant="body2" color="primary">
-                    Privacy Policy
-                  </Link>
-                </Typography>
-              }
-            />
-            
-            <Alert severity="info" sx={{ mt: 2 }}>
-              <Typography variant="body2">
-                By creating an account, you'll be able to save your preferences, 
-                access your history, and enjoy a personalized experience.
-              </Typography>
-            </Alert>
-          </Box>
-        );
-      
-      default:
-        return null;
-    }
+    onClose();
   };
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
+    <Dialog open={open} onClose={handleClose} maxWidth="sm" fullWidth>
       <DialogTitle>
         <Box display="flex" alignItems="center" gap={1}>
-          <Avatar sx={{ bgcolor: 'primary.main' }}>
-            <Person />
-          </Avatar>
+          <PersonAdd color="primary" />
           <Typography variant="h6">Create Account</Typography>
         </Box>
+        <IconButton
+          aria-label="close"
+          onClick={handleClose}
+          sx={{
+            position: 'absolute',
+            right: 8,
+            top: 8,
+            color: (theme) => theme.palette.grey[500],
+          }}
+        >
+          <Close />
+        </IconButton>
       </DialogTitle>
       
-      <DialogContent>
-        <Stepper activeStep={activeStep} sx={{ mb: 3 }}>
-          {steps.map((label) => (
-            <Step key={label}>
-              <StepLabel>{label}</StepLabel>
-            </Step>
-          ))}
-        </Stepper>
-        
-        {renderStepContent(activeStep)}
-      </DialogContent>
-      
-      <DialogActions sx={{ flexDirection: 'column', gap: 2, p: 3 }}>
-        {activeStep === steps.length - 1 ? (
-          <>
-            <Button
-              fullWidth
-              onClick={handleRegister}
-              variant="contained"
-              disabled={!formData.agreeToTerms || isLoading}
-              size="large"
-              startIcon={isLoading ? undefined : <CheckCircle />}
-            >
-              {isLoading ? 'Creating Account...' : 'Create Account'}
-            </Button>
-            
-            <Divider sx={{ width: '100%' }}>
-              <Chip label="OR" size="small" />
-            </Divider>
-            
-            <Box sx={{ display: 'flex', gap: 1, width: '100%' }}>
-              <Button
-                fullWidth
-                variant="outlined"
-                startIcon={<Google />}
-                onClick={() => handleSocialRegister('google')}
-                disabled={isLoading}
-              >
-                Google
-              </Button>
-              <Button
-                fullWidth
-                variant="outlined"
-                startIcon={<Facebook />}
-                onClick={() => handleSocialRegister('facebook')}
-                disabled={isLoading}
-              >
-                Facebook
-              </Button>
-              <Button
-                fullWidth
-                variant="outlined"
-                startIcon={<GitHub />}
-                onClick={() => handleSocialRegister('github')}
-                disabled={isLoading}
-              >
-                GitHub
-              </Button>
-            </Box>
-          </>
-        ) : (
-          <Box sx={{ display: 'flex', gap: 1, width: '100%' }}>
-            <Button
-              disabled={activeStep === 0}
-              onClick={handleBack}
-              variant="outlined"
-            >
-              Back
-            </Button>
-            <Button
-              variant="contained"
-              onClick={handleNext}
-              sx={{ flex: 1 }}
-            >
-              Next
-            </Button>
-          </Box>
-        )}
-        
-        <Box sx={{ display: 'flex', justifyContent: 'center', width: '100%' }}>
-          <Typography variant="body2" color="text.secondary">
-            Already have an account?{' '}
-            <Link
-              component="button"
-              variant="body2"
-              onClick={onSwitchToLogin}
-              sx={{ textDecoration: 'none' }}
-            >
-              Sign in
-            </Link>
+      <form onSubmit={handleSubmit}>
+        <DialogContent>
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+            Create a new account to access all features.
           </Typography>
-        </Box>
-      </DialogActions>
+          
+          {error && (
+            <Alert severity="error" sx={{ mb: 2 }}>
+              {error}
+            </Alert>
+          )}
+          
+          <Box sx={{ display: 'flex', gap: 2, mb: 2 }}>
+            <TextField
+              autoFocus
+              margin="dense"
+              label="First Name"
+              fullWidth
+              variant="outlined"
+              value={firstName}
+              onChange={(e) => setFirstName(e.target.value)}
+              required
+              disabled={isLoading}
+            />
+            <TextField
+              margin="dense"
+              label="Last Name"
+              fullWidth
+              variant="outlined"
+              value={lastName}
+              onChange={(e) => setLastName(e.target.value)}
+              required
+              disabled={isLoading}
+            />
+          </Box>
+          
+          <TextField
+            margin="dense"
+            label="Email"
+            type="email"
+            fullWidth
+            variant="outlined"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+            disabled={isLoading}
+            sx={{ mb: 2 }}
+          />
+          
+          <TextField
+            margin="dense"
+            label="Password"
+            type="password"
+            fullWidth
+            variant="outlined"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            required
+            disabled={isLoading}
+            sx={{ mb: 2 }}
+            helperText="Password must be at least 6 characters long"
+          />
+          
+          <TextField
+            margin="dense"
+            label="Confirm Password"
+            type="password"
+            fullWidth
+            variant="outlined"
+            value={confirmPassword}
+            onChange={(e) => setConfirmPassword(e.target.value)}
+            required
+            disabled={isLoading}
+            error={password !== confirmPassword && confirmPassword.length > 0}
+            helperText={password !== confirmPassword && confirmPassword.length > 0 ? 'Passwords do not match' : ''}
+          />
+        </DialogContent>
+        
+        <DialogActions sx={{ p: 2 }}>
+          <Button onClick={handleClose} disabled={isLoading}>
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            variant="contained"
+            color="primary"
+            disabled={isLoading || !firstName || !lastName || !email || !password || !confirmPassword}
+            startIcon={<PersonAdd />}
+          >
+            {isLoading ? 'Creating account...' : 'Create Account'}
+          </Button>
+        </DialogActions>
+      </form>
     </Dialog>
   );
 }; 

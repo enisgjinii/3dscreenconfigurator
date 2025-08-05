@@ -1,21 +1,44 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { clientDatabase, database, ModelData, AppSettings, SessionData, UserData } from '@/lib/database';
-
-// Re-export database types for compatibility
-export type { ModelData, AppSettings, SessionData, UserData } from '@/lib/database';
+import { 
+  signInUser, 
+  signInAdmin, 
+  registerUser, 
+  signOutUser, 
+  onAuthStateChange,
+  getCurrentUserData,
+  UserData,
+  AdminData
+} from '@/services/firebaseAuth';
+import { 
+  getModels, 
+  addModel, 
+  updateModel, 
+  deleteModel, 
+  toggleModelActive,
+  getSettings,
+  updateSettings,
+  createDefaultSettings,
+  createSession,
+  updateSessionActivity,
+  deleteSession,
+  getSession,
+  ModelData,
+  AppSettings,
+  UserSession
+} from '@/services/firebaseFirestore';
+import { auth } from '@/lib/firebase';
 
 export interface AdminState {
   // Authentication
   isAdminAuthenticated: boolean;
   isUserAuthenticated: boolean;
-  isGuestUser: boolean;
-  currentSession: SessionData | null;
-  currentUser: UserData | null;
+  currentUser: UserData | AdminData | null;
+  currentSession: UserSession | null;
   
   // Data
   models: ModelData[];
-  settings: AppSettings;
+  settings: AppSettings | null;
   
   // UI State
   activeTab: 'models' | 'settings' | 'users' | 'analytics';
@@ -23,17 +46,20 @@ export interface AdminState {
   isLoading: boolean;
   isAdminPanelOpen: boolean;
   
+  // Firebase connection state
+  isFirebaseConnected: boolean;
+  firebaseError: string | null;
+  
   // Actions
-  login: (password: string) => Promise<boolean>;
+  login: (email: string, password: string) => Promise<boolean>;
   loginUser: (email: string, password: string, rememberMe?: boolean) => Promise<boolean>;
   registerUser: (userData: {
     firstName: string;
     lastName: string;
     email: string;
     password: string;
-    preferences: UserData['preferences'];
   }) => Promise<boolean>;
-  createUser: (preferences: UserData['preferences']) => boolean;
+  createGuestUser: () => boolean;
   logout: () => void;
   logoutUser: () => void;
   setActiveTab: (tab: 'models' | 'settings' | 'users' | 'analytics') => void;
@@ -42,119 +68,71 @@ export interface AdminState {
   closeAdminPanel: () => void;
   
   // Model management
-  addModel: (model: Omit<ModelData, 'id' | 'createdAt' | 'updatedAt'>) => void;
-  updateModel: (id: string, updates: Partial<ModelData>) => void;
-  deleteModel: (id: string) => void;
-  toggleModelActive: (id: string) => void;
+  addModel: (model: Omit<ModelData, 'id' | 'createdAt' | 'updatedAt'>) => Promise<void>;
+  updateModel: (id: string, updates: Partial<ModelData>) => Promise<void>;
+  deleteModel: (id: string) => Promise<void>;
+  toggleModelActive: (id: string) => Promise<void>;
   reorderModels: (startIndex: number, endIndex: number) => void;
   
   // Settings management
-  updateSettings: (updates: Partial<AppSettings>) => void;
-  resetSettings: () => void;
+  updateSettings: (updates: Partial<AppSettings>) => Promise<void>;
+  resetSettings: () => Promise<void>;
   
   // Data synchronization
-  syncData: () => void;
-  refreshData: () => void;
+  syncData: () => Promise<void>;
+  refreshData: () => Promise<void>;
   
   // Session management
   validateSession: () => boolean;
-  extendSession: () => void;
+  extendSession: () => Promise<void>;
   
   // Export/Import JSON
   exportJSON: () => string;
   importJSON: (json: string) => boolean;
+  
+  // Firebase connection management
+  setFirebaseConnectionStatus: (connected: boolean, error?: string) => void;
 }
-
-// Initialize data from database
-const initializeData = () => {
-  try {
-    return {
-      models: database.getModels(),
-      settings: database.getSettings(),
-      currentSession: clientDatabase.getCurrentSession(),
-      currentUser: clientDatabase.getCurrentUser(),
-    };
-  } catch (error) {
-    console.error('Error initializing data:', error);
-    return {
-      models: [],
-      settings: {} as AppSettings,
-      currentSession: null,
-      currentUser: null,
-    };
-  }
-};
 
 export const useAdminStore = create<AdminState>()(
   persist(
     (set, get) => {
-      const initialData = initializeData();
-      
       return {
         // Initial state
-        isAdminAuthenticated: !!initialData.currentSession?.isAdmin,
-        isUserAuthenticated: !!initialData.currentSession && !initialData.currentSession.isAdmin,
-        isGuestUser: false, // Initialize as false
-        currentSession: initialData.currentSession,
-        currentUser: initialData.currentUser,
-        models: initialData.models,
-        settings: initialData.settings,
+        isAdminAuthenticated: false,
+        isUserAuthenticated: false,
+        currentUser: null,
+        currentSession: null,
+        models: [],
+        settings: null,
         activeTab: 'models',
         previewAsUser: false,
         isLoading: false,
         isAdminPanelOpen: false,
+        isFirebaseConnected: false,
+        firebaseError: null,
 
         // Authentication
-        login: async (password: string) => {
+        login: async (email: string, password: string) => {
           set({ isLoading: true });
           
           try {
-            const settings = clientDatabase.getSettings();
-            if (password === settings.adminPassword) {
-              // Create admin session
-              const session: SessionData = {
-                id: `session-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
-                isAdmin: true,
-                createdAt: new Date().toISOString(),
-                lastActivity: new Date().toISOString(),
-                expiresAt: new Date(Date.now() + settings.sessionTimeout).toISOString(),
-              };
-              
-              // Create admin user if doesn't exist
-              let user = clientDatabase.getCurrentUser();
-              if (!user) {
-                user = {
-                  id: `admin-${Date.now()}`,
-                  sessionId: session.id,
-                  lastActivity: new Date().toISOString(),
-                  preferences: {
-                    theme: 'light',
-                    defaultModel: undefined,
-                    defaultSettings: undefined,
-                  },
-                };
-                clientDatabase.saveCurrentUser(user);
-              }
-              
-              user.sessionId = session.id;
-              clientDatabase.saveCurrentSession(session);
-              clientDatabase.saveCurrentUser(user);
-              
-              set({ 
-                isAdminAuthenticated: true,
-                isUserAuthenticated: false,
-                isGuestUser: false, // Reset guest user status
-                currentSession: session,
-                currentUser: user,
-                isLoading: false 
-              });
-              return true;
-            }
+            const adminData = await signInAdmin(email, password);
             
-            set({ isLoading: false });
-            return false;
+            // Create session
+            const sessionId = await createSession(adminData.uid, true);
+            const session = await getSession(sessionId);
+            
+            set({ 
+              isAdminAuthenticated: true,
+              isUserAuthenticated: false,
+              currentUser: adminData,
+              currentSession: session,
+              isLoading: false 
+            });
+            return true;
           } catch (error) {
-            console.error('Login error:', error);
+            console.error('Admin login error:', error);
             set({ isLoading: false });
             return false;
           }
@@ -164,48 +142,20 @@ export const useAdminStore = create<AdminState>()(
           set({ isLoading: true });
           
           try {
-            // In a real app, this would validate against a user database
-            // For now, we'll create a user session for demonstration
-            const settings = clientDatabase.getSettings();
+            const userData = await signInUser(email, password);
             
-            // Simulate user authentication (replace with actual auth logic)
-            if (email && password) {
-              const session: SessionData = {
-                id: `session-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
-                userId: `user-${Date.now()}`,
-                isAdmin: false,
-                createdAt: new Date().toISOString(),
-                lastActivity: new Date().toISOString(),
-                expiresAt: new Date(Date.now() + (rememberMe ? settings.sessionTimeout * 7 : settings.sessionTimeout)).toISOString(),
-              };
-              
-              const user: UserData = {
-                id: `user-${Date.now()}`,
-                sessionId: session.id,
-                lastActivity: new Date().toISOString(),
-                preferences: {
-                  theme: 'light',
-                  defaultModel: undefined,
-                  defaultSettings: undefined,
-                },
-              };
-              
-              clientDatabase.saveCurrentSession(session);
-              clientDatabase.saveCurrentUser(user);
-              
-              set({ 
-                isUserAuthenticated: true,
-                isAdminAuthenticated: false,
-                isGuestUser: false, // Reset guest user status
-                currentSession: session,
-                currentUser: user,
-                isLoading: false 
-              });
-              return true;
-            }
+            // Create session
+            const sessionId = await createSession(userData.uid, false);
+            const session = await getSession(sessionId);
             
-            set({ isLoading: false });
-            return false;
+            set({ 
+              isUserAuthenticated: true,
+              isAdminAuthenticated: false,
+              currentUser: userData,
+              currentSession: session,
+              isLoading: false 
+            });
+            return true;
           } catch (error) {
             console.error('User login error:', error);
             set({ isLoading: false });
@@ -218,40 +168,25 @@ export const useAdminStore = create<AdminState>()(
           lastName: string;
           email: string;
           password: string;
-          preferences: UserData['preferences'];
         }) => {
           set({ isLoading: true });
           
           try {
-            // In a real app, this would save to a user database
-            // For now, we'll create a user session directly
-            const settings = clientDatabase.getSettings();
+            const newUser = await registerUser(
+              userData.email, 
+              userData.password, 
+              `${userData.firstName} ${userData.lastName}`
+            );
             
-            const session: SessionData = {
-              id: `session-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
-              userId: `user-${Date.now()}`,
-              isAdmin: false,
-              createdAt: new Date().toISOString(),
-              lastActivity: new Date().toISOString(),
-              expiresAt: new Date(Date.now() + settings.sessionTimeout).toISOString(),
-            };
-            
-            const user: UserData = {
-              id: `user-${Date.now()}`,
-              sessionId: session.id,
-              lastActivity: new Date().toISOString(),
-              preferences: userData.preferences,
-            };
-            
-            clientDatabase.saveCurrentSession(session);
-            clientDatabase.saveCurrentUser(user);
+            // Create session
+            const sessionId = await createSession(newUser.uid, false);
+            const session = await getSession(sessionId);
             
             set({ 
               isUserAuthenticated: true,
               isAdminAuthenticated: false,
-              isGuestUser: false, // Reset guest user status
+              currentUser: newUser,
               currentSession: session,
-              currentUser: user,
               isLoading: false 
             });
             return true;
@@ -262,63 +197,66 @@ export const useAdminStore = create<AdminState>()(
           }
         },
 
-        createUser: (preferences: UserData['preferences']) => {
-          try {
-            const settings = clientDatabase.getSettings();
-            
-            const session: SessionData = {
-              id: `session-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
-              userId: `guest-${Date.now()}`,
-              isAdmin: false,
-              createdAt: new Date().toISOString(),
-              lastActivity: new Date().toISOString(),
-              expiresAt: new Date(Date.now() + settings.sessionTimeout).toISOString(),
-            };
-            
-            const user: UserData = {
-              id: `guest-${Date.now()}`,
-              sessionId: session.id,
-              lastActivity: new Date().toISOString(),
-              preferences,
-            };
-            
-            clientDatabase.saveCurrentSession(session);
-            clientDatabase.saveCurrentUser(user);
-            
-            set({ 
-              isUserAuthenticated: true,
-              isAdminAuthenticated: false,
-              isGuestUser: true, // Set as guest user
-              currentSession: session,
-              currentUser: user,
-            });
-            return true;
-          } catch (error) {
-            console.error('Guest user creation error:', error);
-            return false;
-          }
+        createGuestUser: () => {
+          // For guest users, we'll create a temporary session without Firebase auth
+          const guestSession: UserSession = {
+            id: `guest-${Date.now()}`,
+            userId: `guest-${Date.now()}`,
+            isAdmin: false,
+            createdAt: new Date(),
+            lastActivity: new Date(),
+            expiresAt: new Date(Date.now() + 3600000), // 1 hour
+          };
+          
+          set({ 
+            isUserAuthenticated: true,
+            isAdminAuthenticated: false,
+            currentUser: null,
+            currentSession: guestSession,
+          });
+          return true;
         },
 
-        logout: () => {
-          clientDatabase.clearSession();
+        logout: async () => {
+          try {
+            await signOutUser();
+            
+            // Delete session if exists
+            const { currentSession } = get();
+            if (currentSession) {
+              await deleteSession(currentSession.id);
+            }
+          } catch (error) {
+            console.error('Logout error:', error);
+          }
+          
           set({ 
             isAdminAuthenticated: false,
             isUserAuthenticated: false,
-            isGuestUser: false, // Reset guest user status
-            currentSession: null, 
             currentUser: null,
+            currentSession: null,
             previewAsUser: false,
             isAdminPanelOpen: false,
           });
         },
 
-        logoutUser: () => {
-          clientDatabase.clearSession();
+        logoutUser: async () => {
+          try {
+            await signOutUser();
+            
+            // Delete session if exists
+            const { currentSession } = get();
+            if (currentSession) {
+              await deleteSession(currentSession.id);
+            }
+          } catch (error) {
+            console.error('User logout error:', error);
+          }
+          
           set({ 
             isUserAuthenticated: false,
-            isGuestUser: false, // Reset guest user status
-            currentSession: null, 
             currentUser: null,
+            currentSession: null,
           });
         },
 
@@ -328,93 +266,107 @@ export const useAdminStore = create<AdminState>()(
         closeAdminPanel: () => set({ isAdminPanelOpen: false }),
 
         // Model management
-        addModel: (model) => {
-          const now = new Date().toISOString();
-          const newModel: ModelData = {
-            ...model,
-            id: `model-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
-            createdAt: now,
-            updatedAt: now,
-          };
-          
-          const updatedModels = [...get().models, newModel];
-          database.saveModels(updatedModels);
-          set({ models: updatedModels });
+        addModel: async (model) => {
+          try {
+            await addModel(model);
+            await get().refreshData();
+          } catch (error) {
+            console.error('Error adding model:', error);
+            throw error;
+          }
         },
 
-        updateModel: (id, updates) => {
-          const updatedModels = get().models.map((model) =>
-            model.id === id 
-              ? { ...model, ...updates, updatedAt: new Date().toISOString() } 
-              : model
-          );
-          
-          database.saveModels(updatedModels);
-          set({ models: updatedModels });
+        updateModel: async (id, updates) => {
+          try {
+            await updateModel(id, updates);
+            await get().refreshData();
+          } catch (error) {
+            console.error('Error updating model:', error);
+            throw error;
+          }
         },
 
-        deleteModel: (id) => {
-          const updatedModels = get().models.filter((model) => model.id !== id);
-          database.saveModels(updatedModels);
-          set({ models: updatedModels });
+        deleteModel: async (id) => {
+          try {
+            await deleteModel(id);
+            await get().refreshData();
+          } catch (error) {
+            console.error('Error deleting model:', error);
+            throw error;
+          }
         },
 
-        toggleModelActive: (id) => {
-          const currentModels = get().models;
-          console.log('Before toggle - Models:', currentModels.map(m => ({ id: m.id, name: m.name, isActive: m.isActive })));
-          
-          const updatedModels = currentModels.map((model) =>
-            model.id === id 
-              ? { ...model, isActive: !model.isActive, updatedAt: new Date().toISOString() } 
-              : model
-          );
-          
-          console.log('After toggle - Models:', updatedModels.map(m => ({ id: m.id, name: m.name, isActive: m.isActive })));
-          
-          database.saveModels(updatedModels);
-          set({ models: updatedModels });
-          
-          console.log('Models saved to database. Active count:', updatedModels.filter(m => m.isActive).length);
+        toggleModelActive: async (id) => {
+          try {
+            await toggleModelActive(id);
+            await get().refreshData();
+          } catch (error) {
+            console.error('Error toggling model active:', error);
+            throw error;
+          }
         },
 
         reorderModels: (startIndex, endIndex) => {
           const models = [...get().models];
           const [reorderedItem] = models.splice(startIndex, 1);
           models.splice(endIndex, 0, reorderedItem);
-          
-          database.saveModels(models);
           set({ models });
         },
 
         // Settings management
-        updateSettings: (updates) => {
-          const updatedSettings = { 
-            ...get().settings, 
-            ...updates,
-            updatedAt: new Date().toISOString()
-          };
-          
-          database.updateSettings(updatedSettings);
-          set({ settings: updatedSettings });
+        updateSettings: async (updates) => {
+          try {
+            await updateSettings(updates);
+            await get().refreshData();
+          } catch (error) {
+            console.error('Error updating settings:', error);
+            throw error;
+          }
         },
 
-        resetSettings: () => {
-          const defaultSettings = database.getSettings();
-          database.updateSettings(defaultSettings);
-          set({ settings: defaultSettings });
+        resetSettings: async () => {
+          try {
+            await createDefaultSettings();
+            await get().refreshData();
+          } catch (error) {
+            console.error('Error resetting settings:', error);
+            throw error;
+          }
         },
 
         // Data synchronization
-        syncData: () => {
-          const { models, settings } = get();
-          database.saveModels(models);
-          database.updateSettings(settings);
+        syncData: async () => {
+          try {
+            const { models, settings } = get();
+            // Data is already synced through Firestore
+            console.log('Data synced with Firestore');
+          } catch (error) {
+            console.error('Error syncing data:', error);
+            throw error;
+          }
         },
 
-        refreshData: () => {
-          const models = database.getModels();
-          const settings = database.getSettings();
-          set({ models, settings });
+        refreshData: async () => {
+          try {
+            const [models, settings] = await Promise.all([
+              getModels(),
+              getSettings()
+            ]);
+            
+            set({ 
+              models, 
+              settings,
+              isFirebaseConnected: true,
+              firebaseError: null
+            });
+          } catch (error) {
+            console.error('Error refreshing data:', error);
+            set({ 
+              isFirebaseConnected: false,
+              firebaseError: error instanceof Error ? error.message : 'Unknown error'
+            });
+            throw error;
+          }
         },
 
         // Session management
@@ -433,18 +385,20 @@ export const useAdminStore = create<AdminState>()(
           return true;
         },
 
-        extendSession: () => {
-          const { currentSession, settings } = get();
+        extendSession: async () => {
+          const { currentSession } = get();
           if (!currentSession) return;
           
-          const extendedSession = {
-            ...currentSession,
-            lastActivity: new Date().toISOString(),
-            expiresAt: new Date(Date.now() + settings.sessionTimeout).toISOString(),
-          };
-          
-          clientDatabase.saveCurrentSession(extendedSession);
-          set({ currentSession: extendedSession });
+          try {
+            await updateSessionActivity(currentSession.id);
+            
+            const updatedSession = await getSession(currentSession.id);
+            if (updatedSession) {
+              set({ currentSession: updatedSession });
+            }
+          } catch (error) {
+            console.error('Error extending session:', error);
+          }
         },
 
         // Export/Import JSON
@@ -456,30 +410,57 @@ export const useAdminStore = create<AdminState>()(
         importJSON: (json) => {
           try {
             const data = JSON.parse(json);
-            if (data.models && data.settings) {
-              clientDatabase.saveModels(data.models);
-              clientDatabase.saveSettings(data.settings);
-              set({ models: data.models, settings: data.settings });
-              return true;
-            }
+            // This would need to be implemented to import data to Firestore
+            console.log('Import functionality needs to be implemented');
+            return false;
           } catch (error) {
             console.error('Import error:', error);
+            return false;
           }
-          return false;
+        },
+
+        // Firebase connection management
+        setFirebaseConnectionStatus: (connected: boolean, error?: string) => {
+          set({ 
+            isFirebaseConnected: connected,
+            firebaseError: error || null
+          });
         },
       };
     },
     {
       name: 'admin-storage',
       partialize: (state) => ({
-        models: state.models,
-        settings: state.settings,
         isAdminAuthenticated: state.isAdminAuthenticated,
         isUserAuthenticated: state.isUserAuthenticated,
-        isGuestUser: state.isGuestUser, // Add isGuestUser to partialize
-        currentSession: state.currentSession,
         currentUser: state.currentUser,
+        currentSession: state.currentSession,
       }),
     }
   )
-); 
+);
+
+// Initialize Firebase auth state listener
+onAuthStateChange((user) => {
+  if (user) {
+    // User is signed in
+    getCurrentUserData(user.uid).then((userData) => {
+      if (userData) {
+        const isAdmin = userData.role === 'admin';
+        useAdminStore.setState({
+          isAdminAuthenticated: isAdmin,
+          isUserAuthenticated: !isAdmin,
+          currentUser: userData,
+        });
+      }
+    });
+  } else {
+    // User is signed out
+    useAdminStore.setState({
+      isAdminAuthenticated: false,
+      isUserAuthenticated: false,
+      currentUser: null,
+      currentSession: null,
+    });
+  }
+}); 

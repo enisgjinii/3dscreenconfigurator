@@ -45,12 +45,16 @@ import {
   Info,
   Warning,
   ViewList,
+  CloudUpload,
+  Folder,
+  Download,
 } from '@mui/icons-material';
 import { useAdminStore, ModelData } from '@/store/adminStore';
 import { enqueueSnackbar } from 'notistack';
 import useStore from '@/store/useStore';
 import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
+import { uploadModel, listFiles, deleteFile } from '@/services/firebaseStorage';
 
 // Utility function to extract mesh names from a GLTF scene
 const extractMeshNames = (scene: THREE.Object3D): string[] => {
@@ -98,6 +102,10 @@ export const AdminPanel: React.FC = () => {
   const { selectedModel } = useStore();
   const [meshNames, setMeshNames] = useState<string[]>([]);
   const [isLoadingMeshes, setIsLoadingMeshes] = useState(false);
+  const [isUploadingModel, setIsUploadingModel] = useState(false);
+  const [uploadedModelUrl, setUploadedModelUrl] = useState<string>('');
+  const [uploadedFiles, setUploadedFiles] = useState<string[]>([]);
+  const [isLoadingFiles, setIsLoadingFiles] = useState(false);
 
   // Handle mesh extraction
   const handleMeshesExtracted = (meshes: string[]) => {
@@ -116,6 +124,26 @@ export const AdminPanel: React.FC = () => {
     }
   }, [selectedModel]);
 
+  // Load uploaded files
+  useEffect(() => {
+    const loadUploadedFiles = async () => {
+      try {
+        setIsLoadingFiles(true);
+        const files = await listFiles('models');
+        setUploadedFiles(files);
+      } catch (error) {
+        console.error('Error loading uploaded files:', error);
+        enqueueSnackbar('Failed to load uploaded files', { variant: 'error' });
+      } finally {
+        setIsLoadingFiles(false);
+      }
+    };
+
+    if (isAdminPanelOpen) {
+      loadUploadedFiles();
+    }
+  }, [isAdminPanelOpen]);
+
   const [newModel, setNewModel] = useState<Partial<ModelData>>({
     name: '',
     value: '',
@@ -123,10 +151,64 @@ export const AdminPanel: React.FC = () => {
     requiredDimensions: { width: 1024, height: 1024 },
     isActive: true,
     description: '',
+    category: '',
     allowCameraControls: true,
   });
 
   const [showAddForm, setShowAddForm] = useState(false);
+
+  // Handle GLB file upload
+  const handleModelUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    // Validate file type
+    if (!file.name.toLowerCase().endsWith('.glb') && !file.name.toLowerCase().endsWith('.gltf')) {
+      enqueueSnackbar('Please select a GLB or GLTF file', { variant: 'error' });
+      return;
+    }
+
+    try {
+      setIsUploadingModel(true);
+      
+      // Upload the model file
+      const uploadResult = await uploadModel(file, newModel.name || 'unnamed');
+      
+      // Update the model path with the uploaded URL
+      setNewModel(prev => ({
+        ...prev,
+        modelPath: uploadResult.url
+      }));
+      
+      setUploadedModelUrl(uploadResult.url);
+      enqueueSnackbar('Model uploaded successfully!', { variant: 'success' });
+      
+      // Refresh the uploaded files list
+      const files = await listFiles('models');
+      setUploadedFiles(files);
+      
+    } catch (error) {
+      console.error('Error uploading model:', error);
+      enqueueSnackbar('Failed to upload model. Please try again.', { variant: 'error' });
+    } finally {
+      setIsUploadingModel(false);
+    }
+  };
+
+  // Handle file deletion
+  const handleDeleteFile = async (filePath: string) => {
+    try {
+      await deleteFile(filePath);
+      enqueueSnackbar('File deleted successfully!', { variant: 'success' });
+      
+      // Refresh the uploaded files list
+      const files = await listFiles('models');
+      setUploadedFiles(files);
+    } catch (error) {
+      console.error('Error deleting file:', error);
+      enqueueSnackbar('Failed to delete file', { variant: 'error' });
+    }
+  };
 
   const handleSaveModel = () => {
     if (newModel.name && newModel.value && newModel.modelPath) {
@@ -151,6 +233,7 @@ export const AdminPanel: React.FC = () => {
         allowCameraControls: true,
       });
       setShowAddForm(false);
+      setUploadedModelUrl('');
       enqueueSnackbar('Model added successfully!', { variant: 'success' });
     }
   };
@@ -254,13 +337,50 @@ export const AdminPanel: React.FC = () => {
                         </Box>
                       </Box>
                       
+                      {/* GLB File Upload Section */}
+                      <Box>
+                        <Typography variant="subtitle2" gutterBottom>
+                          Upload GLB/GLTF Model
+                        </Typography>
+                        <Box display="flex" gap={2} alignItems="center">
+                          <Button
+                            component="label"
+                            variant="outlined"
+                            startIcon={<CloudUpload />}
+                            disabled={isUploadingModel}
+                            sx={{ minWidth: 200 }}
+                          >
+                            {isUploadingModel ? 'Uploading...' : 'Choose GLB File'}
+                            <input
+                              type="file"
+                              hidden
+                              accept=".glb,.gltf"
+                              onChange={handleModelUpload}
+                            />
+                          </Button>
+                          {uploadedModelUrl && (
+                            <Chip 
+                              label="Uploaded ✓" 
+                              color="success" 
+                              size="small"
+                            />
+                          )}
+                        </Box>
+                        {uploadedModelUrl && (
+                          <Typography variant="caption" color="text.secondary" display="block" mt={1}>
+                            Model URL: {uploadedModelUrl.substring(0, 50)}...
+                          </Typography>
+                        )}
+                      </Box>
+                      
                       <TextField
                         fullWidth
-                        label="Model Path"
+                        label="Model Path (Auto-filled from upload)"
                         value={newModel.modelPath}
                         onChange={(e) => setNewModel({ ...newModel, modelPath: e.target.value })}
                         size="small"
-                        placeholder="/path/to/model.glb"
+                        placeholder="Will be auto-filled when you upload a GLB file"
+                        disabled={!!uploadedModelUrl}
                       />
                       
                       <Box display="flex" gap={2}>
@@ -300,47 +420,126 @@ export const AdminPanel: React.FC = () => {
                         </Box>
                       </Box>
                       
-                      <FormControlLabel
-                        control={
-                          <Switch
-                            checked={newModel.isActive}
-                            onChange={(e) => setNewModel({ ...newModel, isActive: e.target.checked })}
-                          />
-                        }
-                        label="Active"
-                      />
+                      <Box display="flex" gap={2}>
+                        <FormControlLabel
+                          control={
+                            <Switch
+                              checked={newModel.isActive ?? true}
+                              onChange={(e) => setNewModel({ ...newModel, isActive: e.target.checked })}
+                            />
+                          }
+                          label="Active"
+                        />
+                        <FormControlLabel
+                          control={
+                            <Switch
+                              checked={newModel.allowCameraControls ?? true}
+                              onChange={(e) => setNewModel({ ...newModel, allowCameraControls: e.target.checked })}
+                            />
+                          }
+                          label="Allow Camera Controls"
+                        />
+                      </Box>
                       
-                      <FormControlLabel
-                        control={
-                          <Switch
-                            checked={newModel.allowCameraControls}
-                            onChange={(e) => setNewModel({ ...newModel, allowCameraControls: e.target.checked })}
-                          />
-                        }
-                        label="Allow Camera Controls"
-                      />
-                    </Box>
-                    <Box display="flex" gap={1} mt={2}>
-                      <Button
-                        startIcon={<Save />}
-                        variant="contained"
-                        onClick={handleSaveModel}
-                        disabled={!newModel.name || !newModel.value || !newModel.modelPath}
-                        size="small"
-                      >
-                        Save Model
-                      </Button>
-                      <Button
-                        startIcon={<Cancel />}
-                        variant="outlined"
-                        onClick={() => setShowAddForm(false)}
-                        size="small"
-                      >
-                        Cancel
-                      </Button>
+                      <Box display="flex" gap={1}>
+                        <Button
+                          startIcon={<Save />}
+                          variant="contained"
+                          onClick={handleSaveModel}
+                          disabled={!newModel.name || !newModel.value || !newModel.modelPath}
+                          size="small"
+                        >
+                          Save Model
+                        </Button>
+                        <Button
+                          startIcon={<Cancel />}
+                          variant="outlined"
+                          onClick={() => setShowAddForm(false)}
+                          size="small"
+                        >
+                          Cancel
+                        </Button>
+                      </Box>
                     </Box>
                   </Card>
                 )}
+
+                {/* File Management Section */}
+                <Accordion defaultExpanded>
+                  <AccordionSummary expandIcon={<ExpandMore />}>
+                    <Box display="flex" alignItems="center" gap={1}>
+                      <Folder />
+                      <Typography variant="subtitle1" fontWeight="bold">
+                        Uploaded Files ({uploadedFiles.length})
+                      </Typography>
+                      {isLoadingFiles && (
+                        <Chip label="Loading..." size="small" />
+                      )}
+                    </Box>
+                  </AccordionSummary>
+                  <AccordionDetails>
+                    {uploadedFiles.length === 0 ? (
+                      <Typography variant="body2" color="text.secondary">
+                        No uploaded files found. Upload a GLB file to get started.
+                      </Typography>
+                    ) : (
+                      <List dense>
+                        {uploadedFiles.map((filePath) => {
+                          const fileName = filePath.split('/').pop() || 'Unknown';
+                          const isGLB = fileName.toLowerCase().endsWith('.glb') || fileName.toLowerCase().endsWith('.gltf');
+                          
+                          return (
+                            <ListItem key={filePath} sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 1, mb: 1 }}>
+                              <ListItemText
+                                primary={
+                                  <Box display="flex" alignItems="center" gap={1}>
+                                    <Typography variant="subtitle2">
+                                      {fileName}
+                                    </Typography>
+                                    {isGLB && (
+                                      <Chip label="3D Model" color="primary" size="small" />
+                                    )}
+                                  </Box>
+                                }
+                                secondary={
+                                  <Typography variant="caption" color="text.secondary">
+                                    Path: {filePath}
+                                  </Typography>
+                                }
+                              />
+                              <ListItemSecondaryAction>
+                                <Box display="flex" gap={1}>
+                                  <Tooltip title="Download">
+                                    <IconButton
+                                      onClick={() => window.open(`https://storage.googleapis.com/stephenfreem367.appspot.com/${filePath}`, '_blank')}
+                                      color="primary"
+                                      size="small"
+                                    >
+                                      <Download />
+                                    </IconButton>
+                                  </Tooltip>
+                                  <Tooltip title="Delete File">
+                                    <IconButton
+                                      onClick={() => {
+                                        if (window.confirm(`Are you sure you want to delete "${fileName}"?`)) {
+                                          handleDeleteFile(filePath);
+                                        }
+                                      }}
+                                      color="error"
+                                      size="small"
+                                    >
+                                      <Delete />
+                                    </IconButton>
+                                  </Tooltip>
+                                </Box>
+                              </ListItemSecondaryAction>
+                            </ListItem>
+                          );
+                        })}
+                      </List>
+                    )}
+                  </AccordionDetails>
+                </Accordion>
 
                 {/* Active Models */}
                 <Accordion defaultExpanded>

@@ -4,270 +4,150 @@ import {
   DialogTitle,
   DialogContent,
   DialogActions,
-  Button,
   TextField,
-  Typography,
-  Box,
+  Button,
   Alert,
+  Box,
+  Typography,
   IconButton,
-  InputAdornment,
-  Avatar,
-  Chip,
-  FormControlLabel,
-  Checkbox,
-  Divider,
   Link,
 } from '@mui/material';
-import {
-  Visibility,
-  VisibilityOff,
-  Person,
-  Email,
-  Lock,
-  Google,
-  Facebook,
-  GitHub,
-} from '@mui/icons-material';
+import { Close, Person, Login } from '@mui/icons-material';
 import { useAdminStore } from '@/store/adminStore';
 import { enqueueSnackbar } from 'notistack';
 
 interface UserLoginProps {
   open: boolean;
   onClose: () => void;
-  onSwitchToRegister?: () => void;
 }
 
-export const UserLogin: React.FC<UserLoginProps> = ({ 
-  open, 
-  onClose, 
-  onSwitchToRegister 
-}) => {
-  const { loginUser, createUser } = useAdminStore();
+export const UserLogin: React.FC<UserLoginProps> = ({ open, onClose }) => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
-  const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  const [rememberMe, setRememberMe] = useState(false);
+  const [error, setError] = useState('');
 
-  const handleLogin = async () => {
-    if (!email.trim() || !password.trim()) {
-      setError('Please enter both email and password');
-      return;
-    }
+  const { loginUser } = useAdminStore();
 
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
     setIsLoading(true);
     setError('');
 
     try {
-      const success = await loginUser(email, password, rememberMe);
+      const success = await loginUser(email, password);
+      
       if (success) {
-        enqueueSnackbar('Welcome back!', { variant: 'success' });
+        enqueueSnackbar('Login successful!', { variant: 'success' });
+        onClose();
         setEmail('');
         setPassword('');
-        setError('');
-        onClose();
       } else {
         setError('Invalid email or password');
-        enqueueSnackbar('Login failed. Please check your credentials.', { variant: 'error' });
       }
-    } catch (error) {
-      setError('An error occurred during login');
-      enqueueSnackbar('Login failed. Please try again.', { variant: 'error' });
+    } catch (error: any) {
+      console.error('User login error:', error);
+      setError(error.message || 'Login failed. Please try again.');
     } finally {
       setIsLoading(false);
     }
   };
 
-  const handleGuestLogin = () => {
-    try {
-      const success = createUser({
-        theme: 'light',
-        defaultModel: undefined,
-        defaultSettings: undefined,
-      });
-      if (success) {
-        enqueueSnackbar('Welcome! You are now logged in as a guest.', { variant: 'success' });
-        onClose();
-      }
-    } catch (error) {
-      enqueueSnackbar('Failed to create guest session.', { variant: 'error' });
-    }
-  };
-
-  const handleKeyPress = (event: React.KeyboardEvent) => {
-    if (event.key === 'Enter') {
-      handleLogin();
-    }
-  };
-
-  const handleSocialLogin = (provider: 'google' | 'facebook' | 'github') => {
-    enqueueSnackbar(`${provider} login coming soon!`, { variant: 'info' });
+  const handleClose = () => {
+    setEmail('');
+    setPassword('');
+    setError('');
+    onClose();
   };
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
+    <Dialog open={open} onClose={handleClose} maxWidth="sm" fullWidth>
       <DialogTitle>
         <Box display="flex" alignItems="center" gap={1}>
-          <Avatar sx={{ bgcolor: 'primary.main' }}>
-            <Person />
-          </Avatar>
+          <Person color="primary" />
           <Typography variant="h6">User Login</Typography>
         </Box>
+        <IconButton
+          aria-label="close"
+          onClick={handleClose}
+          sx={{
+            position: 'absolute',
+            right: 8,
+            top: 8,
+            color: (theme) => theme.palette.grey[500],
+          }}
+        >
+          <Close />
+        </IconButton>
       </DialogTitle>
       
-      <DialogContent>
-        <Box sx={{ mt: 2 }}>
-          <Typography variant="body2" color="text.secondary" gutterBottom>
-            Sign in to your account to access personalized features and save your preferences.
+      <form onSubmit={handleSubmit}>
+        <DialogContent>
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+            Sign in to your account to access enhanced features.
           </Typography>
           
+          {error && (
+            <Alert severity="error" sx={{ mb: 2 }}>
+              {error}
+            </Alert>
+          )}
+          
           <TextField
-            fullWidth
-            label="Email Address"
+            autoFocus
+            margin="dense"
+            label="Email"
             type="email"
+            fullWidth
+            variant="outlined"
             value={email}
-            onChange={(e) => {
-              setEmail(e.target.value);
-              setError('');
-            }}
-            onKeyPress={handleKeyPress}
-            margin="normal"
-            error={!!error}
-            InputProps={{
-              startAdornment: (
-                <InputAdornment position="start">
-                  <Email />
-                </InputAdornment>
-              ),
-            }}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+            disabled={isLoading}
+            sx={{ mb: 2 }}
           />
           
           <TextField
-            fullWidth
+            margin="dense"
             label="Password"
-            type={showPassword ? 'text' : 'password'}
+            type="password"
+            fullWidth
+            variant="outlined"
             value={password}
-            onChange={(e) => {
-              setPassword(e.target.value);
-              setError('');
-            }}
-            onKeyPress={handleKeyPress}
-            margin="normal"
-            error={!!error}
-            helperText={error}
-            InputProps={{
-              startAdornment: (
-                <InputAdornment position="start">
-                  <Lock />
-                </InputAdornment>
-              ),
-              endAdornment: (
-                <InputAdornment position="end">
-                  <IconButton
-                    onClick={() => setShowPassword(!showPassword)}
-                    edge="end"
-                  >
-                    {showPassword ? <VisibilityOff /> : <Visibility />}
-                  </IconButton>
-                </InputAdornment>
-              ),
-            }}
+            onChange={(e) => setPassword(e.target.value)}
+            required
+            disabled={isLoading}
           />
           
-          <Box sx={{ mt: 2, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <FormControlLabel
-              control={
-                <Checkbox
-                  checked={rememberMe}
-                  onChange={(e) => setRememberMe(e.target.checked)}
-                  color="primary"
-                />
-              }
-              label="Remember me"
-            />
-            <Link href="#" variant="body2" color="primary">
+          <Box sx={{ mt: 2, textAlign: 'center' }}>
+            <Link
+              href="#"
+              variant="body2"
+              onClick={(e) => {
+                e.preventDefault();
+                enqueueSnackbar('Contact support to reset your password.', { variant: 'info' });
+              }}
+            >
               Forgot password?
             </Link>
           </Box>
-          
-          <Alert severity="info" sx={{ mt: 2 }}>
-            <Typography variant="body2">
-              <strong>New user?</strong> You can also continue as a guest to try the application.
-            </Typography>
-          </Alert>
-        </Box>
-      </DialogContent>
-      
-      <DialogActions sx={{ flexDirection: 'column', gap: 2, p: 3 }}>
-        <Button
-          fullWidth
-          onClick={handleLogin}
-          variant="contained"
-          disabled={!email.trim() || !password.trim() || isLoading}
-          size="large"
-        >
-          {isLoading ? 'Signing In...' : 'Sign In'}
-        </Button>
+        </DialogContent>
         
-        <Button
-          fullWidth
-          onClick={handleGuestLogin}
-          variant="outlined"
-          disabled={isLoading}
-          size="large"
-        >
-          Continue as Guest
-        </Button>
-        
-        <Divider sx={{ width: '100%' }}>
-          <Chip label="OR" size="small" />
-        </Divider>
-        
-        <Box sx={{ display: 'flex', gap: 1, width: '100%' }}>
-          <Button
-            fullWidth
-            variant="outlined"
-            startIcon={<Google />}
-            onClick={() => handleSocialLogin('google')}
-            disabled={isLoading}
-          >
-            Google
+        <DialogActions sx={{ p: 2 }}>
+          <Button onClick={handleClose} disabled={isLoading}>
+            Cancel
           </Button>
           <Button
-            fullWidth
-            variant="outlined"
-            startIcon={<Facebook />}
-            onClick={() => handleSocialLogin('facebook')}
-            disabled={isLoading}
+            type="submit"
+            variant="contained"
+            color="primary"
+            disabled={isLoading || !email || !password}
+            startIcon={<Login />}
           >
-            Facebook
+            {isLoading ? 'Signing in...' : 'Sign In'}
           </Button>
-          <Button
-            fullWidth
-            variant="outlined"
-            startIcon={<GitHub />}
-            onClick={() => handleSocialLogin('github')}
-            disabled={isLoading}
-          >
-            GitHub
-          </Button>
-        </Box>
-        
-        <Box sx={{ display: 'flex', justifyContent: 'center', width: '100%' }}>
-          <Typography variant="body2" color="text.secondary">
-            Don't have an account?{' '}
-            <Link
-              component="button"
-              variant="body2"
-              onClick={onSwitchToRegister}
-              sx={{ textDecoration: 'none' }}
-            >
-              Sign up
-            </Link>
-          </Typography>
-        </Box>
-      </DialogActions>
+        </DialogActions>
+      </form>
     </Dialog>
   );
 }; 

@@ -1,5 +1,4 @@
 import React, { useRef, useEffect, useState } from 'react';
-import useSocket from '@/hooks/useSocket';
 import { Box, Paper, CssBaseline, ThemeProvider, createTheme, IconButton, Typography } from '@mui/material';
 import { Info } from '@mui/icons-material';
 import { Canvas, useThree } from '@react-three/fiber';
@@ -8,6 +7,7 @@ import { Suspense, lazy } from 'react';
 import { Sidebar } from './components/Sidebar';
 import { Header } from './components/Header';
 import { ScreenModel } from './components/ScreenModel';
+import { FirebaseProvider } from './components/FirebaseProvider';
 import useStore from './store/useStore';
 import { useAdminStore } from './store/adminStore';
 import { AdvancedCameraController } from '@/services/cameraController';
@@ -19,12 +19,15 @@ import {
   getCanvasElevation,
   getCameraConstraints,
   getSidebarWidth,
+  getUserCameraPosition,
+  getAdminCameraPosition,
 } from './lib/authUtils';
 
 // Camera adjustment component
 function CameraAdjuster() {
   const { camera } = useThree();
   const { modelSize } = useStore();
+  const { isAdminAuthenticated, isUserAuthenticated } = useAdminStore();
   
   useEffect(() => {
     if (modelSize) {
@@ -32,12 +35,19 @@ function CameraAdjuster() {
       const maxDimension = Math.max(modelSize.x, modelSize.y, modelSize.z);
       const distance = maxDimension * 2.5; // Adjust multiplier as needed
       
-      // Position camera for good framing
-      camera.position.set(0, distance * 0.4, distance);
-      camera.lookAt(0, 0, 0);
+      if (isAdminAuthenticated) {
+        // Admin gets flexible camera positioning
+        camera.position.set(0, distance * 0.4, distance);
+        camera.lookAt(0, 0, 0);
+      } else {
+        // Users get fixed camera position for consistent experience
+        const [x, y, z] = getUserCameraPosition();
+        camera.position.set(x, y, z);
+        camera.lookAt(0, 0, 0);
+      }
       camera.updateMatrixWorld();
     }
-  }, [camera, modelSize]);
+  }, [camera, modelSize, isAdminAuthenticated]);
   
   return null;
 }
@@ -47,9 +57,7 @@ function isAdminView() {
   return new URLSearchParams(window.location.search).get('admin') === '1';
 }
 
-function App() {
-  // Establish websocket connection and syncing
-  useSocket();
+function AppContent() {
   const {
     isDark,
     toggleTheme,
@@ -124,8 +132,7 @@ function App() {
     settings, 
     previewAsUser, 
     isAdminAuthenticated,
-    isUserAuthenticated,
-    isGuestUser
+    isUserAuthenticated
   } = useAdminStore();
   
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -209,15 +216,9 @@ function App() {
   const isAdminMode = isAdminView() || isAdminAuthenticated;
   const isUserMode = isUserAuthenticated && !isAdminAuthenticated;
 
-  // Camera controls logic using new auth utilities
+  // Camera controls logic using simplified auth utilities
   const allowCameraControls = selectedModel && getAllowCameraControls(selectedModel.value);
-  const canUseControls = canUseCameraControls(
-    isAdminAuthenticated,
-    isUserAuthenticated,
-    isGuestUser,
-    allowCameraControls,
-    settings.allowUserCameraControls
-  );
+  const canUseControls = canUseCameraControls(isAdminAuthenticated, isUserAuthenticated);
   const showCameraControls = canUseControls && showControls;
   const showCameraToggle = canUseControls;
 
@@ -305,6 +306,7 @@ function App() {
   return (
     <ThemeProvider theme={theme}>
       <CssBaseline />
+      
       <Box sx={{ 
         display: 'flex', 
         height: '100vh', 
@@ -313,7 +315,7 @@ function App() {
       }}>
         {/* Sidebar - Responsive layout */}
         <Box sx={{ 
-          width: { xs: '100%', md: getSidebarWidth(isAdminAuthenticated, isUserAuthenticated, isGuestUser) },
+          width: { xs: '100%', md: getSidebarWidth(isAdminAuthenticated, isUserAuthenticated) },
           height: { xs: 'auto', md: '100vh' },
           order: { xs: 2, md: 1 } // Show sidebar after canvas on mobile
         }}>
@@ -327,21 +329,21 @@ function App() {
           flexDirection: 'column',
           order: { xs: 1, md: 2 } // Show canvas first on mobile
         }}>
-          {/* Header - Only show for authenticated users */}
-          {shouldShowHeader(isAdminAuthenticated, isUserAuthenticated, isGuestUser) && (
+          {/* Header - Only show for admin users */}
+          {shouldShowHeader(isAdminAuthenticated, isUserAuthenticated) && (
             <Header onToggleTheme={toggleTheme} isDark={isDark} />
           )}
           
           {/* 3D Canvas Area */}
           <Box sx={{ 
             flex: 1, 
-            p: { xs: 1, sm: getCanvasPadding(isAdminAuthenticated, isUserAuthenticated, isGuestUser) }, 
+            p: { xs: 1, sm: getCanvasPadding(isAdminAuthenticated, isUserAuthenticated) }, 
             position: 'relative',
-                          bgcolor: getCanvasBackground(isAdminAuthenticated, isUserAuthenticated, isGuestUser),
+            bgcolor: getCanvasBackground(isAdminAuthenticated, isUserAuthenticated),
             minHeight: { xs: '60vh', md: 'auto' } // Ensure minimum height on mobile
           }}>
             <Paper 
-              elevation={getCanvasElevation(isAdminAuthenticated, isUserAuthenticated, isGuestUser)} 
+              elevation={getCanvasElevation(isAdminAuthenticated, isUserAuthenticated)} 
               sx={{ 
                 width: '100%', 
                 height: '100%', 
@@ -355,7 +357,7 @@ function App() {
               <Canvas 
                 gl={{ preserveDrawingBuffer: true }}
                 camera={{ 
-                  position: [0, 1, 5], 
+                  position: isAdminAuthenticated ? getAdminCameraPosition() : getUserCameraPosition(), 
                   fov: 45,
                   near: 0.1,
                   far: 1000
@@ -404,13 +406,13 @@ function App() {
                   {/* 3D Model will be rendered here */}
                   {selectedModel && <ScreenModel />}
                   
-                  {/* Camera controls - Enhanced for different user types */}
+                  {/* Camera controls - Only for admins */}
                   {showCameraControls && (
                     <OrbitControls
                       enablePan={true}
                       enableZoom={true}
                       enableRotate={true}
-                      {...getCameraConstraints(isAdminAuthenticated, isUserAuthenticated, isGuestUser)}
+                      {...getCameraConstraints(isAdminAuthenticated, isUserAuthenticated)}
                       maxPolarAngle={Math.PI * 0.8}
                       minPolarAngle={Math.PI * 0.2}
                       enableDamping={true}
@@ -559,7 +561,7 @@ function App() {
                   }}
                   onClick={() => {
                     import('notistack').then(({ enqueueSnackbar }) => {
-                      enqueueSnackbar('Tap and drag to rotate, pinch to zoom', { 
+                      enqueueSnackbar('Upload an image and select a model to get started', { 
                         variant: 'info',
                         autoHideDuration: 4000
                       });
@@ -596,45 +598,6 @@ function App() {
                   <Typography variant="body2" sx={{ opacity: 0.8 }}>
                     Upload an image to get started
                   </Typography>
-                </Box>
-              )}
-
-              {/* Mobile Gesture Tutorial */}
-              {useStore.getState().uploadedImage && !useStore.getState().selectedModel && (
-                <Box
-                  sx={{
-                    position: 'absolute',
-                    bottom: { xs: 80, sm: 100 },
-                    left: '50%',
-                    transform: 'translateX(-50%)',
-                    zIndex: 1000,
-                    display: { xs: 'block', md: 'none' },
-                    textAlign: 'center',
-                    animation: 'slideUp 0.5s ease-out'
-                  }}
-                >
-                  <Paper
-                    sx={{
-                      p: { xs: 1.5, sm: 2 },
-                      bgcolor: 'rgba(0,0,0,0.8)',
-                      color: 'white',
-                      borderRadius: 2,
-                      maxWidth: 280
-                    }}
-                  >
-                    <Typography variant="body2" sx={{ mb: 1, fontWeight: 'medium' }}>
-                      💡 Quick Tips
-                    </Typography>
-                    <Typography variant="caption" sx={{ opacity: 0.9, display: 'block', mb: 0.5 }}>
-                      • Tap and drag to rotate the model
-                    </Typography>
-                    <Typography variant="caption" sx={{ opacity: 0.9, display: 'block', mb: 0.5 }}>
-                      • Pinch to zoom in and out
-                    </Typography>
-                    <Typography variant="caption" sx={{ opacity: 0.9, display: 'block' }}>
-                      • Select a model to continue
-                    </Typography>
-                  </Paper>
                 </Box>
               )}
 
@@ -678,7 +641,7 @@ function App() {
                       ✓
                     </Box>
                     <Typography variant="body2" fontWeight="medium">
-                      Ready to Submit!
+                      Ready to Generate!
                     </Typography>
                   </Paper>
                 </Box>
@@ -809,6 +772,14 @@ function App() {
         `}
       </style>
     </ThemeProvider>
+  );
+}
+
+function App() {
+  return (
+    <FirebaseProvider>
+      <AppContent />
+    </FirebaseProvider>
   );
 }
 

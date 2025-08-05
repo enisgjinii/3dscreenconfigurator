@@ -1,34 +1,17 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import {
   Dialog,
   DialogTitle,
   DialogContent,
   DialogActions,
-  Button,
   TextField,
-  Typography,
-  Box,
+  Button,
   Alert,
+  Box,
+  Typography,
   IconButton,
-  InputAdornment,
-  Avatar,
-  Chip,
-  FormControlLabel,
-  Checkbox,
-  Divider,
-  Link,
-  LinearProgress,
-  Paper,
 } from '@mui/material';
-import {
-  Visibility,
-  VisibilityOff,
-  AdminPanelSettings,
-  Security,
-  Lock,
-  Warning,
-  CheckCircle,
-} from '@mui/icons-material';
+import { Close, AdminPanelSettings } from '@mui/icons-material';
 import { useAdminStore } from '@/store/adminStore';
 import { enqueueSnackbar } from 'notistack';
 
@@ -38,289 +21,119 @@ interface AdminLoginProps {
 }
 
 export const AdminLogin: React.FC<AdminLoginProps> = ({ open, onClose }) => {
-  const { login, isLoading } = useAdminStore();
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
-  const [attempts, setAttempts] = useState(0);
-  const [isLocked, setIsLocked] = useState(false);
-  const [lockoutTime, setLockoutTime] = useState(0);
-  const [rememberMe, setRememberMe] = useState(false);
-  const [showSecurityInfo, setShowSecurityInfo] = useState(false);
 
-  const MAX_ATTEMPTS = 5;
-  const LOCKOUT_DURATION = 15 * 60 * 1000; // 15 minutes
+  const { login } = useAdminStore();
 
-  useEffect(() => {
-    if (isLocked && lockoutTime > 0) {
-      const timer = setInterval(() => {
-        setLockoutTime(prev => {
-          if (prev <= 1000) {
-            setIsLocked(false);
-            setAttempts(0);
-            return 0;
-          }
-          return prev - 1000;
-        });
-      }, 1000);
-      return () => clearInterval(timer);
-    }
-  }, [isLocked, lockoutTime]);
-
-  const handleLogin = async () => {
-    if (isLocked) {
-      enqueueSnackbar('Account is temporarily locked. Please try again later.', { variant: 'warning' });
-      return;
-    }
-
-    if (!password.trim()) {
-      setError('Please enter a password');
-      return;
-    }
-
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsLoading(true);
     setError('');
 
     try {
-      const success = await login(password);
+      const success = await login(email, password);
+      
       if (success) {
-        enqueueSnackbar('Admin access granted! Welcome back.', { variant: 'success' });
-        setPassword('');
-        setError('');
-        setAttempts(0);
+        enqueueSnackbar('Admin login successful!', { variant: 'success' });
         onClose();
+        setEmail('');
+        setPassword('');
       } else {
-        const newAttempts = attempts + 1;
-        setAttempts(newAttempts);
-        
-        if (newAttempts >= MAX_ATTEMPTS) {
-          setIsLocked(true);
-          setLockoutTime(LOCKOUT_DURATION);
-          enqueueSnackbar('Too many failed attempts. Account locked for 15 minutes.', { variant: 'error' });
-        } else {
-          setError(`Invalid password. ${MAX_ATTEMPTS - newAttempts} attempts remaining.`);
-          enqueueSnackbar(`Invalid password. ${MAX_ATTEMPTS - newAttempts} attempts remaining.`, { variant: 'error' });
-        }
+        setError('Invalid admin credentials');
       }
-    } catch (error) {
-      setError('An error occurred during login');
-      enqueueSnackbar('Login failed. Please try again.', { variant: 'error' });
+    } catch (error: any) {
+      console.error('Admin login error:', error);
+      setError(error.message || 'Login failed. Please try again.');
+    } finally {
+      setIsLoading(false);
     }
   };
 
-  const handleKeyPress = (event: React.KeyboardEvent) => {
-    if (event.key === 'Enter' && !isLocked) {
-      handleLogin();
-    }
+  const handleClose = () => {
+    setEmail('');
+    setPassword('');
+    setError('');
+    onClose();
   };
-
-  const formatTime = (ms: number) => {
-    const minutes = Math.floor(ms / 60000);
-    const seconds = Math.floor((ms % 60000) / 1000);
-    return `${minutes}:${seconds.toString().padStart(2, '0')}`;
-  };
-
-  const getPasswordStrength = (password: string) => {
-    if (password.length === 0) return 0;
-    if (password.length < 6) return 25;
-    if (password.length < 8) return 50;
-    if (password.length < 10) return 75;
-    return 100;
-  };
-
-  const passwordStrength = getPasswordStrength(password);
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
+    <Dialog open={open} onClose={handleClose} maxWidth="sm" fullWidth>
       <DialogTitle>
         <Box display="flex" alignItems="center" gap={1}>
-          <Avatar sx={{ bgcolor: 'error.main' }}>
-            <AdminPanelSettings />
-          </Avatar>
+          <AdminPanelSettings color="error" />
           <Typography variant="h6">Admin Login</Typography>
         </Box>
+        <IconButton
+          aria-label="close"
+          onClick={handleClose}
+          sx={{
+            position: 'absolute',
+            right: 8,
+            top: 8,
+            color: (theme) => theme.palette.grey[500],
+          }}
+        >
+          <Close />
+        </IconButton>
       </DialogTitle>
       
-      <DialogContent>
-        <Box sx={{ mt: 2 }}>
-          <Typography variant="body2" color="text.secondary" gutterBottom>
-            Enter the admin password to access the administrative panel and manage application settings.
+      <form onSubmit={handleSubmit}>
+        <DialogContent>
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+            Enter your admin credentials to access the admin panel.
           </Typography>
           
-          {isLocked && (
-            <Alert severity="warning" sx={{ mt: 2, mb: 2 }}>
-              <Typography variant="body2">
-                <strong>Account Locked:</strong> Too many failed attempts. 
-                Please wait {formatTime(lockoutTime)} before trying again.
-              </Typography>
+          {error && (
+            <Alert severity="error" sx={{ mb: 2 }}>
+              {error}
             </Alert>
           )}
           
           <TextField
+            autoFocus
+            margin="dense"
+            label="Email"
+            type="email"
             fullWidth
-            label="Admin Password"
-            type={showPassword ? 'text' : 'password'}
-            value={password}
-            onChange={(e) => {
-              setPassword(e.target.value);
-              setError('');
-            }}
-            onKeyPress={handleKeyPress}
-            margin="normal"
-            error={!!error}
-            helperText={error}
-            disabled={isLocked}
-            InputProps={{
-              startAdornment: (
-                <InputAdornment position="start">
-                  <Lock />
-                </InputAdornment>
-              ),
-              endAdornment: (
-                <InputAdornment position="end">
-                  <IconButton
-                    onClick={() => setShowPassword(!showPassword)}
-                    edge="end"
-                    disabled={isLocked}
-                  >
-                    {showPassword ? <VisibilityOff /> : <Visibility />}
-                  </IconButton>
-                </InputAdornment>
-              ),
-            }}
+            variant="outlined"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+            disabled={isLoading}
+            sx={{ mb: 2 }}
           />
           
-          {password.length > 0 && (
-            <Box sx={{ mt: 1 }}>
-              <LinearProgress 
-                variant="determinate" 
-                value={passwordStrength}
-                sx={{
-                  height: 4,
-                  borderRadius: 2,
-                  backgroundColor: 'grey.200',
-                  '& .MuiLinearProgress-bar': {
-                    backgroundColor: passwordStrength < 50 ? 'error.main' : 
-                                  passwordStrength < 75 ? 'warning.main' : 'success.main',
-                  },
-                }}
-              />
-              <Typography variant="caption" color="text.secondary" sx={{ mt: 0.5, display: 'block' }}>
-                Password strength: {
-                  passwordStrength < 25 ? 'Very Weak' :
-                  passwordStrength < 50 ? 'Weak' :
-                  passwordStrength < 75 ? 'Medium' :
-                  passwordStrength < 100 ? 'Strong' : 'Very Strong'
-                }
-              </Typography>
-            </Box>
-          )}
-          
-          <Box sx={{ mt: 2, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <FormControlLabel
-              control={
-                <Checkbox
-                  checked={rememberMe}
-                  onChange={(e) => setRememberMe(e.target.checked)}
-                  color="primary"
-                  disabled={isLocked}
-                />
-              }
-              label="Remember this session"
-            />
-            <Link 
-              href="#" 
-              variant="body2" 
-              color="primary"
-              onClick={() => setShowSecurityInfo(!showSecurityInfo)}
-            >
-              Security Info
-            </Link>
-          </Box>
-          
-          {showSecurityInfo && (
-            <Paper sx={{ mt: 2, p: 2, bgcolor: 'grey.50' }}>
-              <Typography variant="subtitle2" gutterBottom>
-                <Security sx={{ mr: 1, verticalAlign: 'middle' }} />
-                Security Features
-              </Typography>
-              <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-                • Account lockout after 5 failed attempts
-              </Typography>
-              <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-                • 15-minute lockout duration
-              </Typography>
-              <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-                • Session timeout after inactivity
-              </Typography>
-              <Typography variant="body2" color="text.secondary">
-                • All login attempts are logged
-              </Typography>
-            </Paper>
-          )}
-          
-          <Alert severity="info" sx={{ mt: 2 }}>
-            <Typography variant="body2">
-              <strong>Default password:</strong> admin123
-              <br />
-              You can change this in the admin panel settings.
-            </Typography>
-          </Alert>
-          
-          {attempts > 0 && !isLocked && (
-            <Alert severity="warning" sx={{ mt: 2 }}>
-              <Typography variant="body2">
-                <strong>Failed attempts:</strong> {attempts}/{MAX_ATTEMPTS}
-                <br />
-                Account will be locked after {MAX_ATTEMPTS - attempts} more failed attempts.
-              </Typography>
-            </Alert>
-          )}
-        </Box>
-      </DialogContent>
-      
-      <DialogActions sx={{ flexDirection: 'column', gap: 2, p: 3 }}>
-        <Button
-          fullWidth
-          onClick={handleLogin}
-          variant="contained"
-          disabled={!password.trim() || isLoading || isLocked}
-          size="large"
-          startIcon={isLoading ? undefined : <CheckCircle />}
-        >
-          {isLoading ? 'Authenticating...' : 'Login as Admin'}
-        </Button>
+          <TextField
+            margin="dense"
+            label="Password"
+            type="password"
+            fullWidth
+            variant="outlined"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            required
+            disabled={isLoading}
+          />
+        </DialogContent>
         
-        <Divider sx={{ width: '100%' }}>
-          <Chip label="OR" size="small" />
-        </Divider>
-        
-        <Button
-          fullWidth
-          variant="outlined"
-          onClick={() => {
-            enqueueSnackbar('Contact system administrator for access.', { variant: 'info' });
-          }}
-          disabled={isLocked}
-        >
-          Request Admin Access
-        </Button>
-        
-        <Box sx={{ display: 'flex', justifyContent: 'center', width: '100%' }}>
-          <Typography variant="body2" color="text.secondary">
-            Forgot admin password?{' '}
-            <Link
-              href="#"
-              variant="body2"
-              onClick={() => {
-                enqueueSnackbar('Contact system administrator to reset password.', { variant: 'info' });
-              }}
-              sx={{ textDecoration: 'none' }}
-            >
-              Reset Password
-            </Link>
-          </Typography>
-        </Box>
-      </DialogActions>
+        <DialogActions sx={{ p: 2 }}>
+          <Button onClick={handleClose} disabled={isLoading}>
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            variant="contained"
+            color="error"
+            disabled={isLoading || !email || !password}
+            startIcon={<AdminPanelSettings />}
+          >
+            {isLoading ? 'Logging in...' : 'Login as Admin'}
+          </Button>
+        </DialogActions>
+      </form>
     </Dialog>
   );
 }; 
