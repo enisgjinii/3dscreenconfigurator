@@ -2,22 +2,22 @@ import React, { useEffect, useState, useMemo } from 'react';
 import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import useStore from '@/store/useStore';
+import { getGLBFileData } from '@/services/firebaseFirestore';
 
 export function ScreenModel() {
   const { selectedModel, texture, imageRotation, imageScale, highlightedMesh, hiddenMeshes } = useStore();
   
   // Debug logging
-      console.log('ScreenModel render:', {
-      selectedModel: selectedModel?.name,
-      hasTexture: !!texture,
-      textureUrl: texture?.image?.src,
-      imageRotation,
-      imageScale
-    });
+  console.log('ScreenModel render:', {
+    selectedModel: selectedModel?.name,
+    hasTexture: !!texture,
+    textureUrl: texture?.image?.src,
+    imageRotation,
+    imageScale
+  });
 
   // Debug mode: Show textured cube when texture is loaded
   const debugMode = false; // Set to true to test texture application
-  // const debugHighlighting = false; // debugging flag
   if (debugMode && texture) {
     return (
       <mesh>
@@ -29,10 +29,12 @@ export function ScreenModel() {
       </mesh>
     );
   }
+
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [loadAttempts, setLoadAttempts] = useState(0);
   const [modelLoaded, setModelLoaded] = useState(false);
+  const [modelDataUrl, setModelDataUrl] = useState<string | null>(null);
   
   // Reset loading state when selectedModel changes
   useEffect(() => {
@@ -41,9 +43,38 @@ export function ScreenModel() {
       setError(null);
       setLoadAttempts(prev => prev + 1);
       setModelLoaded(false);
-      
-      // Removed timeout to prevent loading issues
+      setModelDataUrl(null);
     }
+  }, [selectedModel]);
+  
+  // Handle Firestore-based model loading
+  useEffect(() => {
+    const loadModelFromFirestore = async () => {
+      if (!selectedModel?.modelPath) return;
+      
+      // Check if this is a Firestore URL (firestore://)
+      if (selectedModel.modelPath.startsWith('firestore://')) {
+        try {
+          const docId = selectedModel.modelPath.replace('firestore://', '');
+          console.log('Loading model from Firestore with ID:', docId);
+          
+          const base64Data = await getGLBFileData(docId);
+          if (base64Data) {
+            // Convert base64 to data URL
+            const dataUrl = `data:application/octet-stream;base64,${base64Data}`;
+            setModelDataUrl(dataUrl);
+            console.log('Model data loaded from Firestore');
+          } else {
+            setError('Model data not found in Firestore');
+          }
+        } catch (error) {
+          console.error('Error loading model from Firestore:', error);
+          setError('Failed to load model from Firestore');
+        }
+      }
+    };
+
+    loadModelFromFirestore();
   }, [selectedModel]);
   
   // Cleanup effect for texture disposal
@@ -76,11 +107,14 @@ export function ScreenModel() {
   
   const { modelPath } = selectedModel;
   
+  // Determine the model URL to use
+  const modelUrl = modelDataUrl || modelPath;
+  
   try {
-    console.log('Attempting to load model from path:', modelPath);
+    console.log('Attempting to load model from path:', modelUrl);
     
     // Try to load the model
-    const gltf = useGLTF(modelPath);
+    const gltf = useGLTF(modelUrl);
     console.log('GLTF loaded:', gltf);
     
     // Set loading to false when model is loaded
@@ -100,7 +134,7 @@ export function ScreenModel() {
       return (
         <mesh>
           <boxGeometry args={[1, 1, 1]} />
-          <meshStandardMaterial color="blue" />
+          <meshStandardMaterial color="orange" />
         </mesh>
       );
     }

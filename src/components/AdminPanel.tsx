@@ -54,7 +54,7 @@ import { enqueueSnackbar } from 'notistack';
 import useStore from '@/store/useStore';
 import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
-import { uploadModel, listFiles, deleteFile } from '@/services/firebaseStorage';
+import { storeGLBFile, listGLBFiles, deleteGLBFile } from '@/services/firebaseFirestore';
 
 // Utility function to extract mesh names from a GLTF scene
 const extractMeshNames = (scene: THREE.Object3D): string[] => {
@@ -104,7 +104,7 @@ export const AdminPanel: React.FC = () => {
   const [isLoadingMeshes, setIsLoadingMeshes] = useState(false);
   const [isUploadingModel, setIsUploadingModel] = useState(false);
   const [uploadedModelUrl, setUploadedModelUrl] = useState<string>('');
-  const [uploadedFiles, setUploadedFiles] = useState<string[]>([]);
+  const [uploadedFiles, setUploadedFiles] = useState<Array<{ id: string; name: string; filename: string; size: number; uploadedAt: any; isChunked: boolean }>>([]);
   const [isLoadingFiles, setIsLoadingFiles] = useState(false);
 
   // Handle mesh extraction
@@ -129,7 +129,7 @@ export const AdminPanel: React.FC = () => {
     const loadUploadedFiles = async () => {
       try {
         setIsLoadingFiles(true);
-        const files = await listFiles('models');
+        const files = await listGLBFiles();
         setUploadedFiles(files);
       } catch (error) {
         console.error('Error loading uploaded files:', error);
@@ -157,7 +157,7 @@ export const AdminPanel: React.FC = () => {
 
   const [showAddForm, setShowAddForm] = useState(false);
 
-  // Handle GLB file upload
+  // Handle GLB file upload to Firestore
   const handleModelUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
@@ -168,44 +168,51 @@ export const AdminPanel: React.FC = () => {
       return;
     }
 
+    // Validate file size (50MB limit for chunked storage)
+    const maxSize = 50 * 1024 * 1024; // 50MB
+    if (file.size > maxSize) {
+      enqueueSnackbar('File size must be less than 50MB for Firestore storage', { variant: 'error' });
+      return;
+    }
+
     try {
       setIsUploadingModel(true);
       
-      // Upload the model file
-      const uploadResult = await uploadModel(file, newModel.name || 'unnamed');
+      // Store the GLB file in Firestore as base64 (with automatic chunking)
+      const uploadResult = await storeGLBFile(file, newModel.name || 'unnamed');
       
-      // Update the model path with the uploaded URL
+      // Update the model path with the Firestore URL
       setNewModel(prev => ({
         ...prev,
         modelPath: uploadResult.url
       }));
       
       setUploadedModelUrl(uploadResult.url);
-      enqueueSnackbar('Model uploaded successfully!', { variant: 'success' });
+      enqueueSnackbar('Model uploaded successfully to Firestore!', { variant: 'success' });
       
       // Refresh the uploaded files list
-      const files = await listFiles('models');
+      const files = await listGLBFiles();
       setUploadedFiles(files);
       
     } catch (error) {
-      console.error('Error uploading model:', error);
+      console.error('Error uploading model to Firestore:', error);
       enqueueSnackbar('Failed to upload model. Please try again.', { variant: 'error' });
     } finally {
       setIsUploadingModel(false);
     }
   };
 
-  // Handle file deletion
-  const handleDeleteFile = async (filePath: string) => {
+  // Handle file deletion from Firestore
+  const handleDeleteFile = async (fileId: string) => {
     try {
-      await deleteFile(filePath);
-      enqueueSnackbar('File deleted successfully!', { variant: 'success' });
+      await deleteGLBFile(fileId);
+      enqueueSnackbar('File deleted successfully from Firestore!', { variant: 'success' });
       
       // Refresh the uploaded files list
-      const files = await listFiles('models');
+      const files = await listGLBFiles();
       setUploadedFiles(files);
     } catch (error) {
-      console.error('Error deleting file:', error);
+      console.error('Error deleting file from Firestore:', error);
       enqueueSnackbar('Failed to delete file', { variant: 'error' });
     }
   };
@@ -230,6 +237,7 @@ export const AdminPanel: React.FC = () => {
         requiredDimensions: { width: 1024, height: 1024 },
         isActive: true,
         description: '',
+        category: '',
         allowCameraControls: true,
       });
       setShowAddForm(false);
@@ -340,8 +348,11 @@ export const AdminPanel: React.FC = () => {
                       {/* GLB File Upload Section */}
                       <Box>
                         <Typography variant="subtitle2" gutterBottom>
-                          Upload GLB/GLTF Model
+                          Upload GLB/GLTF Model (Firestore Storage)
                         </Typography>
+                        <Alert severity="info" sx={{ mb: 2 }}>
+                          Files are stored in Firestore as base64 data. Maximum size: 50MB.
+                        </Alert>
                         <Box display="flex" gap={2} alignItems="center">
                           <Button
                             component="label"
@@ -368,7 +379,7 @@ export const AdminPanel: React.FC = () => {
                         </Box>
                         {uploadedModelUrl && (
                           <Typography variant="caption" color="text.secondary" display="block" mt={1}>
-                            Model URL: {uploadedModelUrl.substring(0, 50)}...
+                            Firestore URL: {uploadedModelUrl}
                           </Typography>
                         )}
                       </Box>
@@ -470,7 +481,7 @@ export const AdminPanel: React.FC = () => {
                     <Box display="flex" alignItems="center" gap={1}>
                       <Folder />
                       <Typography variant="subtitle1" fontWeight="bold">
-                        Uploaded Files ({uploadedFiles.length})
+                        Uploaded Files (Firestore) ({uploadedFiles.length})
                       </Typography>
                       {isLoadingFiles && (
                         <Chip label="Loading..." size="small" />
@@ -484,45 +495,55 @@ export const AdminPanel: React.FC = () => {
                       </Typography>
                     ) : (
                       <List dense>
-                        {uploadedFiles.map((filePath) => {
-                          const fileName = filePath.split('/').pop() || 'Unknown';
-                          const isGLB = fileName.toLowerCase().endsWith('.glb') || fileName.toLowerCase().endsWith('.gltf');
+                        {uploadedFiles.map((file) => {
+                          const isGLB = file.filename.toLowerCase().endsWith('.glb') || file.filename.toLowerCase().endsWith('.gltf');
+                          const fileSizeMB = (file.size / (1024 * 1024)).toFixed(2);
                           
                           return (
-                            <ListItem key={filePath} sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 1, mb: 1 }}>
+                            <ListItem key={file.id} sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 1, mb: 1 }}>
                               <ListItemText
                                 primary={
                                   <Box display="flex" alignItems="center" gap={1}>
                                     <Typography variant="subtitle2">
-                                      {fileName}
+                                      {file.filename}
                                     </Typography>
                                     {isGLB && (
                                       <Chip label="3D Model" color="primary" size="small" />
                                     )}
+                                    {file.isChunked && (
+                                      <Chip label="Chunked" color="warning" size="small" />
+                                    )}
+                                    <Chip label={`${fileSizeMB}MB`} size="small" variant="outlined" />
                                   </Box>
                                 }
                                 secondary={
-                                  <Typography variant="caption" color="text.secondary">
-                                    Path: {filePath}
-                                  </Typography>
+                                  <Box>
+                                    <Typography variant="caption" color="text.secondary" display="block">
+                                      Name: {file.name}
+                                    </Typography>
+                                    <Typography variant="caption" color="text.secondary" display="block">
+                                      ID: {file.id}
+                                    </Typography>
+                                    {file.isChunked && (
+                                      <Typography variant="caption" color="text.secondary" display="block">
+                                        Storage: Chunked (large file)
+                                      </Typography>
+                                    )}
+                                    {file.uploadedAt && (
+                                      <Typography variant="caption" color="text.secondary" display="block">
+                                        Uploaded: {file.uploadedAt.toDate?.() ? file.uploadedAt.toDate().toLocaleString() : 'Unknown'}
+                                      </Typography>
+                                    )}
+                                  </Box>
                                 }
                               />
                               <ListItemSecondaryAction>
                                 <Box display="flex" gap={1}>
-                                  <Tooltip title="Download">
-                                    <IconButton
-                                      onClick={() => window.open(`https://storage.googleapis.com/stephenfreem367.appspot.com/${filePath}`, '_blank')}
-                                      color="primary"
-                                      size="small"
-                                    >
-                                      <Download />
-                                    </IconButton>
-                                  </Tooltip>
                                   <Tooltip title="Delete File">
                                     <IconButton
                                       onClick={() => {
-                                        if (window.confirm(`Are you sure you want to delete "${fileName}"?`)) {
-                                          handleDeleteFile(filePath);
+                                        if (window.confirm(`Are you sure you want to delete "${file.filename}"?`)) {
+                                          handleDeleteFile(file.id);
                                         }
                                       }}
                                       color="error"

@@ -3,14 +3,18 @@ import {
   doc,
   getDocs,
   getDoc,
-  setDoc,
+  addDoc,
   updateDoc,
   deleteDoc,
   query,
   where,
   orderBy,
-  addDoc,
+  limit,
   serverTimestamp,
+  writeBatch,
+  onSnapshot,
+  DocumentData,
+  QuerySnapshot,
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 
@@ -19,59 +23,267 @@ export interface ModelData {
   name: string;
   value: string;
   modelPath: string;
-  category?: string;
-  isActive: boolean;
+  modelData?: string; // Base64 encoded GLB data
   requiredDimensions: {
     width: number;
     height: number;
   };
+  isActive: boolean;
   description?: string;
-  createdAt: Date;
-  updatedAt: Date;
+  category?: string;
+  allowCameraControls: boolean;
+  createdAt: any;
+  updatedAt: any;
 }
 
 export interface AppSettings {
-  adminPassword: string;
-  sessionTimeout: number;
-  allowUserCameraControls: boolean;
+  id: string;
   maxFileSize: number;
   allowedFileTypes: string[];
-  createdAt: Date;
-  updatedAt: Date;
+  defaultImageDimensions: {
+    width: number;
+    height: number;
+  };
+  maintenanceMode: boolean;
+  createdAt: any;
+  updatedAt: any;
 }
 
 export interface UserSession {
   id: string;
   userId: string;
-  isAdmin: boolean;
-  createdAt: Date;
-  lastActivity: Date;
-  expiresAt: Date;
+  userType: 'user' | 'admin';
+  startTime: any;
+  lastActivity: any;
+  isActive: boolean;
 }
 
-// Models management
+// Convert file to base64
+export const fileToBase64 = (file: File): Promise<string> => {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.readAsDataURL(file);
+    reader.onload = () => {
+      const result = reader.result as string;
+      // Remove the data URL prefix (e.g., "data:application/octet-stream;base64,")
+      const base64 = result.split(',')[1];
+      resolve(base64);
+    };
+    reader.onerror = error => reject(error);
+  });
+};
+
+// Split base64 string into chunks
+const splitBase64IntoChunks = (base64: string, chunkSize: number = 800000): string[] => {
+  const chunks: string[] = [];
+  for (let i = 0; i < base64.length; i += chunkSize) {
+    chunks.push(base64.slice(i, i + chunkSize));
+  }
+  return chunks;
+};
+
+// Store GLB file as base64 in Firestore with chunking for large files
+export const storeGLBFile = async (
+  file: File,
+  modelName: string
+): Promise<{ url: string; path: string; filename: string; size: number; contentType: string }> => {
+  try {
+    // Validate file type
+    if (!file.name.toLowerCase().endsWith('.glb') && !file.name.toLowerCase().endsWith('.gltf')) {
+      throw new Error('File must be a 3D model (GLB, GLTF)');
+    }
+
+    // Convert file to base64
+    const base64Data = await fileToBase64(file);
+    
+    // Check if we need to chunk the data
+    const needsChunking = base64Data.length > 800000; // ~800KB per chunk
+    
+    if (needsChunking) {
+      console.log(`File is large (${(base64Data.length / 1024).toFixed(1)}KB), using chunked storage`);
+      
+      // Split into chunks
+      const chunks = splitBase64IntoChunks(base64Data);
+      console.log(`Split into ${chunks.length} chunks`);
+      
+      // Create a metadata document
+      const modelsCollection = collection(db, 'uploadedModels');
+      const metadataRef = await addDoc(modelsCollection, {
+        name: modelName,
+        filename: file.name,
+        contentType: file.type,
+        size: file.size,
+        isChunked: true,
+        totalChunks: chunks.length,
+        uploadedAt: serverTimestamp(),
+      });
+      
+      // Store each chunk in a subcollection
+      const chunksCollection = collection(db, 'uploadedModels', metadataRef.id, 'chunks');
+      const chunkPromises = chunks.map((chunk, index) => 
+        addDoc(chunksCollection, {
+          chunkIndex: index,
+          data: chunk,
+          uploadedAt: serverTimestamp(),
+        })
+      );
+      
+      await Promise.all(chunkPromises);
+      
+      // Return a Firestore-based URL
+      const firestoreUrl = `firestore://${metadataRef.id}`;
+      
+      return {
+        url: firestoreUrl,
+        path: `uploadedModels/${metadataRef.id}`,
+        filename: file.name,
+        size: file.size,
+        contentType: file.type,
+      };
+    } else {
+      // Small file - store directly
+      console.log(`File is small (${(base64Data.length / 1024).toFixed(1)}KB), storing directly`);
+      
+      const modelsCollection = collection(db, 'uploadedModels');
+      const docRef = await addDoc(modelsCollection, {
+        name: modelName,
+        filename: file.name,
+        contentType: file.type,
+        size: file.size,
+        data: base64Data,
+        isChunked: false,
+        uploadedAt: serverTimestamp(),
+      });
+
+      // Return a Firestore-based URL
+      const firestoreUrl = `firestore://${docRef.id}`;
+      
+      return {
+        url: firestoreUrl,
+        path: `uploadedModels/${docRef.id}`,
+        filename: file.name,
+        size: file.size,
+        contentType: file.type,
+      };
+    }
+  } catch (error) {
+    console.error('Error storing GLB file in Firestore:', error);
+    throw error;
+  }
+};
+
+// Get GLB file data from Firestore (handles both chunked and non-chunked)
+export const getGLBFileData = async (docId: string): Promise<string | null> => {
+  try {
+    const docRef = doc(db, 'uploadedModels', docId);
+    const docSnap = await getDoc(docRef);
+    
+    if (docSnap.exists()) {
+      const data = docSnap.data();
+      
+      if (data.isChunked) {
+        // Reconstruct from chunks
+        console.log(`Reconstructing chunked file with ${data.totalChunks} chunks`);
+        
+        const chunksCollection = collection(db, 'uploadedModels', docId, 'chunks');
+        const chunksQuery = query(chunksCollection, orderBy('chunkIndex'));
+        const chunksSnapshot = await getDocs(chunksQuery);
+        
+        const chunks: string[] = [];
+        chunksSnapshot.forEach(chunkDoc => {
+          const chunkData = chunkDoc.data();
+          chunks[chunkData.chunkIndex] = chunkData.data;
+        });
+        
+        // Combine all chunks
+        const fullBase64 = chunks.join('');
+        return fullBase64;
+      } else {
+        // Direct storage
+        return data.data;
+      }
+    }
+    return null;
+  } catch (error) {
+    console.error('Error getting GLB file data:', error);
+    throw error;
+  }
+};
+
+// Delete GLB file from Firestore (handles both chunked and non-chunked)
+export const deleteGLBFile = async (docId: string): Promise<void> => {
+  try {
+    const docRef = doc(db, 'uploadedModels', docId);
+    const docSnap = await getDoc(docRef);
+    
+    if (docSnap.exists()) {
+      const data = docSnap.data();
+      
+      if (data.isChunked) {
+        // Delete all chunks first
+        const chunksCollection = collection(db, 'uploadedModels', docId, 'chunks');
+        const chunksQuery = query(chunksCollection);
+        const chunksSnapshot = await getDocs(chunksQuery);
+        
+        const deletePromises = chunksSnapshot.docs.map(chunkDoc => 
+          deleteDoc(doc(db, 'uploadedModels', docId, 'chunks', chunkDoc.id))
+        );
+        
+        await Promise.all(deletePromises);
+      }
+      
+      // Delete the main document
+      await deleteDoc(docRef);
+    }
+  } catch (error) {
+    console.error('Error deleting GLB file from Firestore:', error);
+    throw error;
+  }
+};
+
+// List uploaded GLB files from Firestore
+export const listGLBFiles = async (): Promise<Array<{ id: string; name: string; filename: string; size: number; uploadedAt: any; isChunked: boolean }>> => {
+  try {
+    const modelsCollection = collection(db, 'uploadedModels');
+    const q = query(modelsCollection, orderBy('uploadedAt', 'desc'));
+    const querySnapshot = await getDocs(q);
+    
+    return querySnapshot.docs.map(doc => ({
+      id: doc.id,
+      name: doc.data().name,
+      filename: doc.data().filename,
+      size: doc.data().size,
+      uploadedAt: doc.data().uploadedAt,
+      isChunked: doc.data().isChunked || false,
+    }));
+  } catch (error) {
+    console.error('Error listing GLB files from Firestore:', error);
+    throw error;
+  }
+};
+
+// Get models from Firestore
 export const getModels = async (): Promise<ModelData[]> => {
   try {
-    const modelsRef = collection(db, 'models');
-    const q = query(modelsRef, where('isActive', '==', true), orderBy('createdAt', 'desc'));
+    const modelsCollection = collection(db, 'models');
+    const q = query(modelsCollection, orderBy('createdAt', 'desc'));
     const querySnapshot = await getDocs(q);
     
     return querySnapshot.docs.map(doc => ({
       id: doc.id,
       ...doc.data(),
-      createdAt: doc.data().createdAt?.toDate() || new Date(),
-      updatedAt: doc.data().updatedAt?.toDate() || new Date(),
     })) as ModelData[];
   } catch (error) {
     console.error('Error getting models:', error);
-    return [];
+    throw error;
   }
 };
 
+// Add model to Firestore
 export const addModel = async (model: Omit<ModelData, 'id' | 'createdAt' | 'updatedAt'>): Promise<string> => {
   try {
-    const modelsRef = collection(db, 'models');
-    const docRef = await addDoc(modelsRef, {
+    const modelsCollection = collection(db, 'models');
+    const docRef = await addDoc(modelsCollection, {
       ...model,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
@@ -83,6 +295,7 @@ export const addModel = async (model: Omit<ModelData, 'id' | 'createdAt' | 'upda
   }
 };
 
+// Update model in Firestore
 export const updateModel = async (id: string, updates: Partial<ModelData>): Promise<void> => {
   try {
     const modelRef = doc(db, 'models', id);
@@ -96,6 +309,7 @@ export const updateModel = async (id: string, updates: Partial<ModelData>): Prom
   }
 };
 
+// Delete model from Firestore
 export const deleteModel = async (id: string): Promise<void> => {
   try {
     const modelRef = doc(db, 'models', id);
@@ -106,74 +320,79 @@ export const deleteModel = async (id: string): Promise<void> => {
   }
 };
 
+// Toggle model active status
 export const toggleModelActive = async (id: string): Promise<void> => {
   try {
     const modelRef = doc(db, 'models', id);
-    const modelDoc = await getDoc(modelRef);
+    const modelSnap = await getDoc(modelRef);
     
-    if (modelDoc.exists()) {
-      const currentData = modelDoc.data();
+    if (modelSnap.exists()) {
+      const currentStatus = modelSnap.data().isActive;
       await updateDoc(modelRef, {
-        isActive: !currentData.isActive,
+        isActive: !currentStatus,
         updatedAt: serverTimestamp(),
       });
     }
   } catch (error) {
-    console.error('Error toggling model active:', error);
+    console.error('Error toggling model active status:', error);
     throw error;
   }
 };
 
-// Settings management
+// Get app settings from Firestore
 export const getSettings = async (): Promise<AppSettings | null> => {
   try {
-    const settingsRef = doc(db, 'settings', 'app');
-    const settingsDoc = await getDoc(settingsRef);
+    const settingsCollection = collection(db, 'settings');
+    const q = query(settingsCollection, limit(1));
+    const querySnapshot = await getDocs(q);
     
-    if (settingsDoc.exists()) {
-      const data = settingsDoc.data();
+    if (!querySnapshot.empty) {
+      const doc = querySnapshot.docs[0];
       return {
-        ...data,
-        createdAt: data.createdAt?.toDate() || new Date(),
-        updatedAt: data.updatedAt?.toDate() || new Date(),
+        id: doc.id,
+        ...doc.data(),
       } as AppSettings;
     }
-    
     return null;
   } catch (error) {
     console.error('Error getting settings:', error);
-    return null;
+    throw error;
   }
 };
 
+// Update app settings in Firestore
 export const updateSettings = async (updates: Partial<AppSettings>): Promise<void> => {
   try {
-    const settingsRef = doc(db, 'settings', 'app');
-    await updateDoc(settingsRef, {
-      ...updates,
-      updatedAt: serverTimestamp(),
-    });
+    const settings = await getSettings();
+    
+    if (settings) {
+      const settingsRef = doc(db, 'settings', settings.id);
+      await updateDoc(settingsRef, {
+        ...updates,
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      // Create default settings if none exist
+      await createDefaultSettings();
+    }
   } catch (error) {
     console.error('Error updating settings:', error);
     throw error;
   }
 };
 
+// Create default settings
 export const createDefaultSettings = async (): Promise<void> => {
   try {
-    const settingsRef = doc(db, 'settings', 'app');
-    const defaultSettings: AppSettings = {
-      adminPassword: 'admin123',
-      sessionTimeout: 3600000, // 1 hour
-      allowUserCameraControls: false,
-      maxFileSize: 10485760, // 10MB
-      allowedFileTypes: ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'],
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    };
-    
-    await setDoc(settingsRef, {
-      ...defaultSettings,
+    const settingsCollection = collection(db, 'settings');
+    await addDoc(settingsCollection, {
+      maxFileSize: 10 * 1024 * 1024, // 10MB
+      allowedFileTypes: ['image/jpeg', 'image/png', 'image/webp'],
+      defaultImageDimensions: {
+        width: 1920,
+        height: 1080,
+      },
+      maintenanceMode: false,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
@@ -183,25 +402,17 @@ export const createDefaultSettings = async (): Promise<void> => {
   }
 };
 
-// Session management
-export const createSession = async (userId: string, isAdmin: boolean): Promise<string> => {
+// Create user session
+export const createSession = async (userId: string, userType: 'user' | 'admin'): Promise<string> => {
   try {
-    const sessionsRef = collection(db, 'sessions');
-    const sessionData: Omit<UserSession, 'id'> = {
+    const sessionsCollection = collection(db, 'sessions');
+    const docRef = await addDoc(sessionsCollection, {
       userId,
-      isAdmin,
-      createdAt: new Date(),
-      lastActivity: new Date(),
-      expiresAt: new Date(Date.now() + 3600000), // 1 hour
-    };
-    
-    const docRef = await addDoc(sessionsRef, {
-      ...sessionData,
-      createdAt: serverTimestamp(),
+      userType,
+      startTime: serverTimestamp(),
       lastActivity: serverTimestamp(),
-      expiresAt: serverTimestamp(),
+      isActive: true,
     });
-    
     return docRef.id;
   } catch (error) {
     console.error('Error creating session:', error);
@@ -209,6 +420,7 @@ export const createSession = async (userId: string, isAdmin: boolean): Promise<s
   }
 };
 
+// Update session activity
 export const updateSessionActivity = async (sessionId: string): Promise<void> => {
   try {
     const sessionRef = doc(db, 'sessions', sessionId);
@@ -221,6 +433,7 @@ export const updateSessionActivity = async (sessionId: string): Promise<void> =>
   }
 };
 
+// Delete session
 export const deleteSession = async (sessionId: string): Promise<void> => {
   try {
     const sessionRef = doc(db, 'sessions', sessionId);
@@ -231,25 +444,21 @@ export const deleteSession = async (sessionId: string): Promise<void> => {
   }
 };
 
+// Get session
 export const getSession = async (sessionId: string): Promise<UserSession | null> => {
   try {
     const sessionRef = doc(db, 'sessions', sessionId);
-    const sessionDoc = await getDoc(sessionRef);
+    const docSnap = await getDoc(sessionRef);
     
-    if (sessionDoc.exists()) {
-      const data = sessionDoc.data();
+    if (docSnap.exists()) {
       return {
-        id: sessionDoc.id,
-        ...data,
-        createdAt: data.createdAt?.toDate() || new Date(),
-        lastActivity: data.lastActivity?.toDate() || new Date(),
-        expiresAt: data.expiresAt?.toDate() || new Date(),
+        id: docSnap.id,
+        ...docSnap.data(),
       } as UserSession;
     }
-    
     return null;
   } catch (error) {
     console.error('Error getting session:', error);
-    return null;
+    throw error;
   }
 }; 
