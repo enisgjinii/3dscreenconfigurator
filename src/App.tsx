@@ -228,20 +228,23 @@ function App() {
     img.onload = () => {
       const { width, height } = img;
       const { requiredDimensions } = selectedModel;
-      if (
-        width !== requiredDimensions.width ||
-        height !== requiredDimensions.height
-      ) {
-        setUploadedImage(null);
-        // Note: This validation is now handled by the SmartValidationService
-        // The dynamic import is kept for backward compatibility
-        // import('notistack').then(({ enqueueSnackbar }) => {
-        //   enqueueSnackbar(
-        //     `Image must be ${requiredDimensions.width}x${requiredDimensions.height} pixels for this model.`,
-        //     { variant: 'error' }
-        //   );
-        // });
-      }
+      console.log('Image dimensions:', width, 'x', height);
+      console.log('Required dimensions:', requiredDimensions.width, 'x', requiredDimensions.height);
+      // Temporarily disable dimension validation to test texture application
+      // if (
+      //   width !== requiredDimensions.width ||
+      //   height !== requiredDimensions.height
+      // ) {
+      //   setUploadedImage(null);
+      //   // Note: This validation is now handled by the SmartValidationService
+      //   // The dynamic import is kept for backward compatibility
+      //   // import('notistack').then(({ enqueueSnackbar }) => {
+      //   //   enqueueSnackbar(
+      //   //     `Image must be ${requiredDimensions.width}x${requiredDimensions.height} pixels for this model.`,
+      //   //     { variant: 'error' }
+      //   //   );
+      //   // });
+      // }
     };
     img.src = uploadedImage;
   }, [uploadedImage, selectedModel, setUploadedImage]);

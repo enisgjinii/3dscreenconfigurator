@@ -79,6 +79,11 @@ interface AppState {
   // Mesh highlighting state
   highlightedMesh: string | null;
   setHighlightedMesh: (meshName: string | null) => void;
+  
+  // Mesh visibility state
+  hiddenMeshes: string[];
+  setHiddenMeshes: (meshes: string[]) => void;
+  toggleMeshVisibility: (meshName: string) => void;
 
   // History state
   history: HistoryState[];
@@ -181,6 +186,7 @@ const useStore = create<AppState>((set, get) => {
     exportQuality: 0.9,
     modelSize: null,
     highlightedMesh: null,
+    hiddenMeshes: [],
 
     // History state initialization
     history: [],
@@ -268,6 +274,12 @@ const useStore = create<AppState>((set, get) => {
     setExportQuality: (quality) => set({ exportQuality: quality }),
     setModelSize: (size) => set({ modelSize: size }),
     setHighlightedMesh: (meshName) => set({ highlightedMesh: meshName }),
+    setHiddenMeshes: (meshes) => set({ hiddenMeshes: meshes }),
+    toggleMeshVisibility: (meshName) => set((state) => ({
+      hiddenMeshes: state.hiddenMeshes.includes(meshName)
+        ? state.hiddenMeshes.filter(name => name !== meshName)
+        : [...state.hiddenMeshes, meshName]
+    })),
     
     saveToHistory: (newState) => {
       const { uploadedImage, imageRotation, imageScale, brightness, contrast, saturation, history, historyIndex } = get();

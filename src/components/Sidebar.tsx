@@ -52,6 +52,7 @@ import {
   getCameraConstraints,
 } from '@/lib/utils';
 import { enqueueSnackbar } from 'notistack';
+import { MeshList } from './MeshList';
 
 export const Sidebar: React.FC = () => {
   const {
@@ -89,6 +90,9 @@ export const Sidebar: React.FC = () => {
     handleDownload,
     handleImageUpload,
     setHighlightedMesh,
+    highlightedMesh,
+    hiddenMeshes,
+    toggleMeshVisibility,
   } = useStore();
 
   const {
@@ -274,6 +278,26 @@ export const Sidebar: React.FC = () => {
             </FormControl>
           </CardContent>
         </Card>
+
+        {/* Mesh Selection - Admin Only */}
+        {selectedModel && isAdminAuthenticated && (
+          <Card sx={{ mb: 2 }}>
+            <CardContent sx={{ pb: 1 }}>
+              <Typography variant="subtitle2" fontWeight="bold" gutterBottom>
+                Model Meshes
+              </Typography>
+              <Box sx={{ maxHeight: 200, overflow: 'auto' }}>
+                <MeshList 
+                  modelPath={selectedModel.modelPath} 
+                  highlightedMesh={highlightedMesh}
+                  onMeshSelect={setHighlightedMesh}
+                  hiddenMeshes={hiddenMeshes}
+                  onToggleVisibility={toggleMeshVisibility}
+                />
+              </Box>
+            </CardContent>
+          </Card>
+        )}
 
         {/* Image Upload */}
         <Card sx={{ mb: 2 }}>

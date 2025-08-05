@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import useStore from '@/store/useStore';
 
 export function ScreenModel() {
-  const { selectedModel, texture, imageRotation, imageScale } = useStore();
+  const { selectedModel, texture, imageRotation, imageScale, highlightedMesh, hiddenMeshes } = useStore();
   
   // Debug logging
       console.log('ScreenModel render:', {
@@ -17,6 +17,7 @@ export function ScreenModel() {
 
   // Debug mode: Show textured cube when texture is loaded
   const debugMode = false; // Set to true to test texture application
+  // const debugHighlighting = false; // debugging flag
   if (debugMode && texture) {
     return (
       <mesh>
@@ -39,6 +40,7 @@ export function ScreenModel() {
       setIsLoading(true);
       setError(null);
       setLoadAttempts(prev => prev + 1);
+      setModelLoaded(false);
       
       // Add a timeout to handle loading issues
       const timeout = setTimeout(() => {
@@ -51,7 +53,7 @@ export function ScreenModel() {
       
       return () => clearTimeout(timeout);
     }
-  }, [selectedModel, isLoading]);
+  }, [selectedModel]);
   
   // Cleanup effect for texture disposal
   useEffect(() => {
@@ -161,50 +163,161 @@ export function ScreenModel() {
         console.log('Traversing child:', child.name, child.type);
         if (child instanceof THREE.Mesh && child.material) {
           console.log('Found mesh with material:', child.name, child.material);
+          console.log('Material type:', child.material.constructor.name);
+          console.log('Material properties:', {
+            hasMap: !!child.material.map,
+            mapType: child.material.map?.constructor.name,
+            color: child.material.color,
+            transparent: child.material.transparent,
+            opacity: child.material.opacity
+          });
           
+          // Handle mesh visibility - hide meshes that are in hiddenMeshes array
+          const isHidden = hiddenMeshes.includes(child.name);
+          if (isHidden) {
+            console.log('Hiding mesh:', child.name);
+            child.visible = false;
+            return; // Skip further processing for hidden meshes
+          } else {
+            child.visible = true;
+          }
           
-          if (Array.isArray(child.material)) {
-            child.material.forEach(mat => {
-              if (mat instanceof THREE.MeshStandardMaterial) {
-                if (texture) {
+          // Handle mesh highlighting FIRST (before texture application)
+          const isHighlighted = highlightedMesh === child.name;
+          console.log('Mesh highlighting check:', child.name, 'isHighlighted:', isHighlighted, 'highlightedMesh:', highlightedMesh);
+          
+          // Skip texture application for Cylinder meshes (structural parts)
+          const isCylinderMesh = child.name.toLowerCase().includes('cylinder');
+          if (isCylinderMesh) {
+            console.log('Skipping texture application for Cylinder mesh:', child.name);
+            // Only apply highlighting to Cylinder meshes, no textures
+            if (isHighlighted) {
+              console.log('Highlighting Cylinder mesh:', child.name);
+              if (Array.isArray(child.material)) {
+                child.material.forEach(mat => {
+                  if (mat instanceof THREE.MeshStandardMaterial) {
+                    mat.emissive = new THREE.Color(0xffff00);
+                    mat.emissiveIntensity = 0.8;
+                    mat.needsUpdate = true;
+                  }
+                });
+              } else if (child.material instanceof THREE.MeshStandardMaterial) {
+                child.material.emissive = new THREE.Color(0xffff00);
+                child.material.emissiveIntensity = 0.8;
+                child.material.needsUpdate = true;
+              }
+            } else {
+              // Reset highlighting for non-selected Cylinder meshes
+              if (Array.isArray(child.material)) {
+                child.material.forEach(mat => {
+                  if (mat instanceof THREE.MeshStandardMaterial) {
+                    mat.emissive = new THREE.Color(0x000000);
+                    mat.emissiveIntensity = 0;
+                    mat.needsUpdate = true;
+                  }
+                });
+              } else if (child.material instanceof THREE.MeshStandardMaterial) {
+                child.material.emissive = new THREE.Color(0x000000);
+                child.material.emissiveIntensity = 0;
+                child.material.needsUpdate = true;
+              }
+            }
+            return; // Skip further processing for Cylinder meshes
+          }
+          
+          if (isHighlighted) {
+            console.log('Highlighting mesh:', child.name);
+            // Add a bright glow effect for highlighted mesh
+            if (Array.isArray(child.material)) {
+              child.material.forEach(mat => {
+                if (mat instanceof THREE.MeshStandardMaterial) {
+                  mat.emissive = new THREE.Color(0xffff00);
+                  mat.emissiveIntensity = 0.8; // Increased intensity
+                  mat.needsUpdate = true;
+                }
+              });
+            } else if (child.material instanceof THREE.MeshStandardMaterial) {
+              child.material.emissive = new THREE.Color(0xffff00);
+              child.material.emissiveIntensity = 0.8; // Increased intensity
+              child.material.needsUpdate = true;
+            }
+          } else {
+            // Reset highlighting for non-selected meshes
+            if (Array.isArray(child.material)) {
+              child.material.forEach(mat => {
+                if (mat instanceof THREE.MeshStandardMaterial) {
+                  mat.emissive = new THREE.Color(0x000000);
+                  mat.emissiveIntensity = 0;
+                  mat.needsUpdate = true;
+                }
+              });
+            } else if (child.material instanceof THREE.MeshStandardMaterial) {
+              child.material.emissive = new THREE.Color(0x000000);
+              child.material.emissiveIntensity = 0;
+              child.material.needsUpdate = true;
+            }
+          }
+          
+          // Apply texture to other meshes (excluding Cylinder and Plane)
+          if (texture && !isCylinderMesh && !child.name.toLowerCase().includes('plane')) {
+            console.log('Applying texture to mesh:', child.name);
+            
+            // Handle array of materials
+            if (Array.isArray(child.material)) {
+              child.material.forEach((mat, index) => {
+                if (mat instanceof THREE.MeshStandardMaterial || 
+                    mat instanceof THREE.MeshBasicMaterial || 
+                    mat instanceof THREE.MeshLambertMaterial ||
+                    mat instanceof THREE.MeshPhongMaterial) {
+                  console.log('Applying texture to material array:', child.name, 'index:', index, texture);
                   mat.map = texture;
                   mat.map.rotation = imageRotation * (Math.PI / 180);
-                  mat.map.flipY = true;
+                  mat.map.flipY = false;
+                  mat.map.wrapS = THREE.ClampToEdgeWrapping;
+                  mat.map.wrapT = THREE.ClampToEdgeWrapping;
+                  mat.map.repeat.set(1, 1);
+                  mat.map.offset.set(0, 0);
+                  mat.map.center.set(0.5, 0.5);
+                  mat.map.needsUpdate = true;
                   
-
-                  
-
-                } else {
-                  mat.map = null;
+                  // Add some self-illumination for better visibility
+                  if (mat instanceof THREE.MeshStandardMaterial) {
+                    mat.emissive = new THREE.Color(0xffffff);
+                    mat.emissiveIntensity = 0.1;
+                  }
+                  mat.needsUpdate = true;
                 }
-                mat.needsUpdate = true;
-              }
-            });
-          } else if (child.material instanceof THREE.MeshStandardMaterial) {
-            if (texture) {
-              console.log('Applying texture to material:', child.name, texture);
+              });
+            } else if (child.material instanceof THREE.MeshStandardMaterial || 
+                       child.material instanceof THREE.MeshBasicMaterial || 
+                       child.material instanceof THREE.MeshLambertMaterial ||
+                       child.material instanceof THREE.MeshPhongMaterial) {
+              console.log('Applying texture to single material:', child.name, texture);
               child.material.map = texture;
               child.material.map.rotation = imageRotation * (Math.PI / 180);
-              child.material.map.flipY = true;
-              if (texture) {
-                texture.wrapS = THREE.ClampToEdgeWrapping;
-                texture.wrapT = THREE.ClampToEdgeWrapping;
-                texture.needsUpdate = true;
+              child.material.map.flipY = false;
+              child.material.map.wrapS = THREE.ClampToEdgeWrapping;
+              child.material.map.wrapT = THREE.ClampToEdgeWrapping;
+              child.material.map.repeat.set(1, 1);
+              child.material.map.offset.set(0, 0);
+              child.material.map.center.set(0.5, 0.5);
+              child.material.map.needsUpdate = true;
+              
+              // Add some self-illumination for better visibility
+              if (child.material instanceof THREE.MeshStandardMaterial) {
+                child.material.emissive = new THREE.Color(0xffffff);
+                child.material.emissiveIntensity = 0.1;
               }
-              
-
-              
-
-            } else {
-              child.material.map = null;
+              child.material.needsUpdate = true;
             }
-            child.material.needsUpdate = true;
+          } else if (texture && (isCylinderMesh || child.name.toLowerCase().includes('plane'))) {
+            console.log('Skipping texture application for structural mesh:', child.name);
           }
         }
       });
       
       return cloned;
-    }, [scene, texture, imageRotation, imageScale]);
+    }, [scene, texture, imageRotation, imageScale, highlightedMesh, hiddenMeshes]);
 
     return (
       <>
