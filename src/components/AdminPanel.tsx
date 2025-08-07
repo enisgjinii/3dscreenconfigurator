@@ -35,8 +35,6 @@ import {
 import {
   Delete,
   Edit,
-  Visibility,
-  VisibilityOff,
   Add,
   Save,
   Cancel,
@@ -49,7 +47,8 @@ import {
   Folder,
   Download,
 } from '@mui/icons-material';
-import { useAdminStore, ModelData } from '@/store/adminStore';
+import { useAdminStore } from '@/store/adminStore';
+import type { ModelData } from '@/lib/database';
 import { enqueueSnackbar } from 'notistack';
 import useStore from '@/store/useStore';
 import { useGLTF } from '@react-three/drei';
@@ -89,7 +88,6 @@ const MeshExtractor: React.FC<{ modelPath: string; onMeshesExtracted: (meshes: s
 export const AdminPanel: React.FC = () => {
   const {
     models,
-    staticModels,
     settings,
     isAdminPanelOpen,
     closeAdminPanel,
@@ -97,8 +95,8 @@ export const AdminPanel: React.FC = () => {
     updateModel,
     deleteModel,
     toggleModelActive,
-    toggleStaticModelActive,
     updateSettings,
+    setModelVisibility,
   } = useAdminStore();
 
   const { selectedModel } = useStore();
@@ -133,7 +131,7 @@ export const AdminPanel: React.FC = () => {
     value: '',
     modelPath: '',
     requiredDimensions: { width: 1024, height: 1024 },
-    isActive: true,
+    visibleToUsers: true,
     description: '',
     category: '',
     allowCameraControls: true,
@@ -155,47 +153,22 @@ export const AdminPanel: React.FC = () => {
     enqueueSnackbar('Place the file in /public and set the path below.', { variant: 'info' });
   };
 
-  // Handle file deletion from Firestore
-  const handleDeleteFile = async (fileId: string) => {
-    try {
-      await deleteGLBFile(fileId);
-      enqueueSnackbar('File deleted successfully from Firestore!', { variant: 'success' });
-      
-      // Refresh the uploaded files list
-      const files = await listGLBFiles();
-      setUploadedFiles(files);
-    } catch (error) {
-      console.error('Error deleting file from Firestore:', error);
-      enqueueSnackbar('Failed to delete file', { variant: 'error' });
-    }
+  // File manager removed (no Firestore storage)
+  const handleDeleteFile = async (_fileId: string) => {
+    enqueueSnackbar('Remote file deletion not supported in local mode.', { variant: 'info' });
   };
 
   // Check and fix missing models
   const handleCheckMissingModels = async () => {
-    try {
-      const missingModels: string[] = [];
-      
-      for (const model of models) {
-        if (model.modelPath.startsWith('firestore://')) {
-          const docId = model.modelPath.replace('firestore://', '');
-          const exists = await checkGLBFileExists(docId);
-          if (!exists) {
-            missingModels.push(model.name);
-          }
-        }
-      }
-      
-      if (missingModels.length > 0) {
-        enqueueSnackbar(
-          `Found ${missingModels.length} missing models: ${missingModels.join(', ')}`, 
-          { variant: 'warning' }
-        );
-      } else {
-        enqueueSnackbar('All models are present in Firestore', { variant: 'success' });
-      }
-    } catch (error) {
-      console.error('Error checking missing models:', error);
-      enqueueSnackbar('Failed to check models', { variant: 'error' });
+    // In local mode, we simply check that model paths look like /something.glb
+    const missing: string[] = [];
+    for (const m of models) {
+      if (!m.modelPath || !m.modelPath.startsWith('/')) missing.push(m.name);
+    }
+    if (missing.length) {
+      enqueueSnackbar(`Models with invalid path: ${missing.join(', ')}`, { variant: 'warning' });
+    } else {
+      enqueueSnackbar('All model paths look valid.', { variant: 'success' });
     }
   };
 
@@ -206,7 +179,7 @@ export const AdminPanel: React.FC = () => {
         value: newModel.value,
         modelPath: newModel.modelPath,
         requiredDimensions: newModel.requiredDimensions || { width: 1024, height: 1024 },
-        isActive: newModel.isActive ?? true,
+        visibleToUsers: newModel.visibleToUsers ?? true,
         description: newModel.description || '',
         category: newModel.category || '',
         allowCameraControls: newModel.allowCameraControls ?? true,
@@ -220,7 +193,7 @@ export const AdminPanel: React.FC = () => {
         value: '',
         modelPath: '',
         requiredDimensions: { width: 1024, height: 1024 },
-        isActive: true,
+        visibleToUsers: true,
         description: '',
         category: '',
         allowCameraControls: true,
@@ -266,20 +239,17 @@ export const AdminPanel: React.FC = () => {
       maxWidth="lg"
       fullWidth
     >
-      <DialogTitle>
-        <Box display="flex" alignItems="center" gap={1}>
-          <Settings />
-          <Typography variant="h6">Admin Panel</Typography>
-          <Box flexGrow={1} />
-          <Button
-            size="small"
-            variant="outlined"
-            onClick={handleCheckMissingModels}
-            sx={{ mr: 1 }}
-          >
-            Check Models
-          </Button>
-          <Chip label={`${allModels.length} Models`} color="primary" size="small" />
+      <DialogTitle sx={{ p: 0 }}>
+        <Box display="flex" alignItems="center" justifyContent="space-between" sx={{ p: 2, background: (t) => t.palette.grey[100], borderBottom: (t) => `1px solid ${t.palette.divider}` }}>
+          <Box display="flex" alignItems="center" gap={1}>
+            <Settings />
+            <Typography variant="h6">Admin Panel</Typography>
+            <Chip label={`${allModels.length} Models`} color="primary" size="small" />
+          </Box>
+          <Box display="flex" gap={1}>
+            <Button size="small" variant="outlined" onClick={handleCheckMissingModels}>Check Models</Button>
+            <Button size="small" variant="contained" color="error" onClick={closeAdminPanel}>Close</Button>
+          </Box>
         </Box>
       </DialogTitle>
       
@@ -287,7 +257,7 @@ export const AdminPanel: React.FC = () => {
         <Box display="flex" gap={3}>
           {/* Models Management */}
           <Box flex={1}>
-            <Card>
+            <Card variant="outlined">
               <CardContent>
                 <Box display="flex" justifyContent="space-between" alignItems="center" mb={2}>
                   <Typography variant="h6">
@@ -305,7 +275,7 @@ export const AdminPanel: React.FC = () => {
 
                 {/* Add New Model Form */}
                 {showAddForm && (
-                  <Card sx={{ mb: 3, p: 2, bgcolor: 'grey.50' }}>
+                  <Card sx={{ mb: 3, p: 2, bgcolor: 'grey.50', border: (t) => `1px dashed ${t.palette.divider}` }}>
                     <Typography variant="subtitle1" gutterBottom>
                       Add New Model
                     </Typography>
@@ -438,11 +408,11 @@ export const AdminPanel: React.FC = () => {
                         <FormControlLabel
                           control={
                             <Switch
-                              checked={newModel.isActive ?? true}
-                              onChange={(e) => setNewModel({ ...newModel, isActive: e.target.checked })}
+                              checked={newModel.visibleToUsers ?? true}
+                              onChange={(e) => setNewModel({ ...newModel, visibleToUsers: e.target.checked })}
                             />
                           }
-                          label="Active"
+                          label="Visible to Users"
                         />
                         <FormControlLabel
                           control={
@@ -576,11 +546,11 @@ export const AdminPanel: React.FC = () => {
                         <FormControlLabel
                           control={
                             <Switch
-                              checked={editingModel.isActive ?? true}
-                              onChange={(e) => setEditingModel({ ...editingModel, isActive: e.target.checked })}
+                              checked={editingModel.visibleToUsers ?? true}
+                              onChange={(e) => setEditingModel({ ...editingModel, visibleToUsers: e.target.checked })}
                             />
                           }
-                          label="Active"
+                          label="Visible to Users"
                         />
                         <FormControlLabel
                           control={
@@ -617,7 +587,7 @@ export const AdminPanel: React.FC = () => {
                 )}
 
                 {/* File Management Section */}
-                <Accordion defaultExpanded>
+                <Accordion defaultExpanded sx={{ mb: 2 }}>
                   <AccordionSummary expandIcon={<ExpandMore />}>
                     <Typography variant="subtitle1" fontWeight="bold">
                       File Guidance
@@ -633,24 +603,50 @@ export const AdminPanel: React.FC = () => {
                 {/* Static models removed */}
 
                 {/* Models */}
-                <Accordion defaultExpanded>
+                <Accordion defaultExpanded sx={{ mb: 2 }}>
                   <AccordionSummary expandIcon={<ExpandMore />}>
                     <Typography variant="subtitle1" fontWeight="bold">
                       Models ({allModels.length})
                     </Typography>
                   </AccordionSummary>
                   <AccordionDetails>
-                    <List dense>
+                    <List dense sx={{ maxHeight: 360, overflow: 'auto' }}>
                       {allModels.map((model) => (
-                        <ListItem key={model.id} sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 1, mb: 1 }}>
+                        <ListItem key={model.id} sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 1, mb: 1 }} secondaryAction={
+                          <Box display="flex" gap={1} alignItems="center">
+                            <FormControlLabel
+                              control={
+                                <Switch
+                                  size="small"
+                                  checked={model.visibleToUsers}
+                                  onChange={(e) => setModelVisibility(model.id, e.target.checked)}
+                                />
+                              }
+                              label={model.visibleToUsers ? 'Shown' : 'Hidden'}
+                            />
+                            <Tooltip title="Edit Model">
+                              <IconButton onClick={() => handleEditModel(model)} color="primary" size="small">
+                                <Edit />
+                              </IconButton>
+                            </Tooltip>
+                            <Tooltip title="Delete Model">
+                              <IconButton onClick={() => handleDeleteModel(model.id, model.name)} color="error" size="small">
+                                <Delete />
+                              </IconButton>
+                            </Tooltip>
+                          </Box>
+                        }>
                           <ListItemText
                             primary={
-                              <Box display="flex" alignItems="center" gap={1}>
+                              <Box display="flex" alignItems="center" gap={1} flexWrap="wrap">
                                 <Typography variant="subtitle2">
                                   {model.name}
                                 </Typography>
                                 {model.category && (
                                   <Chip label={model.category} size="small" variant="outlined" />
+                                )}
+                                {!model.visibleToUsers && (
+                                  <Chip label="Hidden" size="small" color="warning" variant="outlined" />
                                 )}
                               </Box>
                             }
@@ -670,107 +666,13 @@ export const AdminPanel: React.FC = () => {
                               </Box>
                             }
                           />
-                          <ListItemSecondaryAction>
-                            <Box display="flex" gap={1}>
-                              <Tooltip title="Edit Model">
-                                <IconButton
-                                  onClick={() => handleEditModel(model)}
-                                  color="primary"
-                                  size="small"
-                                >
-                                  <Edit />
-                                </IconButton>
-                              </Tooltip>
-                              {/* Visibility toggling removed */}
-                              <Tooltip title="Delete Model">
-                                <IconButton
-                                  onClick={() => handleDeleteModel(model.id, model.name)}
-                                  color="error"
-                                  size="small"
-                                >
-                                  <Delete />
-                                </IconButton>
-                              </Tooltip>
-                            </Box>
-                          </ListItemSecondaryAction>
                         </ListItem>
                       ))}
                     </List>
                   </AccordionDetails>
                 </Accordion>
 
-                {/* Inactive Models */}
-                {inactiveModels.length > 0 && (
-                  <Accordion>
-                    <AccordionSummary expandIcon={<ExpandMore />}>
-                      <Typography variant="subtitle1" fontWeight="bold">
-                        Inactive Models ({inactiveModels.length})
-                      </Typography>
-                    </AccordionSummary>
-                    <AccordionDetails>
-                      <List dense>
-                        {inactiveModels.map((model) => (
-                          <ListItem key={model.id} sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 1, mb: 1 }}>
-                            <ListItemText
-                              primary={
-                                <Box display="flex" alignItems="center" gap={1}>
-                                  <Typography variant="subtitle2">
-                                    {model.name}
-                                  </Typography>
-                                  <Chip label="Inactive" color="default" size="small" />
-                                  {model.category && (
-                                    <Chip label={model.category} size="small" variant="outlined" />
-                                  )}
-                                </Box>
-                              }
-                              secondary={
-                                <Box>
-                                  <Typography variant="caption" display="block">
-                                    Path: {model.modelPath}
-                                  </Typography>
-                                  <Typography variant="caption" display="block">
-                                    Size: {model.requiredDimensions.width}×{model.requiredDimensions.height}px
-                                  </Typography>
-                                </Box>
-                              }
-                            />
-                            <ListItemSecondaryAction>
-                              <Box display="flex" gap={1}>
-                                                              <Tooltip title="Edit Model">
-                                <IconButton
-                                  onClick={() => handleEditModel(model)}
-                                  color="primary"
-                                  size="small"
-                                >
-                                  <Edit />
-                                </IconButton>
-                              </Tooltip>
-                              <Tooltip title="Activate Model">
-                                <IconButton
-                                  onClick={() => toggleModelActive(model.id)}
-                                  color="default"
-                                  size="small"
-                                >
-                                  <VisibilityOff />
-                                </IconButton>
-                              </Tooltip>
-                              <Tooltip title="Delete Model">
-                                <IconButton
-                                  onClick={() => handleDeleteModel(model.id, model.name)}
-                                  color="error"
-                                  size="small"
-                                >
-                                  <Delete />
-                                </IconButton>
-                              </Tooltip>
-                              </Box>
-                            </ListItemSecondaryAction>
-                          </ListItem>
-                        ))}
-                      </List>
-                    </AccordionDetails>
-                  </Accordion>
-                )}
+                {/* Inactive models removed */}
               </CardContent>
             </Card>
           </Box>

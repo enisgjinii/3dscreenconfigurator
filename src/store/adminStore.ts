@@ -43,6 +43,7 @@ export interface AdminState {
   // Settings management
   updateSettings: (updates: Partial<AppSettings>) => Promise<void>;
   resetSettings: () => Promise<void>;
+  setModelVisibility: (id: string, visible: boolean) => Promise<void>;
   
   // Data synchronization
   syncData: () => Promise<void>;
@@ -212,6 +213,16 @@ export const useAdminStore = create<AdminState>()(
             await get().refreshData();
           } catch (error) {
             console.error('Error updating settings:', error);
+            throw error;
+          }
+        },
+
+        setModelVisibility: async (id, visible) => {
+          try {
+            database.updateModel(id, { visibleToUsers: visible });
+            await get().refreshData();
+          } catch (error) {
+            console.error('Error updating model visibility:', error);
             throw error;
           }
         },

@@ -120,18 +120,18 @@ export const Sidebar: React.FC = () => {
     firebaseError,
   } = useAdminStore();
 
-  // Get combined active models from store
-  const activeModels = useStore.getState().getActiveModels();
+  // Compute selectable models reactively from admin store
+  const selectableModels = (isAdminAuthenticated ? models : models.filter(m => m.visibleToUsers));
 
   //
 
   // Ensure selectedModel is valid
   useEffect(() => {
-    if (activeModels.length > 0 && (!selectedModel || !activeModels.find(m => m.value === selectedModel.value))) {
-      // If no model is selected or selected model is not in active models, select the first one
-      setSelectedModel(activeModels[0].value);
+    if (selectableModels.length > 0 && (!selectedModel || !selectableModels.find(m => m.value === selectedModel.value))) {
+      // If no model is selected or selected model is not in selectable models, select the first one
+      setSelectedModel(selectableModels[0].value);
     }
-  }, [activeModels, selectedModel, setSelectedModel]);
+  }, [selectableModels, selectedModel, setSelectedModel]);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   // Admin login modal removed
@@ -264,7 +264,7 @@ export const Sidebar: React.FC = () => {
                 onChange={(e) => setSelectedModel(e.target.value)}
                 label="Model"
               >
-                {activeModels.map((model) => (
+                {selectableModels.map((model) => (
                   <MenuItem key={model.id} value={model.value}>
                     <Tooltip title={`Requires ${model.requiredDimensions.width}×${model.requiredDimensions.height}px`} placement="right" arrow>
                       <Box display="flex" alignItems="center" gap={1}>
@@ -293,7 +293,7 @@ export const Sidebar: React.FC = () => {
                     <Chip size="small" label="Controls on" color="success" variant="outlined" />
                   </Tooltip>
                 )}
-                {imageValid && (
+                {settings?.showValidationChipsForUsers !== false && imageValid && (
                   imageValid.valid ? (
                     <Tooltip title={`Image matches required size`} placement="top" arrow>
                       <Chip size="small" label="Image OK" color="success" />
@@ -344,7 +344,7 @@ export const Sidebar: React.FC = () => {
         )}
 
         {/* PDF Processing Status */}
-        {(currentFileName || currentFileSize || pdfTotalPages > 1) && (
+        {settings?.showPDFToolsForUsers !== false && (currentFileName || currentFileSize || pdfTotalPages > 1) && (
           <Card sx={{ mb: 2 }}>
             <CardContent sx={{ pb: 1 }}>
               <Box display="flex" alignItems="center" gap={1} mb={1}>
@@ -366,7 +366,7 @@ export const Sidebar: React.FC = () => {
         )}
 
         {/* PDF Quality Settings - Show only when PDF is uploaded or being processed */}
-        {(currentFileName?.toLowerCase().endsWith('.pdf') || pdfTotalPages > 1) && (
+        {settings?.showPDFToolsForUsers !== false && (currentFileName?.toLowerCase().endsWith('.pdf') || pdfTotalPages > 1) && (
           <PDFQualitySelector
             quality={pdfQuality}
             onQualityChange={(quality) => {
@@ -382,6 +382,7 @@ export const Sidebar: React.FC = () => {
         )}
 
         {/* PDF Page Navigation */}
+        {settings?.showPDFToolsForUsers !== false && (
         <PDFPageSelector 
           onPageChange={(pageNumber) => {
             // Re-upload the current file with the new page number
@@ -392,9 +393,10 @@ export const Sidebar: React.FC = () => {
           }}
           disabled={isLoading}
         />
+        )}
 
         {/* PDF Help & Troubleshooting */}
-        {(currentFileName?.toLowerCase().endsWith('.pdf') || pdfTotalPages > 1 || showPDFGuide) && (
+        {settings?.showHelpForUsers !== false && (currentFileName?.toLowerCase().endsWith('.pdf') || pdfTotalPages > 1 || showPDFGuide) && (
           <Card sx={{ mb: 2 }}>
             <CardContent sx={{ pb: 1 }}>
               <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1 }}>

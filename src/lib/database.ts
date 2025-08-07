@@ -25,6 +25,7 @@ export interface ModelData {
   };
   category?: string;
   description?: string;
+  visibleToUsers: boolean;
   allowCameraControls: boolean;
   createdAt: string;
   updatedAt: string;
@@ -41,6 +42,10 @@ export interface AppSettings {
   defaultExportQuality: number;
   adminPassword: string;
   sessionTimeout: number;
+  // Admin can control what users see
+  showPDFToolsForUsers: boolean;
+  showHelpForUsers: boolean;
+  showValidationChipsForUsers: boolean;
   updatedAt: string;
 }
 
@@ -95,6 +100,7 @@ class BrowserDatabase {
           requiredDimensions: { width: 1920, height: 1080 },
           category: 'Display',
           description: 'High-resolution screen display model',
+          visibleToUsers: true,
           allowCameraControls: true,
           createdAt: now,
           updatedAt: now,
@@ -107,6 +113,7 @@ class BrowserDatabase {
           requiredDimensions: { width: 1200, height: 1200 },
           category: 'Stand',
           description: 'Elegant table stand for presentations',
+          visibleToUsers: true,
           allowCameraControls: true,
           createdAt: now,
           updatedAt: now,
@@ -119,6 +126,7 @@ class BrowserDatabase {
           requiredDimensions: { width: 1200, height: 900 },
           category: 'Banner',
           description: 'Promotional banner display',
+          visibleToUsers: true,
           allowCameraControls: true,
           createdAt: now,
           updatedAt: now,
@@ -131,6 +139,7 @@ class BrowserDatabase {
           requiredDimensions: { width: 1920, height: 1080 },
           category: 'Panel',
           description: 'Main panel with feet support',
+          visibleToUsers: true,
           allowCameraControls: true,
           createdAt: now,
           updatedAt: now,
@@ -143,6 +152,7 @@ class BrowserDatabase {
           requiredDimensions: { width: 1920, height: 1080 },
           category: 'Panel',
           description: 'Main panel display',
+          visibleToUsers: true,
           allowCameraControls: true,
           createdAt: now,
           updatedAt: now,
@@ -159,6 +169,9 @@ class BrowserDatabase {
         defaultExportQuality: 0.9,
         adminPassword: 'admin123',
         sessionTimeout: 3600000, // 1 hour
+        showPDFToolsForUsers: true,
+        showHelpForUsers: true,
+        showValidationChipsForUsers: true,
         updatedAt: now,
       },
       users: [],
@@ -195,6 +208,7 @@ class BrowserDatabase {
     const now = new Date().toISOString();
     const newModel: ModelData = {
       ...model,
+      visibleToUsers: (model as any).visibleToUsers ?? true,
       id: `model-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
       createdAt: now,
       updatedAt: now,
