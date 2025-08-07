@@ -54,7 +54,7 @@ import { enqueueSnackbar } from 'notistack';
 import useStore from '@/store/useStore';
 import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
-import { storeGLBFile, listGLBFiles, deleteGLBFile, checkGLBFileExists } from '@/services/firebaseFirestore';
+// Firebase removed in favor of local models; model upload will be local path entry for now
 
 // Utility function to extract mesh names from a GLTF scene
 const extractMeshNames = (scene: THREE.Object3D): string[] => {
@@ -126,25 +126,7 @@ export const AdminPanel: React.FC = () => {
     }
   }, [selectedModel]);
 
-  // Load uploaded files
-  useEffect(() => {
-    const loadUploadedFiles = async () => {
-      try {
-        setIsLoadingFiles(true);
-        const files = await listGLBFiles();
-        setUploadedFiles(files);
-      } catch (error) {
-        console.error('Error loading uploaded files:', error);
-        enqueueSnackbar('Failed to load uploaded files', { variant: 'error' });
-      } finally {
-        setIsLoadingFiles(false);
-      }
-    };
-
-    if (isAdminPanelOpen) {
-      loadUploadedFiles();
-    }
-  }, [isAdminPanelOpen]);
+  // File manager removed (no Firebase storage)
 
   const [newModel, setNewModel] = useState<Partial<ModelData>>({
     name: '',
@@ -158,50 +140,19 @@ export const AdminPanel: React.FC = () => {
   });
 
   const [showAddForm, setShowAddForm] = useState(false);
+  const [editingModel, setEditingModel] = useState<ModelData | null>(null);
+  const [showEditForm, setShowEditForm] = useState(false);
 
-  // Handle GLB file upload to Firestore
+  // Local: admin can paste or type a model path served from /public
   const handleModelUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
-
-    // Validate file type
     if (!file.name.toLowerCase().endsWith('.glb') && !file.name.toLowerCase().endsWith('.gltf')) {
-      enqueueSnackbar('Please select a GLB or GLTF file', { variant: 'error' });
+      enqueueSnackbar('Select a .glb or .gltf file', { variant: 'error' });
       return;
     }
-
-    // Validate file size (50MB limit for chunked storage)
-    const maxSize = 50 * 1024 * 1024; // 50MB
-    if (file.size > maxSize) {
-      enqueueSnackbar('File size must be less than 50MB for Firestore storage', { variant: 'error' });
-      return;
-    }
-
-    try {
-      setIsUploadingModel(true);
-      
-      // Store the GLB file in Firestore as base64 (with automatic chunking)
-      const uploadResult = await storeGLBFile(file, newModel.name || 'unnamed');
-      
-      // Update the model path with the Firestore URL
-      setNewModel(prev => ({
-        ...prev,
-        modelPath: uploadResult.url
-      }));
-      
-      setUploadedModelUrl(uploadResult.url);
-      enqueueSnackbar('Model uploaded successfully to Firestore!', { variant: 'success' });
-      
-      // Refresh the uploaded files list
-      const files = await listGLBFiles();
-      setUploadedFiles(files);
-      
-    } catch (error) {
-      console.error('Error uploading model to Firestore:', error);
-      enqueueSnackbar('Failed to upload model. Please try again.', { variant: 'error' });
-    } finally {
-      setIsUploadingModel(false);
-    }
+    // Note: in a static app we cannot persist this; suggest placing file under /public and use path
+    enqueueSnackbar('Place the file in /public and set the path below.', { variant: 'info' });
   };
 
   // Handle file deletion from Firestore
@@ -287,10 +238,26 @@ export const AdminPanel: React.FC = () => {
     }
   };
 
-  const activeModels = models.filter(model => model.isActive);
-  const inactiveModels = models.filter(model => !model.isActive);
-  const activeStaticModels = staticModels.filter(model => model.isActive);
-  const inactiveStaticModels = staticModels.filter(model => !model.isActive);
+  const handleEditModel = (model: ModelData) => {
+    setEditingModel(model);
+    setShowEditForm(true);
+  };
+
+  const handleSaveEdit = () => {
+    if (editingModel && editingModel.name && editingModel.value && editingModel.modelPath) {
+      updateModel(editingModel.id, editingModel);
+      setEditingModel(null);
+      setShowEditForm(false);
+      enqueueSnackbar('Model updated successfully!', { variant: 'success' });
+    }
+  };
+
+  const handleCancelEdit = () => {
+    setEditingModel(null);
+    setShowEditForm(false);
+  };
+
+  const allModels = models;
 
   return (
     <Dialog
@@ -312,11 +279,7 @@ export const AdminPanel: React.FC = () => {
           >
             Check Models
           </Button>
-          <Chip 
-            label={`${activeModels.length} Active`} 
-            color="success" 
-            size="small"
-          />
+          <Chip label={`${allModels.length} Models`} color="primary" size="small" />
         </Box>
       </DialogTitle>
       
@@ -391,12 +354,12 @@ export const AdminPanel: React.FC = () => {
                       
                       {/* GLB File Upload Section */}
                       <Box>
-                        <Typography variant="subtitle2" gutterBottom>
-                          Upload GLB/GLTF Model (Firestore Storage)
-                        </Typography>
-                        <Alert severity="info" sx={{ mb: 2 }}>
-                          Files are stored in Firestore as base64 data. Maximum size: 50MB.
-                        </Alert>
+                  <Typography variant="subtitle2" gutterBottom>
+                    GLB/GLTF Model Path
+                  </Typography>
+                  <Alert severity="info" sx={{ mb: 2 }}>
+                    Place your .glb/.gltf file in the public folder and enter its path (e.g. /MyModel.glb).
+                  </Alert>
                         <Box display="flex" gap={2} alignItems="center">
                           <Button
                             component="label"
@@ -421,11 +384,7 @@ export const AdminPanel: React.FC = () => {
                             />
                           )}
                         </Box>
-                        {uploadedModelUrl && (
-                          <Typography variant="caption" color="text.secondary" display="block" mt={1}>
-                            Firestore URL: {uploadedModelUrl}
-                          </Typography>
-                        )}
+                  
                       </Box>
                       
                       <TextField
@@ -440,34 +399,34 @@ export const AdminPanel: React.FC = () => {
                       
                       <Box display="flex" gap={2}>
                         <Box flex={1}>
-                          <TextField
+                      <TextField
                             fullWidth
                             label="Required Width"
                             type="number"
-                            value={newModel.requiredDimensions?.width || 1920}
+                        value={newModel.requiredDimensions?.width || 1920}
                             onChange={(e) => setNewModel({ 
                               ...newModel, 
                               requiredDimensions: { 
                                 ...newModel.requiredDimensions, 
-                                width: parseInt(e.target.value) || 1920,
-                                height: newModel.requiredDimensions?.height || 1080
+                            width: parseInt(e.target.value) || 1920,
+                            height: newModel.requiredDimensions?.height || 1080
                               } 
                             })}
                             size="small"
                           />
                         </Box>
                         <Box flex={1}>
-                          <TextField
+                      <TextField
                             fullWidth
                             label="Required Height"
                             type="number"
-                            value={newModel.requiredDimensions?.height || 1080}
+                        value={newModel.requiredDimensions?.height || 1080}
                             onChange={(e) => setNewModel({ 
                               ...newModel, 
                               requiredDimensions: { 
                                 ...newModel.requiredDimensions, 
-                                width: newModel.requiredDimensions?.width || 1920,
-                                height: parseInt(e.target.value) || 1080 
+                            width: newModel.requiredDimensions?.width || 1920,
+                            height: parseInt(e.target.value) || 1080 
                               } 
                             })}
                             size="small"
@@ -519,221 +478,170 @@ export const AdminPanel: React.FC = () => {
                   </Card>
                 )}
 
+                {/* Edit Model Form */}
+                {showEditForm && editingModel && (
+                  <Card sx={{ mb: 3, p: 2, bgcolor: 'blue.50' }}>
+                    <Typography variant="subtitle1" gutterBottom>
+                      Edit Model: {editingModel.name}
+                    </Typography>
+                    <Box display="flex" flexDirection="column" gap={2}>
+                      <Box display="flex" gap={2}>
+                        <Box flex={1}>
+                          <TextField
+                            fullWidth
+                            label="Model Name"
+                            value={editingModel.name}
+                            onChange={(e) => setEditingModel({ ...editingModel, name: e.target.value })}
+                            size="small"
+                          />
+                        </Box>
+                        <Box flex={1}>
+                          <TextField
+                            fullWidth
+                            label="Model Value"
+                            value={editingModel.value}
+                            onChange={(e) => setEditingModel({ ...editingModel, value: e.target.value })}
+                            size="small"
+                          />
+                        </Box>
+                      </Box>
+                      
+                      <Box display="flex" gap={2}>
+                        <Box flex={1}>
+                          <TextField
+                            fullWidth
+                            label="Category"
+                            value={editingModel.category || ''}
+                            onChange={(e) => setEditingModel({ ...editingModel, category: e.target.value })}
+                            size="small"
+                          />
+                        </Box>
+                        <Box flex={1}>
+                          <TextField
+                            fullWidth
+                            label="Description"
+                            value={editingModel.description || ''}
+                            onChange={(e) => setEditingModel({ ...editingModel, description: e.target.value })}
+                            size="small"
+                          />
+                        </Box>
+                      </Box>
+                      
+                      <TextField
+                        fullWidth
+                        label="Model Path"
+                        value={editingModel.modelPath}
+                        onChange={(e) => setEditingModel({ ...editingModel, modelPath: e.target.value })}
+                        size="small"
+                      />
+                      
+                      <Box display="flex" gap={2}>
+                        <Box flex={1}>
+                          <TextField
+                            fullWidth
+                            label="Required Width"
+                            type="number"
+                            value={editingModel.requiredDimensions?.width || 1920}
+                            onChange={(e) => setEditingModel({ 
+                              ...editingModel, 
+                              requiredDimensions: { 
+                                ...editingModel.requiredDimensions, 
+                                width: parseInt(e.target.value) || 1920,
+                                height: editingModel.requiredDimensions?.height || 1080
+                              } 
+                            })}
+                            size="small"
+                          />
+                        </Box>
+                        <Box flex={1}>
+                          <TextField
+                            fullWidth
+                            label="Required Height"
+                            type="number"
+                            value={editingModel.requiredDimensions?.height || 1080}
+                            onChange={(e) => setEditingModel({ 
+                              ...editingModel, 
+                              requiredDimensions: { 
+                                ...editingModel.requiredDimensions, 
+                                width: editingModel.requiredDimensions?.width || 1920,
+                                height: parseInt(e.target.value) || 1080 
+                              } 
+                            })}
+                            size="small"
+                          />
+                        </Box>
+                      </Box>
+                      
+                      <Box display="flex" gap={2}>
+                        <FormControlLabel
+                          control={
+                            <Switch
+                              checked={editingModel.isActive ?? true}
+                              onChange={(e) => setEditingModel({ ...editingModel, isActive: e.target.checked })}
+                            />
+                          }
+                          label="Active"
+                        />
+                        <FormControlLabel
+                          control={
+                            <Switch
+                              checked={editingModel.allowCameraControls ?? true}
+                              onChange={(e) => setEditingModel({ ...editingModel, allowCameraControls: e.target.checked })}
+                            />
+                          }
+                          label="Allow Camera Controls"
+                        />
+                      </Box>
+                      
+                      <Box display="flex" gap={1}>
+                        <Button
+                          startIcon={<Save />}
+                          variant="contained"
+                          onClick={handleSaveEdit}
+                          disabled={!editingModel.name || !editingModel.value || !editingModel.modelPath}
+                          size="small"
+                        >
+                          Save Changes
+                        </Button>
+                        <Button
+                          startIcon={<Cancel />}
+                          variant="outlined"
+                          onClick={handleCancelEdit}
+                          size="small"
+                        >
+                          Cancel
+                        </Button>
+                      </Box>
+                    </Box>
+                  </Card>
+                )}
+
                 {/* File Management Section */}
                 <Accordion defaultExpanded>
                   <AccordionSummary expandIcon={<ExpandMore />}>
-                    <Box display="flex" alignItems="center" gap={1}>
-                      <Folder />
-                      <Typography variant="subtitle1" fontWeight="bold">
-                        Uploaded Files (Firestore) ({uploadedFiles.length})
-                      </Typography>
-                      {isLoadingFiles && (
-                        <Chip label="Loading..." size="small" />
-                      )}
-                    </Box>
-                  </AccordionSummary>
-                  <AccordionDetails>
-                    {uploadedFiles.length === 0 ? (
-                      <Typography variant="body2" color="text.secondary">
-                        No uploaded files found. Upload a GLB file to get started.
-                      </Typography>
-                    ) : (
-                      <List dense>
-                        {uploadedFiles.map((file) => {
-                          const isGLB = file.filename.toLowerCase().endsWith('.glb') || file.filename.toLowerCase().endsWith('.gltf');
-                          const fileSizeMB = (file.size / (1024 * 1024)).toFixed(2);
-                          
-                          return (
-                            <ListItem key={file.id} sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 1, mb: 1 }}>
-                              <ListItemText
-                                primary={
-                                  <Box display="flex" alignItems="center" gap={1}>
-                                    <Typography variant="subtitle2">
-                                      {file.filename}
-                                    </Typography>
-                                    {isGLB && (
-                                      <Chip label="3D Model" color="primary" size="small" />
-                                    )}
-                                    {file.isChunked && (
-                                      <Chip label="Chunked" color="warning" size="small" />
-                                    )}
-                                    <Chip label={`${fileSizeMB}MB`} size="small" variant="outlined" />
-                                  </Box>
-                                }
-                                secondary={
-                                  <Box>
-                                    <Typography variant="caption" color="text.secondary" display="block">
-                                      Name: {file.name}
-                                    </Typography>
-                                    <Typography variant="caption" color="text.secondary" display="block">
-                                      ID: {file.id}
-                                    </Typography>
-                                    {file.isChunked && (
-                                      <Typography variant="caption" color="text.secondary" display="block">
-                                        Storage: Chunked (large file)
-                                      </Typography>
-                                    )}
-                                    {file.uploadedAt && (
-                                      <Typography variant="caption" color="text.secondary" display="block">
-                                        Uploaded: {file.uploadedAt.toDate?.() ? file.uploadedAt.toDate().toLocaleString() : 'Unknown'}
-                                      </Typography>
-                                    )}
-                                  </Box>
-                                }
-                              />
-                              <ListItemSecondaryAction>
-                                <Box display="flex" gap={1}>
-                                  <Tooltip title="Delete File">
-                                    <IconButton
-                                      onClick={() => {
-                                        if (window.confirm(`Are you sure you want to delete "${file.filename}"?`)) {
-                                          handleDeleteFile(file.id);
-                                        }
-                                      }}
-                                      color="error"
-                                      size="small"
-                                    >
-                                      <Delete />
-                                    </IconButton>
-                                  </Tooltip>
-                                </Box>
-                              </ListItemSecondaryAction>
-                            </ListItem>
-                          );
-                        })}
-                      </List>
-                    )}
-                  </AccordionDetails>
-                </Accordion>
-
-                {/* Static Models */}
-                <Accordion defaultExpanded>
-                  <AccordionSummary expandIcon={<ExpandMore />}>
                     <Typography variant="subtitle1" fontWeight="bold">
-                      Static Models ({activeStaticModels.length})
+                      File Guidance
                     </Typography>
                   </AccordionSummary>
                   <AccordionDetails>
-                    <Alert severity="info" sx={{ mb: 2 }}>
-                      Static models are built into the app. You can only toggle their visibility.
+                    <Alert severity="info">
+                      Place your .glb/.gltf file under the app's public directory and set the path (e.g. /MyModel.glb). This app is static and does not upload files to a server.
                     </Alert>
-                    <List dense>
-                      {activeStaticModels.map((model) => (
-                        <ListItem key={model.id} sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 1, mb: 1 }}>
-                          <ListItemText
-                            primary={
-                              <Box display="flex" alignItems="center" gap={1}>
-                                <Typography variant="subtitle2">
-                                  {model.name}
-                                </Typography>
-                                <Chip label="Static" color="info" size="small" />
-                                <Chip label="Active" color="success" size="small" />
-                                {model.category && (
-                                  <Chip label={model.category} size="small" variant="outlined" />
-                                )}
-                              </Box>
-                            }
-                            secondary={
-                              <Box>
-                                <Typography variant="caption" display="block">
-                                  Path: {model.modelPath}
-                                </Typography>
-                                <Typography variant="caption" display="block">
-                                  Size: {model.requiredDimensions.width}×{model.requiredDimensions.height}px
-                                </Typography>
-                                {model.description && (
-                                  <Typography variant="caption" display="block">
-                                    {model.description}
-                                  </Typography>
-                                )}
-                              </Box>
-                            }
-                          />
-                          <ListItemSecondaryAction>
-                            <Box display="flex" gap={1}>
-                              <Tooltip title="Toggle Visibility">
-                                <IconButton
-                                  onClick={() => toggleStaticModelActive(model.id)}
-                                  color="success"
-                                  size="small"
-                                >
-                                  <Visibility />
-                                </IconButton>
-                              </Tooltip>
-                            </Box>
-                          </ListItemSecondaryAction>
-                        </ListItem>
-                      ))}
-                    </List>
                   </AccordionDetails>
                 </Accordion>
 
-                {/* Inactive Static Models */}
-                {inactiveStaticModels.length > 0 && (
-                  <Accordion>
-                    <AccordionSummary expandIcon={<ExpandMore />}>
-                      <Typography variant="subtitle1" fontWeight="bold">
-                        Inactive Static Models ({inactiveStaticModels.length})
-                      </Typography>
-                    </AccordionSummary>
-                    <AccordionDetails>
-                      <List dense>
-                        {inactiveStaticModels.map((model) => (
-                          <ListItem key={model.id} sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 1, mb: 1 }}>
-                            <ListItemText
-                              primary={
-                                <Box display="flex" alignItems="center" gap={1}>
-                                  <Typography variant="subtitle2">
-                                    {model.name}
-                                  </Typography>
-                                  <Chip label="Static" color="info" size="small" />
-                                  <Chip label="Inactive" color="default" size="small" />
-                                  {model.category && (
-                                    <Chip label={model.category} size="small" variant="outlined" />
-                                  )}
-                                </Box>
-                              }
-                              secondary={
-                                <Box>
-                                  <Typography variant="caption" display="block">
-                                    Path: {model.modelPath}
-                                  </Typography>
-                                  <Typography variant="caption" display="block">
-                                    Size: {model.requiredDimensions.width}×{model.requiredDimensions.height}px
-                                  </Typography>
-                                </Box>
-                              }
-                            />
-                            <ListItemSecondaryAction>
-                              <Box display="flex" gap={1}>
-                                <Tooltip title="Activate Model">
-                                  <IconButton
-                                    onClick={() => toggleStaticModelActive(model.id)}
-                                    color="default"
-                                    size="small"
-                                  >
-                                    <VisibilityOff />
-                                  </IconButton>
-                                </Tooltip>
-                              </Box>
-                            </ListItemSecondaryAction>
-                          </ListItem>
-                        ))}
-                      </List>
-                    </AccordionDetails>
-                  </Accordion>
-                )}
+                {/* Static models removed */}
 
-                {/* Active Models */}
+                {/* Models */}
                 <Accordion defaultExpanded>
                   <AccordionSummary expandIcon={<ExpandMore />}>
                     <Typography variant="subtitle1" fontWeight="bold">
-                      Active Models ({activeModels.length})
+                      Models ({allModels.length})
                     </Typography>
                   </AccordionSummary>
                   <AccordionDetails>
                     <List dense>
-                      {activeModels.map((model) => (
+                      {allModels.map((model) => (
                         <ListItem key={model.id} sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 1, mb: 1 }}>
                           <ListItemText
                             primary={
@@ -741,7 +649,6 @@ export const AdminPanel: React.FC = () => {
                                 <Typography variant="subtitle2">
                                   {model.name}
                                 </Typography>
-                                <Chip label="Active" color="success" size="small" />
                                 {model.category && (
                                   <Chip label={model.category} size="small" variant="outlined" />
                                 )}
@@ -765,15 +672,16 @@ export const AdminPanel: React.FC = () => {
                           />
                           <ListItemSecondaryAction>
                             <Box display="flex" gap={1}>
-                              <Tooltip title="Toggle Visibility">
+                              <Tooltip title="Edit Model">
                                 <IconButton
-                                  onClick={() => toggleModelActive(model.id)}
-                                  color="success"
+                                  onClick={() => handleEditModel(model)}
+                                  color="primary"
                                   size="small"
                                 >
-                                  <Visibility />
+                                  <Edit />
                                 </IconButton>
                               </Tooltip>
+                              {/* Visibility toggling removed */}
                               <Tooltip title="Delete Model">
                                 <IconButton
                                   onClick={() => handleDeleteModel(model.id, model.name)}
@@ -828,24 +736,33 @@ export const AdminPanel: React.FC = () => {
                             />
                             <ListItemSecondaryAction>
                               <Box display="flex" gap={1}>
-                                <Tooltip title="Activate Model">
-                                  <IconButton
-                                    onClick={() => toggleModelActive(model.id)}
-                                    color="default"
-                                    size="small"
-                                  >
-                                    <VisibilityOff />
-                                  </IconButton>
-                                </Tooltip>
-                                <Tooltip title="Delete Model">
-                                  <IconButton
-                                    onClick={() => handleDeleteModel(model.id, model.name)}
-                                    color="error"
-                                    size="small"
-                                  >
-                                    <Delete />
-                                  </IconButton>
-                                </Tooltip>
+                                                              <Tooltip title="Edit Model">
+                                <IconButton
+                                  onClick={() => handleEditModel(model)}
+                                  color="primary"
+                                  size="small"
+                                >
+                                  <Edit />
+                                </IconButton>
+                              </Tooltip>
+                              <Tooltip title="Activate Model">
+                                <IconButton
+                                  onClick={() => toggleModelActive(model.id)}
+                                  color="default"
+                                  size="small"
+                                >
+                                  <VisibilityOff />
+                                </IconButton>
+                              </Tooltip>
+                              <Tooltip title="Delete Model">
+                                <IconButton
+                                  onClick={() => handleDeleteModel(model.id, model.name)}
+                                  color="error"
+                                  size="small"
+                                >
+                                  <Delete />
+                                </IconButton>
+                              </Tooltip>
                               </Box>
                             </ListItemSecondaryAction>
                           </ListItem>
@@ -858,24 +775,7 @@ export const AdminPanel: React.FC = () => {
             </Card>
           </Box>
 
-          {/* Settings Panel */}
-          <Box display="flex" gap={2}>
-            <Box flex={1}>
-              <Card>
-                <CardContent>
-                  <Typography variant="h6" gutterBottom>
-                    Quick Stats
-                  </Typography>
-                  <Typography variant="body2" color="text.secondary">
-                    Active Models: {activeModels.length}
-                  </Typography>
-                  <Typography variant="body2" color="text.secondary">
-                    Total Models: {models.length}
-                  </Typography>
-                </CardContent>
-              </Card>
-            </Box>
-          </Box>
+          {/* Settings Panel removed: Quick Stats not needed */}
         </Box>
 
         {/* Mesh Names Section */}

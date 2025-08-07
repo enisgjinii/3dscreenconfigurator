@@ -1,45 +1,16 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { 
-  signInUser, 
-  signInAdmin, 
-  registerUser, 
-  signOutUser, 
-  onAuthStateChange,
-  getCurrentUserData,
-  UserData,
-  AdminData
-} from '@/services/firebaseAuth';
-import { 
-  getModels, 
-  addModel, 
-  updateModel, 
-  deleteModel, 
-  toggleModelActive,
-  getSettings,
-  updateSettings,
-  createDefaultSettings,
-  createSession,
-  updateSessionActivity,
-  deleteSession,
-  getSession,
-  ModelData,
-  AppSettings,
-  UserSession
-} from '@/services/firebaseFirestore';
-import { auth } from '@/lib/firebase';
-import { STATIC_MODELS } from '@/lib/constants';
+import { database, type ModelData, type AppSettings } from '@/lib/database';
 
 export interface AdminState {
   // Authentication
   isAdminAuthenticated: boolean;
-  isUserAuthenticated: boolean;
-  currentUser: UserData | AdminData | null;
-  currentSession: UserSession | null;
+  isUserAuthenticated: boolean; // kept for compatibility, but users don't log in
+  currentUser: null;
+  currentSession: { id: string; expiresAt: string } | null;
   
   // Data
   models: ModelData[];
-  staticModels: ModelData[]; // New: Static models from constants
   settings: AppSettings | null;
   
   // UI State
@@ -49,21 +20,14 @@ export interface AdminState {
   isAdminPanelOpen: boolean;
   
   // Firebase connection state
-  isFirebaseConnected: boolean;
+  isFirebaseConnected: boolean; // legacy flags (not used)
   firebaseError: string | null;
   
   // Actions
-  login: (email: string, password: string) => Promise<boolean>;
-  loginUser: (email: string, password: string, rememberMe?: boolean) => Promise<boolean>;
-  registerUser: (userData: {
-    firstName: string;
-    lastName: string;
-    email: string;
-    password: string;
-  }) => Promise<boolean>;
-  createGuestUser: () => boolean;
+  login: (password: string) => Promise<boolean>;
+  createGuestUser: () => boolean; // legacy no-op for users
   logout: () => void;
-  logoutUser: () => void;
+  logoutUser: () => void; // legacy no-op for users
   setActiveTab: (tab: 'models' | 'settings' | 'users' | 'analytics') => void;
   setPreviewAsUser: (preview: boolean) => void;
   openAdminPanel: () => void;
@@ -74,7 +38,6 @@ export interface AdminState {
   updateModel: (id: string, updates: Partial<ModelData>) => Promise<void>;
   deleteModel: (id: string) => Promise<void>;
   toggleModelActive: (id: string) => Promise<void>;
-  toggleStaticModelActive: (id: string) => void; // New: Toggle static models
   reorderModels: (startIndex: number, endIndex: number) => void;
   
   // Settings management
@@ -107,7 +70,6 @@ export const useAdminStore = create<AdminState>()(
         currentUser: null,
         currentSession: null,
         models: [],
-        staticModels: STATIC_MODELS, // Initialize static models
         settings: null,
         activeTab: 'models',
         previewAsUser: false,
@@ -116,27 +78,24 @@ export const useAdminStore = create<AdminState>()(
         isFirebaseConnected: false,
         firebaseError: null,
 
-        // Debug logging for static models
-        ...(() => {
-          console.log('Admin store initialized with static models:', STATIC_MODELS.length);
-          return {};
-        })(),
+        // Static models removed; all models sourced from database
 
-        // Authentication
-        login: async (email: string, password: string, remember: boolean = true) => {
+        // Authentication (local, password-only)
+        login: async (password: string) => {
           set({ isLoading: true });
           
           try {
-            const adminData = await signInAdmin(email, password, remember);
-            
-            // Create session
-            const sessionId = await createSession(adminData.uid, true);
-            const session = await getSession(sessionId);
-            
+            const settings = database.getSettings();
+            const isValid = password === settings.adminPassword;
+            if (!isValid) {
+              set({ isLoading: false });
+              return false;
+            }
+            const session = database.createSession(undefined, true);
             set({ 
               isAdminAuthenticated: true,
               isUserAuthenticated: false,
-              currentUser: adminData,
+              currentUser: null,
               currentSession: session,
               isLoading: false 
             });
@@ -148,75 +107,10 @@ export const useAdminStore = create<AdminState>()(
           }
         },
 
-        loginUser: async (email: string, password: string, rememberMe: boolean = true) => {
-          set({ isLoading: true });
-          
-          try {
-            const userData = await signInUser(email, password, rememberMe);
-            
-            // Create session
-            const sessionId = await createSession(userData.uid, false);
-            const session = await getSession(sessionId);
-            
-            set({ 
-              isUserAuthenticated: true,
-              isAdminAuthenticated: false,
-              currentUser: userData,
-              currentSession: session,
-              isLoading: false 
-            });
-            return true;
-          } catch (error) {
-            console.error('User login error:', error);
-            set({ isLoading: false });
-            return false;
-          }
-        },
-
-        registerUser: async (userData: {
-          firstName: string;
-          lastName: string;
-          email: string;
-          password: string;
-        }) => {
-          set({ isLoading: true });
-          
-          try {
-            const newUser = await registerUser(
-              userData.email, 
-              userData.password, 
-              `${userData.firstName} ${userData.lastName}`
-            );
-            
-            // Create session
-            const sessionId = await createSession(newUser.uid, false);
-            const session = await getSession(sessionId);
-            
-            set({ 
-              isUserAuthenticated: true,
-              isAdminAuthenticated: false,
-              currentUser: newUser,
-              currentSession: session,
-              isLoading: false 
-            });
-            return true;
-          } catch (error) {
-            console.error('User registration error:', error);
-            set({ isLoading: false });
-            return false;
-          }
-        },
+        // Users do not log in; keep guest session helper if needed
 
         createGuestUser: () => {
-          // For guest users, we'll create a temporary session without Firebase auth
-          const guestSession: UserSession = {
-            id: `guest-${Date.now()}`,
-            userId: `guest-${Date.now()}`,
-            isAdmin: false,
-            createdAt: new Date(),
-            lastActivity: new Date(),
-            expiresAt: new Date(Date.now() + 3600000), // 1 hour
-          };
+          const guestSession = database.createSession(undefined, false);
           
           set({ 
             isUserAuthenticated: true,
@@ -229,12 +123,9 @@ export const useAdminStore = create<AdminState>()(
 
         logout: async () => {
           try {
-            await signOutUser();
-            
-            // Delete session if exists
             const { currentSession } = get();
             if (currentSession) {
-              await deleteSession(currentSession.id);
+              database.deleteSession(currentSession.id);
             }
           } catch (error) {
             console.error('Logout error:', error);
@@ -252,12 +143,9 @@ export const useAdminStore = create<AdminState>()(
 
         logoutUser: async () => {
           try {
-            await signOutUser();
-            
-            // Delete session if exists
             const { currentSession } = get();
             if (currentSession) {
-              await deleteSession(currentSession.id);
+              database.deleteSession(currentSession.id);
             }
           } catch (error) {
             console.error('User logout error:', error);
@@ -278,7 +166,7 @@ export const useAdminStore = create<AdminState>()(
         // Model management
         addModel: async (model) => {
           try {
-            await addModel(model);
+            database.addModel(model as any);
             await get().refreshData();
           } catch (error) {
             console.error('Error adding model:', error);
@@ -288,7 +176,7 @@ export const useAdminStore = create<AdminState>()(
 
         updateModel: async (id, updates) => {
           try {
-            await updateModel(id, updates);
+            database.updateModel(id, updates);
             await get().refreshData();
           } catch (error) {
             console.error('Error updating model:', error);
@@ -298,7 +186,7 @@ export const useAdminStore = create<AdminState>()(
 
         deleteModel: async (id) => {
           try {
-            await deleteModel(id);
+            database.deleteModel(id);
             await get().refreshData();
           } catch (error) {
             console.error('Error deleting model:', error);
@@ -307,21 +195,7 @@ export const useAdminStore = create<AdminState>()(
         },
 
         toggleModelActive: async (id) => {
-          try {
-            await toggleModelActive(id);
-            await get().refreshData();
-          } catch (error) {
-            console.error('Error toggling model active:', error);
-            throw error;
-          }
-        },
-
-        toggleStaticModelActive: (id) => {
-          set((state) => ({
-            staticModels: state.staticModels.map((model) =>
-              model.id === id ? { ...model, isActive: !model.isActive } : model
-            ),
-          }));
+          // No-op: isActive concept removed
         },
 
         reorderModels: (startIndex, endIndex) => {
@@ -334,7 +208,7 @@ export const useAdminStore = create<AdminState>()(
         // Settings management
         updateSettings: async (updates) => {
           try {
-            await updateSettings(updates);
+            database.updateSettings(updates);
             await get().refreshData();
           } catch (error) {
             console.error('Error updating settings:', error);
@@ -344,7 +218,9 @@ export const useAdminStore = create<AdminState>()(
 
         resetSettings: async () => {
           try {
-            await createDefaultSettings();
+            // Reset to defaults by reinitializing database settings
+            const defaults = (database as any).getDefaultDatabase?.();
+            if (defaults?.settings) database.updateSettings(defaults.settings);
             await get().refreshData();
           } catch (error) {
             console.error('Error resetting settings:', error);
@@ -354,35 +230,17 @@ export const useAdminStore = create<AdminState>()(
 
         // Data synchronization
         syncData: async () => {
-          try {
-            const { models, settings } = get();
-            // Data is already synced through Firestore
-            console.log('Data synced with Firestore');
-          } catch (error) {
-            console.error('Error syncing data:', error);
-            throw error;
-          }
+          // Local database sync is immediate; nothing to do
         },
 
         refreshData: async () => {
           try {
-            const [models, settings] = await Promise.all([
-              getModels(),
-              getSettings()
-            ]);
-            
-            set({ 
-              models, 
-              settings,
-              isFirebaseConnected: true,
-              firebaseError: null
-            });
+            const models = database.getModels();
+            const settings = database.getSettings();
+            set({ models, settings, isFirebaseConnected: true, firebaseError: null });
           } catch (error) {
             console.error('Error refreshing data:', error);
-            set({ 
-              isFirebaseConnected: false,
-              firebaseError: error instanceof Error ? error.message : 'Unknown error'
-            });
+            set({ isFirebaseConnected: false, firebaseError: error instanceof Error ? error.message : 'Unknown error' });
             throw error;
           }
         },
@@ -391,32 +249,16 @@ export const useAdminStore = create<AdminState>()(
         validateSession: () => {
           const { currentSession } = get();
           if (!currentSession) return false;
-          
-          const now = new Date();
-          const expiresAt = new Date(currentSession.expiresAt);
-          
-          if (expiresAt < now) {
-            get().logout();
-            return false;
-          }
-          
-          return true;
+          const valid = database.validateSession(currentSession.id);
+          if (!valid) get().logout();
+          return !!valid;
         },
 
         extendSession: async () => {
           const { currentSession } = get();
           if (!currentSession) return;
-          
-          try {
-            await updateSessionActivity(currentSession.id);
-            
-            const updatedSession = await getSession(currentSession.id);
-            if (updatedSession) {
-              set({ currentSession: updatedSession });
-            }
-          } catch (error) {
-            console.error('Error extending session:', error);
-          }
+          const updated = database.validateSession(currentSession.id);
+          if (updated) set({ currentSession: updated });
         },
 
         // Export/Import JSON
@@ -428,9 +270,13 @@ export const useAdminStore = create<AdminState>()(
         importJSON: (json) => {
           try {
             const data = JSON.parse(json);
-            // This would need to be implemented to import data to Firestore
-            console.log('Import functionality needs to be implemented');
-            return false;
+            if (Array.isArray(data.models)) {
+              database.saveModels(data.models);
+            }
+            if (data.settings) {
+              database.updateSettings(data.settings);
+            }
+            return true;
           } catch (error) {
             console.error('Import error:', error);
             return false;
@@ -439,47 +285,18 @@ export const useAdminStore = create<AdminState>()(
 
         // Firebase connection management
         setFirebaseConnectionStatus: (connected: boolean, error?: string) => {
-          set({ 
-            isFirebaseConnected: connected,
-            firebaseError: error || null
-          });
+          set({ isFirebaseConnected: connected, firebaseError: error || null });
         },
       };
     },
     {
       name: 'admin-storage',
-      partialize: (state) => ({
+       partialize: (state) => ({
         isAdminAuthenticated: state.isAdminAuthenticated,
         isUserAuthenticated: state.isUserAuthenticated,
         currentUser: state.currentUser,
         currentSession: state.currentSession,
-        staticModels: state.staticModels, // Preserve static models
       }),
     }
   )
 );
-
-// Initialize Firebase auth state listener
-onAuthStateChange((user) => {
-  if (user) {
-    // User is signed in
-    getCurrentUserData(user.uid).then((userData) => {
-      if (userData) {
-        const isAdmin = userData.role === 'admin';
-        useAdminStore.setState({
-          isAdminAuthenticated: isAdmin,
-          isUserAuthenticated: !isAdmin,
-          currentUser: userData,
-        });
-      }
-    });
-  } else {
-    // User is signed out
-    useAdminStore.setState({
-      isAdminAuthenticated: false,
-      isUserAuthenticated: false,
-      currentUser: null,
-      currentSession: null,
-    });
-  }
-}); 

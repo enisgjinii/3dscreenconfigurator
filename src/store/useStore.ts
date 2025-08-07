@@ -129,24 +129,13 @@ const EXPORT_FORMATS = [
 ];
 
 const useStore = create<AppState>((set, get) => {
-  // Get active models from admin store
+  // Get models from admin store (static/active concept removed)
   const getActiveModels = () => {
     const adminStore = useAdminStore.getState();
-    
-    // Combine static models and Firestore models
-    const allModels = [
-      ...adminStore.staticModels.filter(model => model.isActive),
-      ...adminStore.models.filter(model => model.isActive)
-    ];
-    
-    console.log('getActiveModels called:', {
-      staticModelsCount: adminStore.staticModels.length,
-      activeStaticModelsCount: adminStore.staticModels.filter(model => model.isActive).length,
-      firestoreModelsCount: adminStore.models.length,
-      activeFirestoreModelsCount: adminStore.models.filter(model => model.isActive).length,
-      totalActiveModels: allModels.length
+    const allModels = [...adminStore.models];
+    console.log('getModels called:', {
+      modelsCount: allModels.length,
     });
-    
     return allModels;
   };
 
@@ -365,11 +354,27 @@ const useStore = create<AppState>((set, get) => {
             const dataUrl = event.target?.result as string;
             const img = new Image();
             img.onload = () => {
-              const expectedRatio = 16 / 9; // fixed ratio requirement
-              const actualRatio = img.width / img.height;
-              if (Math.abs(actualRatio - expectedRatio) > 0.05) {
-                enqueueSnackbar('Image ratio should be 16:9. Please crop or resize.', { variant: 'warning' });
+              const selectedModel = get().selectedModel;
+              if (selectedModel?.requiredDimensions) {
+                const reqW = selectedModel.requiredDimensions.width;
+                const reqH = selectedModel.requiredDimensions.height;
+                const actualW = img.width;
+                const actualH = img.height;
+                const reqRatio = reqW / reqH;
+                const actualRatio = actualW / actualH;
+
+                // Enforce exact size and ratio from administrator settings
+                if (actualW !== reqW || actualH !== reqH) {
+                  enqueueSnackbar(`Image must be exactly ${reqW}×${reqH}px to fit this model.`, { variant: 'error', autoHideDuration: 5000 });
+                  return;
+                }
+
+                if (Math.abs(actualRatio - reqRatio) > 0.001) {
+                  enqueueSnackbar(`Invalid aspect ratio. Expected ${(reqRatio).toFixed(2)}.`, { variant: 'error' });
+                  return;
+                }
               }
+
               get().setUploadedImage(dataUrl);
             };
             img.onerror = () => {

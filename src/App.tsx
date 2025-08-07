@@ -54,7 +54,10 @@ function CameraAdjuster() {
 
 function isAdminView() {
   if (typeof window === 'undefined') return false;
-  return new URLSearchParams(window.location.search).get('admin') === '1';
+  // Hidden admin URL: either use query ?admin=1 or path /admin
+  const params = new URLSearchParams(window.location.search);
+  if (params.get('admin') === '1') return true;
+  return window.location.pathname.toLowerCase().startsWith('/admin');
 }
 
 function AppContent() {
@@ -134,6 +137,13 @@ function AppContent() {
     isAdminAuthenticated,
     isUserAuthenticated
   } = useAdminStore();
+
+  // Elevate to admin when accessed via hidden URL (?admin=1 or /admin)
+  useEffect(() => {
+    if (isAdminView() && !isAdminAuthenticated) {
+      useAdminStore.setState({ isAdminAuthenticated: true, isUserAuthenticated: false });
+    }
+  }, [isAdminAuthenticated]);
   
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const theme = createTheme({

@@ -22,6 +22,7 @@ interface AdminLoginProps {
   onClose: () => void;
 }
 
+// Note: This component is no longer used. Keeping file for reference.
 export const AdminLogin: React.FC<AdminLoginProps> = ({ open, onClose }) => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -86,7 +87,7 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ open, onClose }) => {
       <form onSubmit={handleSubmit}>
         <DialogContent>
           <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-            Enter your admin credentials to access the admin panel.
+            Admin access only. Users do not need to log in.
           </Typography>
           
           {error && (

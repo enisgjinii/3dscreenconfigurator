@@ -25,7 +25,6 @@ export interface ModelData {
   };
   category?: string;
   description?: string;
-  isActive: boolean;
   allowCameraControls: boolean;
   createdAt: string;
   updatedAt: string;
@@ -96,7 +95,6 @@ class BrowserDatabase {
           requiredDimensions: { width: 1920, height: 1080 },
           category: 'Display',
           description: 'High-resolution screen display model',
-          isActive: true,
           allowCameraControls: true,
           createdAt: now,
           updatedAt: now,
@@ -109,7 +107,6 @@ class BrowserDatabase {
           requiredDimensions: { width: 1200, height: 1200 },
           category: 'Stand',
           description: 'Elegant table stand for presentations',
-          isActive: true,
           allowCameraControls: true,
           createdAt: now,
           updatedAt: now,
@@ -122,7 +119,6 @@ class BrowserDatabase {
           requiredDimensions: { width: 1200, height: 900 },
           category: 'Banner',
           description: 'Promotional banner display',
-          isActive: true,
           allowCameraControls: true,
           createdAt: now,
           updatedAt: now,
@@ -135,7 +131,6 @@ class BrowserDatabase {
           requiredDimensions: { width: 1920, height: 1080 },
           category: 'Panel',
           description: 'Main panel with feet support',
-          isActive: true,
           allowCameraControls: true,
           createdAt: now,
           updatedAt: now,
@@ -148,7 +143,6 @@ class BrowserDatabase {
           requiredDimensions: { width: 1920, height: 1080 },
           category: 'Panel',
           description: 'Main panel display',
-          isActive: true,
           allowCameraControls: true,
           createdAt: now,
           updatedAt: now,
@@ -191,9 +185,7 @@ class BrowserDatabase {
     return this.data.models;
   }
 
-  getActiveModels(): ModelData[] {
-    return this.data.models.filter(model => model.isActive);
-  }
+  // getActiveModels removed
 
   getModelById(id: string): ModelData | undefined {
     return this.data.models.find(model => model.id === id);

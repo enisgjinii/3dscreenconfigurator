@@ -35,13 +35,14 @@ import {
   CheckCircle,
   Visibility,
   VisibilityOff,
+  Info,
 } from '@mui/icons-material';
 import useStore from '@/store/useStore';
 import { useAdminStore } from '@/store/adminStore';
 import { AdminPanel } from './AdminPanel';
-import { AdminLogin } from './AdminLogin';
-import { UserLogin } from './UserLogin';
-import { UserRegister } from './UserRegister';
+// Admin login modal removed; admin enters via hidden URL
+// import { UserLogin } from './UserLogin';
+// Register removed
 import { PDFPageSelector } from './PDFPageSelector';
 import { PDFQualitySelector } from './PDFQualitySelector';
 import { PDFProcessingStatus } from './PDFProcessingStatus';
@@ -55,7 +56,7 @@ import {
   getCanvasElevation,
 } from '@/lib/authUtils';
 import { enqueueSnackbar } from 'notistack';
-import { checkGLBFileExists } from '@/services/firebaseFirestore';
+// Firebase removed. No Firestore checks.
 
 export const Sidebar: React.FC = () => {
   const {
@@ -100,7 +101,6 @@ export const Sidebar: React.FC = () => {
 
   const {
     models,
-    staticModels,
     settings,
     isAdminPanelOpen,
     closeAdminPanel,
@@ -108,7 +108,6 @@ export const Sidebar: React.FC = () => {
     updateModel,
     deleteModel,
     toggleModelActive,
-    toggleStaticModelActive,
     updateSettings,
     isAdminAuthenticated,
     isUserAuthenticated,
@@ -135,13 +134,17 @@ export const Sidebar: React.FC = () => {
   }, [activeModels, selectedModel, setSelectedModel]);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const [showAdminLogin, setShowAdminLogin] = useState(false);
-  const [showUserLogin, setShowUserLogin] = useState(false);
-  const [showUserRegister, setShowUserRegister] = useState(false);
+  // Admin login modal removed
+  // const [showUserLogin, setShowUserLogin] = useState(false);
+  // const [showUserRegister, setShowUserRegister] = useState(false);
   const [pdfQuality, setPdfQuality] = useState<'low' | 'medium' | 'high' | 'ultra'>('high');
   const [currentFileName, setCurrentFileName] = useState<string | null>(null);
   const [currentFileSize, setCurrentFileSize] = useState<number | null>(null);
   const [showPDFGuide, setShowPDFGuide] = useState(false);
+  const [imageValid, setImageValid] = useState<null | { valid: boolean; actual?: { w: number; h: number } }>(null);
+
+  // Auto-open admin login for hidden admin URL (/admin or ?admin=1)
+  // With no modal, admin reaches panel via hidden URL; login handled inline in Admin Panel.
 
   
 
@@ -169,6 +172,22 @@ export const Sidebar: React.FC = () => {
       }
     }
   };
+
+  // Live image requirement status
+  useEffect(() => {
+    if (!uploadedImage || !selectedModel) {
+      setImageValid(null);
+      return;
+    }
+    const img = new Image();
+    img.onload = () => {
+      const req = selectedModel.requiredDimensions;
+      const valid = img.width === req.width && img.height === req.height;
+      setImageValid({ valid, actual: { w: img.width, h: img.height } });
+    };
+    img.onerror = () => setImageValid(null);
+    img.src = uploadedImage;
+  }, [uploadedImage, selectedModel]);
 
   const handleExport = () => {
     const canvas = document.querySelector('canvas');
@@ -211,6 +230,17 @@ export const Sidebar: React.FC = () => {
           p: getCanvasPadding(isAdminAuthenticated, isUserAuthenticated),
         }}
       >
+        {/* Quick Start Header */}
+        <Card sx={{ mb: 2 }}>
+          <CardContent sx={{ pb: 1 }}>
+            <Typography variant="subtitle2" fontWeight="bold" gutterBottom>
+              3D Texturing
+            </Typography>
+            <Typography variant="caption" color="text.secondary">
+              Choose a model, upload an image (exact size), then generate.
+            </Typography>
+          </CardContent>
+        </Card>
         
         {/* Hidden file input */}
         <input
@@ -236,16 +266,46 @@ export const Sidebar: React.FC = () => {
               >
                 {activeModels.map((model) => (
                   <MenuItem key={model.id} value={model.value}>
-                    <Box display="flex" alignItems="center" gap={1}>
-                      <Typography variant="body2">{model.name}</Typography>
-                      {model.category && (
-                        <Chip label={model.category} size="small" variant="outlined" />
-                      )}
-                    </Box>
+                    <Tooltip title={`Requires ${model.requiredDimensions.width}×${model.requiredDimensions.height}px`} placement="right" arrow>
+                      <Box display="flex" alignItems="center" gap={1}>
+                        <Typography variant="body2">{model.name}</Typography>
+                        {model.category && (
+                          <Chip label={model.category} size="small" variant="outlined" />
+                        )}
+                      </Box>
+                    </Tooltip>
                   </MenuItem>
                 ))}
               </Select>
             </FormControl>
+            {selectedModel && (
+              <Box mt={1} display="flex" alignItems="center" gap={1} flexWrap="wrap">
+                <Tooltip title={`Required image size`} placement="top" arrow>
+                  <Chip size="small" label={`${selectedModel.requiredDimensions.width}×${selectedModel.requiredDimensions.height}px`} />
+                </Tooltip>
+                {!isAdminAuthenticated && (
+                  <Tooltip title="Users have a fixed camera angle" placement="top" arrow>
+                    <Chip size="small" label="Fixed camera" variant="outlined" />
+                  </Tooltip>
+                )}
+                {isAdminAuthenticated && (
+                  <Tooltip title="Admin camera controls enabled" placement="top" arrow>
+                    <Chip size="small" label="Controls on" color="success" variant="outlined" />
+                  </Tooltip>
+                )}
+                {imageValid && (
+                  imageValid.valid ? (
+                    <Tooltip title={`Image matches required size`} placement="top" arrow>
+                      <Chip size="small" label="Image OK" color="success" />
+                    </Tooltip>
+                  ) : (
+                    <Tooltip title={`Current: ${imageValid.actual?.w}×${imageValid.actual?.h}px`} placement="top" arrow>
+                      <Chip size="small" label="Wrong size" color="warning" />
+                    </Tooltip>
+                  )
+                )}
+              </Box>
+            )}
           </CardContent>
         </Card>
 
@@ -285,10 +345,24 @@ export const Sidebar: React.FC = () => {
 
         {/* PDF Processing Status */}
         {(currentFileName || currentFileSize || pdfTotalPages > 1) && (
-          <PDFProcessingStatus 
-            fileName={currentFileName || undefined}
-            fileSize={currentFileSize || undefined}
-          />
+          <Card sx={{ mb: 2 }}>
+            <CardContent sx={{ pb: 1 }}>
+              <Box display="flex" alignItems="center" gap={1} mb={1}>
+                <Info fontSize="small" color="action" />
+                <Typography variant="subtitle2" fontWeight="bold">
+                  PDF Status
+                </Typography>
+              </Box>
+              <Tooltip title="PDF processing progress" placement="top" arrow>
+                <Box>
+                  <PDFProcessingStatus 
+                    fileName={currentFileName || undefined}
+                    fileSize={currentFileSize || undefined}
+                  />
+                </Box>
+              </Tooltip>
+            </CardContent>
+          </Card>
         )}
 
         {/* PDF Quality Settings - Show only when PDF is uploaded or being processed */}
@@ -372,9 +446,9 @@ export const Sidebar: React.FC = () => {
             onFileUpload={handleFileUploadClick}
             onExport={handleExport}
             onClearImage={handleClearImage}
-            onAdminLogin={() => setShowAdminLogin(true)}
-            onUserLogin={() => setShowUserLogin(true)}
-            onUserRegister={() => setShowUserRegister(true)}
+            onAdminLogin={() => openAdminPanel()}
+            onUserLogin={() => { /* removed */ }}
+            onUserRegister={() => { /* removed */ }}
             onLogout={handleLogout}
             onGuestLogin={handleGuestLogin}
             selectedModel={selectedModel}
@@ -387,26 +461,11 @@ export const Sidebar: React.FC = () => {
       </Paper>
 
       {/* Dialogs */}
-      {showAdminLogin && (
-        <AdminLogin
-          open={showAdminLogin}
-          onClose={() => setShowAdminLogin(false)}
-        />
-      )}
+      {/* AdminLogin modal removed */}
 
-      {showUserLogin && (
-        <UserLogin
-          open={showUserLogin}
-          onClose={() => setShowUserLogin(false)}
-        />
-      )}
+      {/* User login modal removed */}
 
-      {showUserRegister && (
-        <UserRegister
-          open={showUserRegister}
-          onClose={() => setShowUserRegister(false)}
-        />
-      )}
+      {/* Register modal removed */}
 
       {isAdminPanelOpen && <AdminPanel />}
     </>

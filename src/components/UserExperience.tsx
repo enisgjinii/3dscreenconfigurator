@@ -6,26 +6,26 @@ import {
   Card,
   CardContent,
   Alert,
-  Chip,
-  Avatar,
-  IconButton,
-  Menu,
-  MenuItem,
-  ListItemIcon,
-  ListItemText,
+  // Chip,
+  // Avatar,
+  // IconButton,
+  // Menu,
+  // MenuItem,
+  // ListItemIcon,
+  // ListItemText,
 } from '@mui/material';
 import {
   Download,
   CloudUpload,
-  AdminPanelSettings,
-  Person,
-  Login,
+  // AdminPanelSettings,
+  // Person,
+  // Login,
   Logout,
-  Settings,
-  CheckCircle,
+  // Settings,
+  // CheckCircle,
 } from '@mui/icons-material';
 import { useAdminStore } from '@/store/adminStore';
-import { requestPasswordReset } from '@/services/firebaseAuth';
+// import { requestPasswordReset } from '@/services/firebaseAuth';
 import { getUserRole, getDisplayName } from '@/lib/authUtils';
 import { enqueueSnackbar } from 'notistack';
 
@@ -34,8 +34,8 @@ interface UserExperienceProps {
   onExport: () => void;
   onClearImage: () => void;
   onAdminLogin: () => void;
-  onUserLogin: () => void;
-  onUserRegister: () => void;
+  onUserLogin: () => void; // unused
+  onUserRegister: () => void; // removed
   onLogout: () => void;
   onGuestLogin: () => void;
   selectedModel: any;
@@ -61,103 +61,22 @@ export const UserExperience: React.FC<UserExperienceProps> = ({
     isUserAuthenticated,
   } = useAdminStore();
 
-  const [userMenuAnchor, setUserMenuAnchor] = React.useState<null | HTMLElement>(null);
+  // const [userMenuAnchor, setUserMenuAnchor] = React.useState<null | HTMLElement>(null);
 
-  const userRole = getUserRole(isAdminAuthenticated, isUserAuthenticated);
-  const displayName = getDisplayName(isAdminAuthenticated, isUserAuthenticated);
+  // const userRole = getUserRole(isAdminAuthenticated, isUserAuthenticated);
+  // const displayName = getDisplayName(isAdminAuthenticated, isUserAuthenticated);
 
-  const handleUserMenuOpen = (event: React.MouseEvent<HTMLElement>) => {
-    setUserMenuAnchor(event.currentTarget);
-  };
+  // const handleUserMenuOpen = (event: React.MouseEvent<HTMLElement>) => {
+  //   setUserMenuAnchor(event.currentTarget);
+  // };
 
-  const handleUserMenuClose = () => {
-    setUserMenuAnchor(null);
-  };
+  // const handleUserMenuClose = () => {
+  //   setUserMenuAnchor(null);
+  // };
 
   return (
     <>
-      {/* User Status & Actions */}
-      <Card sx={{ mb: 2 }}>
-        <CardContent sx={{ pb: 1 }}>
-          <Box display="flex" alignItems="center" gap={1} mb={2}>
-            <Avatar sx={{ bgcolor: userRole.type === 'admin' ? 'error.main' : 'primary.main' }}>
-              {userRole.type === 'admin' ? <AdminPanelSettings /> : <Person />}
-            </Avatar>
-            <Box flexGrow={1}>
-              <Typography variant="subtitle2" fontWeight="bold">
-                {displayName}
-              </Typography>
-              <Chip 
-                label={userRole.type} 
-                size="small" 
-                color={userRole.type === 'admin' ? 'error' : 'primary'}
-              />
-            </Box>
-            <IconButton onClick={handleUserMenuOpen} size="small">
-              <Settings />
-            </IconButton>
-          </Box>
-
-          {/* Quick Actions */}
-          <Box display="flex" gap={1}>
-            {!isAdminAuthenticated && !isUserAuthenticated && (
-              <>
-                <Box flex={1}>
-                  <Button
-                    fullWidth
-                    variant="outlined"
-                    size="small"
-                    startIcon={<Login />}
-                    onClick={onUserLogin}
-                  >
-                    Login
-                  </Button>
-                </Box>
-                <Box flex={1}>
-                  <Button
-                    fullWidth
-                    variant="contained"
-                    size="small"
-                    startIcon={<Person />}
-                    onClick={onGuestLogin}
-                  >
-                    Guest
-                  </Button>
-                </Box>
-              </>
-            )}
-            {(isAdminAuthenticated || isUserAuthenticated) && (
-              <Box width="100%">
-                <Button
-                  fullWidth
-                  variant="outlined"
-                  size="small"
-                  startIcon={<Logout />}
-                  onClick={onLogout}
-                  color="error"
-                >
-                  Logout
-                </Button>
-              </Box>
-            )}
-            {!isAdminAuthenticated && !isUserAuthenticated && (
-              <Box flex={1}>
-                <Button
-                  fullWidth
-                  variant="text"
-                  size="small"
-                  onClick={async () => {
-                    // Hint user to go to Login for email entry, or try quick reset if email known
-                    enqueueSnackbar('Open Login to enter your email, then click "Forgot password".', { variant: 'info' });
-                  }}
-                >
-                  Forgot password?
-                </Button>
-              </Box>
-            )}
-          </Box>
-        </CardContent>
-      </Card>
+      {/* User status section removed */}
 
       {/* Image Upload Section */}
       <Card sx={{ mb: 2 }}>
@@ -232,29 +151,7 @@ export const UserExperience: React.FC<UserExperienceProps> = ({
         </CardContent>
       </Card>
 
-      {/* User Menu */}
-      <Menu
-        anchorEl={userMenuAnchor}
-        open={Boolean(userMenuAnchor)}
-        onClose={handleUserMenuClose}
-      >
-        {!isAdminAuthenticated && (
-          <MenuItem onClick={() => { onAdminLogin(); handleUserMenuClose(); }}>
-            <ListItemIcon>
-              <AdminPanelSettings fontSize="small" />
-            </ListItemIcon>
-            <ListItemText>Admin Login</ListItemText>
-          </MenuItem>
-        )}
-        {!isUserAuthenticated && (
-          <MenuItem onClick={() => { onUserRegister(); handleUserMenuClose(); }}>
-            <ListItemIcon>
-              <Person fontSize="small" />
-            </ListItemIcon>
-            <ListItemText>Register</ListItemText>
-          </MenuItem>
-        )}
-      </Menu>
+      {/* User menu removed */}
     </>
   );
 }; 

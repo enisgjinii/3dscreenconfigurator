@@ -80,7 +80,7 @@ export const canUseCameraControls = (
   isAdminAuthenticated: boolean,
   isUserAuthenticated: boolean
 ): boolean => {
-  return isAdminAuthenticated; // Only admins can control camera
+  return isAdminAuthenticated; // Only admins can control camera; users get fixed angle
 };
 
 export const getSidebarWidth = (
