@@ -54,7 +54,7 @@ import { enqueueSnackbar } from 'notistack';
 import useStore from '@/store/useStore';
 import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
-import { storeGLBFile, listGLBFiles, deleteGLBFile } from '@/services/firebaseFirestore';
+import { storeGLBFile, listGLBFiles, deleteGLBFile, checkGLBFileExists } from '@/services/firebaseFirestore';
 
 // Utility function to extract mesh names from a GLTF scene
 const extractMeshNames = (scene: THREE.Object3D): string[] => {
@@ -89,6 +89,7 @@ const MeshExtractor: React.FC<{ modelPath: string; onMeshesExtracted: (meshes: s
 export const AdminPanel: React.FC = () => {
   const {
     models,
+    staticModels,
     settings,
     isAdminPanelOpen,
     closeAdminPanel,
@@ -96,6 +97,7 @@ export const AdminPanel: React.FC = () => {
     updateModel,
     deleteModel,
     toggleModelActive,
+    toggleStaticModelActive,
     updateSettings,
   } = useAdminStore();
 
@@ -217,6 +219,35 @@ export const AdminPanel: React.FC = () => {
     }
   };
 
+  // Check and fix missing models
+  const handleCheckMissingModels = async () => {
+    try {
+      const missingModels: string[] = [];
+      
+      for (const model of models) {
+        if (model.modelPath.startsWith('firestore://')) {
+          const docId = model.modelPath.replace('firestore://', '');
+          const exists = await checkGLBFileExists(docId);
+          if (!exists) {
+            missingModels.push(model.name);
+          }
+        }
+      }
+      
+      if (missingModels.length > 0) {
+        enqueueSnackbar(
+          `Found ${missingModels.length} missing models: ${missingModels.join(', ')}`, 
+          { variant: 'warning' }
+        );
+      } else {
+        enqueueSnackbar('All models are present in Firestore', { variant: 'success' });
+      }
+    } catch (error) {
+      console.error('Error checking missing models:', error);
+      enqueueSnackbar('Failed to check models', { variant: 'error' });
+    }
+  };
+
   const handleSaveModel = () => {
     if (newModel.name && newModel.value && newModel.modelPath) {
       const model: Omit<ModelData, 'id' | 'createdAt' | 'updatedAt'> = {
@@ -229,7 +260,10 @@ export const AdminPanel: React.FC = () => {
         category: newModel.category || '',
         allowCameraControls: newModel.allowCameraControls ?? true,
       };
-      addModel(model);
+      addModel(model).then(() => {
+        // Force refresh data after adding model
+        useAdminStore.getState().refreshData();
+      });
       setNewModel({
         name: '',
         value: '',
@@ -255,6 +289,8 @@ export const AdminPanel: React.FC = () => {
 
   const activeModels = models.filter(model => model.isActive);
   const inactiveModels = models.filter(model => !model.isActive);
+  const activeStaticModels = staticModels.filter(model => model.isActive);
+  const inactiveStaticModels = staticModels.filter(model => !model.isActive);
 
   return (
     <Dialog
@@ -268,6 +304,14 @@ export const AdminPanel: React.FC = () => {
           <Settings />
           <Typography variant="h6">Admin Panel</Typography>
           <Box flexGrow={1} />
+          <Button
+            size="small"
+            variant="outlined"
+            onClick={handleCheckMissingModels}
+            sx={{ mr: 1 }}
+          >
+            Check Models
+          </Button>
           <Chip 
             label={`${activeModels.length} Active`} 
             color="success" 
@@ -561,6 +605,124 @@ export const AdminPanel: React.FC = () => {
                     )}
                   </AccordionDetails>
                 </Accordion>
+
+                {/* Static Models */}
+                <Accordion defaultExpanded>
+                  <AccordionSummary expandIcon={<ExpandMore />}>
+                    <Typography variant="subtitle1" fontWeight="bold">
+                      Static Models ({activeStaticModels.length})
+                    </Typography>
+                  </AccordionSummary>
+                  <AccordionDetails>
+                    <Alert severity="info" sx={{ mb: 2 }}>
+                      Static models are built into the app. You can only toggle their visibility.
+                    </Alert>
+                    <List dense>
+                      {activeStaticModels.map((model) => (
+                        <ListItem key={model.id} sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 1, mb: 1 }}>
+                          <ListItemText
+                            primary={
+                              <Box display="flex" alignItems="center" gap={1}>
+                                <Typography variant="subtitle2">
+                                  {model.name}
+                                </Typography>
+                                <Chip label="Static" color="info" size="small" />
+                                <Chip label="Active" color="success" size="small" />
+                                {model.category && (
+                                  <Chip label={model.category} size="small" variant="outlined" />
+                                )}
+                              </Box>
+                            }
+                            secondary={
+                              <Box>
+                                <Typography variant="caption" display="block">
+                                  Path: {model.modelPath}
+                                </Typography>
+                                <Typography variant="caption" display="block">
+                                  Size: {model.requiredDimensions.width}×{model.requiredDimensions.height}px
+                                </Typography>
+                                {model.description && (
+                                  <Typography variant="caption" display="block">
+                                    {model.description}
+                                  </Typography>
+                                )}
+                              </Box>
+                            }
+                          />
+                          <ListItemSecondaryAction>
+                            <Box display="flex" gap={1}>
+                              <Tooltip title="Toggle Visibility">
+                                <IconButton
+                                  onClick={() => toggleStaticModelActive(model.id)}
+                                  color="success"
+                                  size="small"
+                                >
+                                  <Visibility />
+                                </IconButton>
+                              </Tooltip>
+                            </Box>
+                          </ListItemSecondaryAction>
+                        </ListItem>
+                      ))}
+                    </List>
+                  </AccordionDetails>
+                </Accordion>
+
+                {/* Inactive Static Models */}
+                {inactiveStaticModels.length > 0 && (
+                  <Accordion>
+                    <AccordionSummary expandIcon={<ExpandMore />}>
+                      <Typography variant="subtitle1" fontWeight="bold">
+                        Inactive Static Models ({inactiveStaticModels.length})
+                      </Typography>
+                    </AccordionSummary>
+                    <AccordionDetails>
+                      <List dense>
+                        {inactiveStaticModels.map((model) => (
+                          <ListItem key={model.id} sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 1, mb: 1 }}>
+                            <ListItemText
+                              primary={
+                                <Box display="flex" alignItems="center" gap={1}>
+                                  <Typography variant="subtitle2">
+                                    {model.name}
+                                  </Typography>
+                                  <Chip label="Static" color="info" size="small" />
+                                  <Chip label="Inactive" color="default" size="small" />
+                                  {model.category && (
+                                    <Chip label={model.category} size="small" variant="outlined" />
+                                  )}
+                                </Box>
+                              }
+                              secondary={
+                                <Box>
+                                  <Typography variant="caption" display="block">
+                                    Path: {model.modelPath}
+                                  </Typography>
+                                  <Typography variant="caption" display="block">
+                                    Size: {model.requiredDimensions.width}×{model.requiredDimensions.height}px
+                                  </Typography>
+                                </Box>
+                              }
+                            />
+                            <ListItemSecondaryAction>
+                              <Box display="flex" gap={1}>
+                                <Tooltip title="Activate Model">
+                                  <IconButton
+                                    onClick={() => toggleStaticModelActive(model.id)}
+                                    color="default"
+                                    size="small"
+                                  >
+                                    <VisibilityOff />
+                                  </IconButton>
+                                </Tooltip>
+                              </Box>
+                            </ListItemSecondaryAction>
+                          </ListItem>
+                        ))}
+                      </List>
+                    </AccordionDetails>
+                  </Accordion>
+                )}
 
                 {/* Active Models */}
                 <Accordion defaultExpanded>

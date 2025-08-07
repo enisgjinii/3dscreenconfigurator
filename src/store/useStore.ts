@@ -129,23 +129,25 @@ const EXPORT_FORMATS = [
 ];
 
 const useStore = create<AppState>((set, get) => {
-  // Always derive from admin store
+  // Get active models from admin store
   const getActiveModels = () => {
     const adminStore = useAdminStore.getState();
-    return adminStore.models.filter(model => model.isActive);
-  };
-  const getSettings = () => useAdminStore.getState().settings;
-  const getPreviewAsUser = () => useAdminStore.getState().previewAsUser;
-  const getAllowCameraControls = (modelValue: string) => {
-    const adminStore = useAdminStore.getState();
-    const model = adminStore.models.find(m => m.value === modelValue);
-    if (!model) return false;
     
-    // Admin always has access
-    if (adminStore.isAdminAuthenticated) return true;
+    // Combine static models and Firestore models
+    const allModels = [
+      ...adminStore.staticModels.filter(model => model.isActive),
+      ...adminStore.models.filter(model => model.isActive)
+    ];
     
-    // For users and guests, check model and global settings
-    return !!model.allowCameraControls && !!adminStore.settings.allowUserCameraControls;
+    console.log('getActiveModels called:', {
+      staticModelsCount: adminStore.staticModels.length,
+      activeStaticModelsCount: adminStore.staticModels.filter(model => model.isActive).length,
+      firestoreModelsCount: adminStore.models.length,
+      activeFirestoreModelsCount: adminStore.models.filter(model => model.isActive).length,
+      totalActiveModels: allModels.length
+    });
+    
+    return allModels;
   };
 
   const activeModels = getActiveModels();
@@ -636,8 +638,19 @@ const useStore = create<AppState>((set, get) => {
 
     // Synced admin data
     getActiveModels,
-    getSettings,
-    getAllowCameraControls,
+    getSettings: () => useAdminStore.getState().settings,
+    getAllowCameraControls: (modelValue: string) => {
+      const adminStore = useAdminStore.getState();
+      const model = adminStore.models.find(m => m.value === modelValue);
+      if (!model) return false;
+      
+      // Admin always has access
+      if (adminStore.isAdminAuthenticated) return true;
+      
+      // For users and guests, check model and global settings
+      const settings = adminStore.settings;
+      return !!model.allowCameraControls && !!settings?.allowUserCameraControls;
+    },
   };
 });
 

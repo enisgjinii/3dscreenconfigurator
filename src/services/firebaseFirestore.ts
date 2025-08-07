@@ -45,6 +45,7 @@ export interface AppSettings {
     height: number;
   };
   maintenanceMode: boolean;
+  allowUserCameraControls: boolean; // New: Allow users to control camera
   createdAt: any;
   updatedAt: any;
 }
@@ -172,14 +173,29 @@ export const storeGLBFile = async (
   }
 };
 
+// Check if a GLB file exists in Firestore
+export const checkGLBFileExists = async (docId: string): Promise<boolean> => {
+  try {
+    const docRef = doc(db, 'uploadedModels', docId);
+    const docSnap = await getDoc(docRef);
+    return docSnap.exists();
+  } catch (error) {
+    console.error('Error checking if GLB file exists:', error);
+    return false;
+  }
+};
+
 // Get GLB file data from Firestore (handles both chunked and non-chunked)
 export const getGLBFileData = async (docId: string): Promise<string | null> => {
   try {
+    console.log('Attempting to get GLB file data for docId:', docId);
+    
     const docRef = doc(db, 'uploadedModels', docId);
     const docSnap = await getDoc(docRef);
     
     if (docSnap.exists()) {
       const data = docSnap.data();
+      console.log('Document exists, data keys:', Object.keys(data));
       
       if (data.isChunked) {
         // Reconstruct from chunks
@@ -189,6 +205,8 @@ export const getGLBFileData = async (docId: string): Promise<string | null> => {
         const chunksQuery = query(chunksCollection, orderBy('chunkIndex'));
         const chunksSnapshot = await getDocs(chunksQuery);
         
+        console.log(`Found ${chunksSnapshot.docs.length} chunks`);
+        
         const chunks: string[] = [];
         chunksSnapshot.forEach(chunkDoc => {
           const chunkData = chunkDoc.data();
@@ -197,15 +215,29 @@ export const getGLBFileData = async (docId: string): Promise<string | null> => {
         
         // Combine all chunks
         const fullBase64 = chunks.join('');
+        console.log('Successfully reconstructed chunked file, length:', fullBase64.length);
         return fullBase64;
       } else {
         // Direct storage
+        console.log('Using direct storage, data length:', data.data?.length || 0);
         return data.data;
       }
+    } else {
+      console.error('Document does not exist for docId:', docId);
+      return null;
     }
-    return null;
   } catch (error) {
-    console.error('Error getting GLB file data:', error);
+    console.error('Error getting GLB file data for docId:', docId, error);
+    
+    // Check if it's a permission error
+    if (error instanceof Error) {
+      if (error.message.includes('permission') || error.message.includes('permission-denied')) {
+        console.error('Permission denied accessing Firestore. Check security rules.');
+      } else if (error.message.includes('network') || error.message.includes('fetch')) {
+        console.error('Network error accessing Firestore. Check internet connection.');
+      }
+    }
+    
     throw error;
   }
 };
@@ -393,6 +425,7 @@ export const createDefaultSettings = async (): Promise<void> => {
         height: 1080,
       },
       maintenanceMode: false,
+      allowUserCameraControls: true, // Default to true
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });

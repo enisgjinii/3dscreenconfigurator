@@ -1,4 +1,4 @@
-import React, { useRef, useState, useEffect } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
   Box,
   Typography,
@@ -56,6 +56,7 @@ import {
 } from '@/lib/authUtils';
 import { enqueueSnackbar } from 'notistack';
 import { MeshList } from './MeshList';
+import { checkGLBFileExists } from '@/services/firebaseFirestore';
 
 export const Sidebar: React.FC = () => {
   const {
@@ -103,18 +104,48 @@ export const Sidebar: React.FC = () => {
   } = useStore();
 
   const {
+    models,
+    staticModels,
+    settings,
+    isAdminPanelOpen,
+    closeAdminPanel,
+    addModel,
+    updateModel,
+    deleteModel,
+    toggleModelActive,
+    toggleStaticModelActive,
+    updateSettings,
     isAdminAuthenticated,
     isUserAuthenticated,
     currentUser,
-    models,
-    settings,
-    isAdminPanelOpen,
     openAdminPanel,
-    closeAdminPanel,
     logout,
     logoutUser,
     createGuestUser,
+    isFirebaseConnected,
+    firebaseError,
   } = useAdminStore();
+
+  // Get combined active models from store
+  const activeModels = useStore.getState().getActiveModels();
+  const inactiveModels = models.filter(model => !model.isActive);
+  const activeStaticModels = staticModels.filter(model => model.isActive);
+  const inactiveStaticModels = staticModels.filter(model => !model.isActive);
+
+  // Debug logging
+  console.log('All models:', models);
+  console.log('Static models:', staticModels);
+  console.log('Active static models:', activeStaticModels);
+  console.log('Combined active models:', activeModels);
+  console.log('Selected model:', selectedModel);
+
+  // Ensure selectedModel is valid
+  useEffect(() => {
+    if (activeModels.length > 0 && (!selectedModel || !activeModels.find(m => m.value === selectedModel.value))) {
+      // If no model is selected or selected model is not in active models, select the first one
+      setSelectedModel(activeModels[0].value);
+    }
+  }, [activeModels, selectedModel, setSelectedModel]);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [showAdminLogin, setShowAdminLogin] = useState(false);
@@ -124,8 +155,6 @@ export const Sidebar: React.FC = () => {
   const [currentFileName, setCurrentFileName] = useState<string | null>(null);
   const [currentFileSize, setCurrentFileSize] = useState<number | null>(null);
   const [showPDFGuide, setShowPDFGuide] = useState(false);
-
-  const activeModels = models.filter(model => model.isActive);
 
   const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -206,7 +235,7 @@ export const Sidebar: React.FC = () => {
         <Card sx={{ mb: 2 }}>
           <CardContent sx={{ pb: 1 }}>
             <Typography variant="subtitle2" fontWeight="bold" gutterBottom>
-              Select Model
+              Model Selection
             </Typography>
             <FormControl fullWidth size="small">
               <InputLabel>Model</InputLabel>
@@ -230,8 +259,62 @@ export const Sidebar: React.FC = () => {
           </CardContent>
         </Card>
 
+        {/* Debug Information - Admin Only */}
+        {isAdminAuthenticated && (
+          <Card sx={{ mb: 2, bgcolor: 'grey.50' }}>
+            <CardContent sx={{ pb: 1 }}>
+              <Typography variant="subtitle2" fontWeight="bold" gutterBottom>
+                Debug Info
+              </Typography>
+              <Box sx={{ fontSize: '0.75rem', fontFamily: 'monospace' }}>
+                <div>Firebase Connected: {isFirebaseConnected ? '✅' : '❌'}</div>
+                {firebaseError && <div>Error: {firebaseError}</div>}
+                <div>Total Models: {models.length}</div>
+                <div>Active Models: {activeModels.length}</div>
+                <div>Selected Model: {selectedModel?.name || 'None'}</div>
+                {selectedModel?.modelPath?.startsWith('firestore://') && (
+                  <div>Model Path: {selectedModel.modelPath}</div>
+                )}
+                {models.length === 0 && (
+                  <div style={{ color: 'red', marginTop: 8 }}>
+                    ⚠️ No models found. Check Firebase connection and data.
+                  </div>
+                )}
+              </Box>
+              <Box sx={{ display: 'flex', gap: 1, mt: 1 }}>
+                <Button 
+                  size="small" 
+                  variant="outlined" 
+                  onClick={() => {
+                    useAdminStore.getState().refreshData();
+                    enqueueSnackbar('Data refreshed', { variant: 'info' });
+                  }}
+                >
+                  Refresh Data
+                </Button>
+                {selectedModel?.modelPath?.startsWith('firestore://') && (
+                  <Button 
+                    size="small" 
+                    variant="outlined" 
+                    onClick={async () => {
+                      const docId = selectedModel.modelPath.replace('firestore://', '');
+                      const exists = await checkGLBFileExists(docId);
+                      enqueueSnackbar(
+                        `Model ${exists ? 'exists' : 'does not exist'} in Firestore`, 
+                        { variant: exists ? 'success' : 'error' }
+                      );
+                    }}
+                  >
+                    Check Model
+                  </Button>
+                )}
+              </Box>
+            </CardContent>
+          </Card>
+        )}
+
         {/* Mesh Selection - Admin Only */}
-        {selectedModel && isAdminAuthenticated && (
+        {selectedModel && isAdminAuthenticated && !selectedModel.modelPath.startsWith('firestore://') && (
           <Card sx={{ mb: 2 }}>
             <CardContent sx={{ pb: 1 }}>
               <Typography variant="subtitle2" fontWeight="bold" gutterBottom>
@@ -246,6 +329,34 @@ export const Sidebar: React.FC = () => {
                   onToggleVisibility={toggleMeshVisibility}
                 />
               </Box>
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Firestore Model Info - Admin Only */}
+        {selectedModel && isAdminAuthenticated && selectedModel.modelPath.startsWith('firestore://') && (
+          <Card sx={{ mb: 2, bgcolor: 'info.50' }}>
+            <CardContent sx={{ pb: 1 }}>
+              <Typography variant="subtitle2" fontWeight="bold" gutterBottom>
+                Firestore Model
+              </Typography>
+              <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+                This model is stored in Firestore. Mesh selection is not available for Firestore models.
+              </Typography>
+              <Button 
+                size="small" 
+                variant="outlined" 
+                onClick={async () => {
+                  const docId = selectedModel.modelPath.replace('firestore://', '');
+                  const exists = await checkGLBFileExists(docId);
+                  enqueueSnackbar(
+                    `Model ${exists ? 'exists' : 'does not exist'} in Firestore`, 
+                    { variant: exists ? 'success' : 'error' }
+                  );
+                }}
+              >
+                Check Model Status
+              </Button>
             </CardContent>
           </Card>
         )}

@@ -40,18 +40,50 @@ export const MeshList: React.FC<MeshListProps> = ({
   hiddenMeshes,
   onToggleVisibility
 }) => {
-  const { scene } = useGLTF(modelPath) as any;
   const [meshNames, setMeshNames] = useState<string[]>([]);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  // Check if this is a Firestore URL
+  const isFirestoreUrl = modelPath.startsWith('firestore://');
 
   useEffect(() => {
-    if (scene) setMeshNames(getMeshNames(scene));
-  }, [scene]);
+    if (isFirestoreUrl) {
+      // For Firestore URLs, we can't extract mesh names directly
+      // This would require loading the model data first
+      setMeshNames([]);
+      setError('Mesh list not available for Firestore models');
+      setIsLoading(false);
+    } else {
+      // For local URLs, we can use useGLTF
+      setIsLoading(true);
+      setError(null);
+    }
+  }, [modelPath, isFirestoreUrl]);
 
-  if (!scene) {
+  // Only use useGLTF for non-Firestore URLs
+  const gltf = !isFirestoreUrl ? useGLTF(modelPath) : null;
+
+  useEffect(() => {
+    if (gltf && gltf.scene && !isFirestoreUrl) {
+      setMeshNames(getMeshNames(gltf.scene));
+      setIsLoading(false);
+    }
+  }, [gltf, isFirestoreUrl]);
+
+  if (isLoading) {
     return (
       <Box display="flex" justifyContent="center" p={1}>
         <CircularProgress size={20} />
       </Box>
+    );
+  }
+
+  if (error) {
+    return (
+      <Alert severity="info">
+        {error}
+      </Alert>
     );
   }
 
@@ -132,5 +164,5 @@ export const MeshList: React.FC<MeshListProps> = ({
   );
 };
 
-// Preload helper
+// Preload helper - only for local models
 useGLTF.preload('/Screen.glb');

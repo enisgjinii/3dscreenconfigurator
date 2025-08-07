@@ -52,6 +52,8 @@ export function ScreenModel() {
     const loadModelFromFirestore = async () => {
       if (!selectedModel?.modelPath) return;
       
+      console.log('Loading model with path:', selectedModel.modelPath);
+      
       // Check if this is a Firestore URL (firestore://)
       if (selectedModel.modelPath.startsWith('firestore://')) {
         try {
@@ -63,14 +65,32 @@ export function ScreenModel() {
             // Convert base64 to data URL
             const dataUrl = `data:application/octet-stream;base64,${base64Data}`;
             setModelDataUrl(dataUrl);
-            console.log('Model data loaded from Firestore');
+            console.log('Model data loaded from Firestore successfully');
           } else {
-            setError('Model data not found in Firestore');
+            console.error('Model data not found in Firestore');
+            setError('Model data not found in Firestore. The file may have been deleted or corrupted.');
+            
+            // Try to fallback to a default model if available
+            const fallbackModel = useStore.getState().selectedModel;
+            if (fallbackModel && fallbackModel.modelPath && !fallbackModel.modelPath.startsWith('firestore://')) {
+              console.log('Attempting to use fallback model:', fallbackModel.modelPath);
+              setModelDataUrl(null); // Clear the Firestore URL to use local path
+            }
           }
         } catch (error) {
           console.error('Error loading model from Firestore:', error);
-          setError('Failed to load model from Firestore');
+          setError('Failed to load model from Firestore. Please try refreshing or re-uploading the model.');
+          
+          // Try to fallback to a default model if available
+          const fallbackModel = useStore.getState().selectedModel;
+          if (fallbackModel && fallbackModel.modelPath && !fallbackModel.modelPath.startsWith('firestore://')) {
+            console.log('Attempting to use fallback model:', fallbackModel.modelPath);
+            setModelDataUrl(null); // Clear the Firestore URL to use local path
+          }
         }
+      } else {
+        console.log('Using local model path:', selectedModel.modelPath);
+        setModelDataUrl(null); // Clear any previous Firestore URL
       }
     };
 
@@ -110,11 +130,41 @@ export function ScreenModel() {
   // Determine the model URL to use
   const modelUrl = modelDataUrl || modelPath;
   
+  // Check if this is a Firestore URL that we need to handle specially
+  const isFirestoreUrl = modelPath && modelPath.startsWith('firestore://');
+  
+  // Only use useGLTF for non-Firestore URLs or when we have the data URL
+  const gltf = !isFirestoreUrl || modelDataUrl ? useGLTF(modelUrl) : null;
+  
   try {
     console.log('Attempting to load model from path:', modelUrl);
+    console.log('Is Firestore URL:', isFirestoreUrl);
+    console.log('Has model data URL:', !!modelDataUrl);
+    
+    // If this is a Firestore URL and we don't have the data yet, show loading
+    if (isFirestoreUrl && !modelDataUrl) {
+      console.log('Waiting for Firestore data to load...');
+      
+      // If there's an error loading from Firestore, show error state
+      if (error) {
+        console.log('Error loading from Firestore:', error);
+        return (
+          <mesh>
+            <boxGeometry args={[1, 1, 1]} />
+            <meshStandardMaterial color="red" />
+          </mesh>
+        );
+      }
+      
+      return (
+        <mesh>
+          <boxGeometry args={[1, 1, 1]} />
+          <meshStandardMaterial color="orange" />
+        </mesh>
+      );
+    }
     
     // Try to load the model
-    const gltf = useGLTF(modelUrl);
     console.log('GLTF loaded:', gltf);
     
     // Set loading to false when model is loaded
@@ -371,7 +421,6 @@ export function ScreenModel() {
     );
   } catch (error) {
     console.error('Error loading 3D model:', error);
-    setError(error instanceof Error ? error.message : 'Unknown error loading model');
     return (
       <mesh>
         <boxGeometry args={[1, 1, 1]} />

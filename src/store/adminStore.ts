@@ -28,6 +28,7 @@ import {
   UserSession
 } from '@/services/firebaseFirestore';
 import { auth } from '@/lib/firebase';
+import { STATIC_MODELS } from '@/lib/constants';
 
 export interface AdminState {
   // Authentication
@@ -38,6 +39,7 @@ export interface AdminState {
   
   // Data
   models: ModelData[];
+  staticModels: ModelData[]; // New: Static models from constants
   settings: AppSettings | null;
   
   // UI State
@@ -72,6 +74,7 @@ export interface AdminState {
   updateModel: (id: string, updates: Partial<ModelData>) => Promise<void>;
   deleteModel: (id: string) => Promise<void>;
   toggleModelActive: (id: string) => Promise<void>;
+  toggleStaticModelActive: (id: string) => void; // New: Toggle static models
   reorderModels: (startIndex: number, endIndex: number) => void;
   
   // Settings management
@@ -104,6 +107,7 @@ export const useAdminStore = create<AdminState>()(
         currentUser: null,
         currentSession: null,
         models: [],
+        staticModels: STATIC_MODELS, // Initialize static models
         settings: null,
         activeTab: 'models',
         previewAsUser: false,
@@ -111,6 +115,12 @@ export const useAdminStore = create<AdminState>()(
         isAdminPanelOpen: false,
         isFirebaseConnected: false,
         firebaseError: null,
+
+        // Debug logging for static models
+        ...(() => {
+          console.log('Admin store initialized with static models:', STATIC_MODELS.length);
+          return {};
+        })(),
 
         // Authentication
         login: async (email: string, password: string) => {
@@ -306,6 +316,14 @@ export const useAdminStore = create<AdminState>()(
           }
         },
 
+        toggleStaticModelActive: (id) => {
+          set((state) => ({
+            staticModels: state.staticModels.map((model) =>
+              model.id === id ? { ...model, isActive: !model.isActive } : model
+            ),
+          }));
+        },
+
         reorderModels: (startIndex, endIndex) => {
           const models = [...get().models];
           const [reorderedItem] = models.splice(startIndex, 1);
@@ -435,6 +453,7 @@ export const useAdminStore = create<AdminState>()(
         isUserAuthenticated: state.isUserAuthenticated,
         currentUser: state.currentUser,
         currentSession: state.currentSession,
+        staticModels: state.staticModels, // Preserve static models
       }),
     }
   )
