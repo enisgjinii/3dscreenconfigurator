@@ -11,9 +11,12 @@ import {
   Typography,
   IconButton,
   Link,
+  FormControlLabel,
+  Checkbox,
 } from '@mui/material';
 import { Close, Person, Login } from '@mui/icons-material';
 import { useAdminStore } from '@/store/adminStore';
+import { requestPasswordReset } from '@/services/firebaseAuth';
 import { enqueueSnackbar } from 'notistack';
 
 interface UserLoginProps {
@@ -26,6 +29,7 @@ export const UserLogin: React.FC<UserLoginProps> = ({ open, onClose }) => {
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
+  const [remember, setRemember] = useState(true);
 
   const { loginUser } = useAdminStore();
 
@@ -35,7 +39,7 @@ export const UserLogin: React.FC<UserLoginProps> = ({ open, onClose }) => {
     setError('');
 
     try {
-      const success = await loginUser(email, password);
+      const success = await loginUser(email, password, remember);
       
       if (success) {
         enqueueSnackbar('Login successful!', { variant: 'success' });
@@ -118,14 +122,30 @@ export const UserLogin: React.FC<UserLoginProps> = ({ open, onClose }) => {
             required
             disabled={isLoading}
           />
+
+          <Box sx={{ mt: 1 }}>
+            <FormControlLabel
+              control={<Checkbox checked={remember} onChange={(e) => setRemember(e.target.checked)} />}
+              label="Remember me"
+            />
+          </Box>
           
           <Box sx={{ mt: 2, textAlign: 'center' }}>
             <Link
               href="#"
               variant="body2"
-              onClick={(e) => {
+              onClick={async (e) => {
                 e.preventDefault();
-                enqueueSnackbar('Contact support to reset your password.', { variant: 'info' });
+                if (!email) {
+                  enqueueSnackbar('Enter your email first.', { variant: 'warning' });
+                  return;
+                }
+                try {
+                  await requestPasswordReset(email);
+                  enqueueSnackbar('Password reset email sent.', { variant: 'success' });
+                } catch (err: any) {
+                  enqueueSnackbar(err?.message || 'Failed to send reset email.', { variant: 'error' });
+                }
               }}
             >
               Forgot password?

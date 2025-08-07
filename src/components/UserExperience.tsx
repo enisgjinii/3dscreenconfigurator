@@ -25,6 +25,7 @@ import {
   CheckCircle,
 } from '@mui/icons-material';
 import { useAdminStore } from '@/store/adminStore';
+import { requestPasswordReset } from '@/services/firebaseAuth';
 import { getUserRole, getDisplayName } from '@/lib/authUtils';
 import { enqueueSnackbar } from 'notistack';
 
@@ -136,6 +137,21 @@ export const UserExperience: React.FC<UserExperienceProps> = ({
                   color="error"
                 >
                   Logout
+                </Button>
+              </Box>
+            )}
+            {!isAdminAuthenticated && !isUserAuthenticated && (
+              <Box flex={1}>
+                <Button
+                  fullWidth
+                  variant="text"
+                  size="small"
+                  onClick={async () => {
+                    // Hint user to go to Login for email entry, or try quick reset if email known
+                    enqueueSnackbar('Open Login to enter your email, then click "Forgot password".', { variant: 'info' });
+                  }}
+                >
+                  Forgot password?
                 </Button>
               </Box>
             )}

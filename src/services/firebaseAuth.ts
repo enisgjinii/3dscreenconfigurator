@@ -3,6 +3,10 @@ import {
   createUserWithEmailAndPassword,
   signOut,
   onAuthStateChanged,
+  setPersistence,
+  browserLocalPersistence,
+  browserSessionPersistence,
+  sendPasswordResetEmail,
   User as FirebaseUser,
   UserCredential,
 } from 'firebase/auth';
@@ -37,8 +41,10 @@ export interface AdminData {
 }
 
 // User authentication
-export const signInUser = async (email: string, password: string): Promise<UserData> => {
+export const signInUser = async (email: string, password: string, remember: boolean = true): Promise<UserData> => {
   try {
+    // Set persistence based on remember flag
+    await setPersistence(auth, remember ? browserLocalPersistence : browserSessionPersistence);
     const userCredential: UserCredential = await signInWithEmailAndPassword(auth, email, password);
     const user = userCredential.user;
     
@@ -81,8 +87,9 @@ export const signInUser = async (email: string, password: string): Promise<UserD
 };
 
 // Admin authentication
-export const signInAdmin = async (email: string, password: string): Promise<AdminData> => {
+export const signInAdmin = async (email: string, password: string, remember: boolean = true): Promise<AdminData> => {
   try {
+    await setPersistence(auth, remember ? browserLocalPersistence : browserSessionPersistence);
     const userCredential: UserCredential = await signInWithEmailAndPassword(auth, email, password);
     const user = userCredential.user;
     
@@ -153,6 +160,16 @@ export const signOutUser = async (): Promise<void> => {
 // Auth state listener
 export const onAuthStateChange = (callback: (user: FirebaseUser | null) => void) => {
   return onAuthStateChanged(auth, callback);
+};
+
+// Password reset
+export const requestPasswordReset = async (email: string): Promise<void> => {
+  try {
+    await sendPasswordResetEmail(auth, email);
+  } catch (error) {
+    console.error('Error sending password reset email:', error);
+    throw error;
+  }
 };
 
 // Get current user data

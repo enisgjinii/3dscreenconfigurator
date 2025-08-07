@@ -123,11 +123,11 @@ export const useAdminStore = create<AdminState>()(
         })(),
 
         // Authentication
-        login: async (email: string, password: string) => {
+        login: async (email: string, password: string, remember: boolean = true) => {
           set({ isLoading: true });
           
           try {
-            const adminData = await signInAdmin(email, password);
+            const adminData = await signInAdmin(email, password, remember);
             
             // Create session
             const sessionId = await createSession(adminData.uid, true);
@@ -148,11 +148,11 @@ export const useAdminStore = create<AdminState>()(
           }
         },
 
-        loginUser: async (email: string, password: string, rememberMe: boolean = false) => {
+        loginUser: async (email: string, password: string, rememberMe: boolean = true) => {
           set({ isLoading: true });
           
           try {
-            const userData = await signInUser(email, password);
+            const userData = await signInUser(email, password, rememberMe);
             
             // Create session
             const sessionId = await createSession(userData.uid, false);

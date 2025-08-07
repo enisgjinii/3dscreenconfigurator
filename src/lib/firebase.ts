@@ -4,14 +4,27 @@ import { getAuth, Auth } from "firebase/auth";
 import { getFirestore, Firestore } from "firebase/firestore";
 import { getStorage, FirebaseStorage } from "firebase/storage";
 
-// Your web app's Firebase configuration
+// Prefer env-based configuration with sane fallbacks
+const envConfig = {
+  apiKey: (import.meta as any)?.env?.VITE_FIREBASE_API_KEY,
+  authDomain: (import.meta as any)?.env?.VITE_FIREBASE_AUTH_DOMAIN,
+  projectId: (import.meta as any)?.env?.VITE_FIREBASE_PROJECT_ID,
+  storageBucket: (import.meta as any)?.env?.VITE_FIREBASE_STORAGE_BUCKET,
+  messagingSenderId: (import.meta as any)?.env?.VITE_FIREBASE_MESSAGING_SENDER_ID,
+  appId: (import.meta as any)?.env?.VITE_FIREBASE_APP_ID,
+};
+
+// Fallbacks for local development
+const fallbackProjectId = "stephenfreem367";
+const fallbackStorageBucket = `${fallbackProjectId}.appspot.com`;
+
 const firebaseConfig = {
-  apiKey: "AIzaSyAk29wx85zKZ-KABO8phaJHjYnWwVqf3j0",
-  authDomain: "stephenfreem367.firebaseapp.com",
-  projectId: "stephenfreem367",
-  storageBucket: "stephenfreem367.firebasestorage.app",
-  messagingSenderId: "57739551751",
-  appId: "1:57739551751:web:6b55c0ea9e5c29f96236a2"
+  apiKey: envConfig.apiKey || "AIzaSyAk29wx85zKZ-KABO8phaJHjYnWwVqf3j0",
+  authDomain: envConfig.authDomain || "stephenfreem367.firebaseapp.com",
+  projectId: envConfig.projectId || fallbackProjectId,
+  storageBucket: envConfig.storageBucket || fallbackStorageBucket,
+  messagingSenderId: envConfig.messagingSenderId || "57739551751",
+  appId: envConfig.appId || "1:57739551751:web:6b55c0ea9e5c29f96236a2",
 };
 
 // Validate Firebase config

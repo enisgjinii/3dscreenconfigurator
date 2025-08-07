@@ -10,6 +10,8 @@ import {
   Box,
   Typography,
   IconButton,
+  FormControlLabel,
+  Checkbox,
 } from '@mui/material';
 import { Close, AdminPanelSettings } from '@mui/icons-material';
 import { useAdminStore } from '@/store/adminStore';
@@ -25,6 +27,7 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ open, onClose }) => {
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
+  const [remember, setRemember] = useState(true);
 
   const { login } = useAdminStore();
 
@@ -34,7 +37,7 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ open, onClose }) => {
     setError('');
 
     try {
-      const success = await login(email, password);
+      const success = await login(email, password, remember as any);
       
       if (success) {
         enqueueSnackbar('Admin login successful!', { variant: 'success' });
@@ -117,6 +120,12 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ open, onClose }) => {
             required
             disabled={isLoading}
           />
+          <Box sx={{ mt: 1 }}>
+            <FormControlLabel
+              control={<Checkbox checked={remember} onChange={(e) => setRemember(e.target.checked)} />}
+              label="Remember me"
+            />
+          </Box>
         </DialogContent>
         
         <DialogActions sx={{ p: 2 }}>
