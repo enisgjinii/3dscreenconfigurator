@@ -35,7 +35,6 @@ import {
   CheckCircle,
   Visibility,
   VisibilityOff,
-  Info,
 } from '@mui/icons-material';
 import useStore from '@/store/useStore';
 import { useAdminStore } from '@/store/adminStore';
@@ -43,10 +42,6 @@ import { AdminPanel } from './AdminPanel';
 // Admin login modal removed; admin enters via hidden URL
 // import { UserLogin } from './UserLogin';
 // Register removed
-import { PDFPageSelector } from './PDFPageSelector';
-import { PDFQualitySelector } from './PDFQualitySelector';
-import { PDFProcessingStatus } from './PDFProcessingStatus';
-import { PDFTroubleshootingGuide } from './PDFTroubleshootingGuide';
 import { UserExperience } from './UserExperience';
 import { AdminExperience } from './AdminExperience';
 
@@ -93,9 +88,6 @@ export const Sidebar: React.FC = () => {
     canRedo,
     handleDownload,
     handleImageUpload,
-    handlePDFUpload,
-    pdfPageNumber,
-    pdfTotalPages,
     isLoading,
   } = useStore();
 
@@ -137,10 +129,7 @@ export const Sidebar: React.FC = () => {
   // Admin login modal removed
   // const [showUserLogin, setShowUserLogin] = useState(false);
   // const [showUserRegister, setShowUserRegister] = useState(false);
-  const [pdfQuality, setPdfQuality] = useState<'low' | 'medium' | 'high' | 'ultra'>('high');
-  const [currentFileName, setCurrentFileName] = useState<string | null>(null);
-  const [currentFileSize, setCurrentFileSize] = useState<number | null>(null);
-  const [showPDFGuide, setShowPDFGuide] = useState(false);
+  
   const [imageValid, setImageValid] = useState<null | { valid: boolean; actual?: { w: number; h: number } }>(null);
 
   // Auto-open admin login for hidden admin URL (/admin or ?admin=1)
@@ -157,18 +146,10 @@ export const Sidebar: React.FC = () => {
         type: file.type,
         size: file.size
       });
-      
-      // Track file info for status display
-      setCurrentFileName(file.name);
-      setCurrentFileSize(file.size);
-      
-      // Handle PDF files with quality setting
-      if (file.type === 'application/pdf') {
-        // Use advanced PDF processor with quality setting
-        handlePDFUpload(file, 1, pdfQuality); // Start with page 1
-      } else {
-        // Handle regular image files
+      if (file.type.startsWith('image/')) {
         handleImageUpload(file);
+      } else {
+        enqueueSnackbar('Please upload an image file.', { variant: 'error' });
       }
     }
   };
@@ -246,7 +227,7 @@ export const Sidebar: React.FC = () => {
         <input
           ref={fileInputRef}
           type="file"
-          accept="image/*,application/pdf"
+          accept="image/*"
           onChange={handleFileUpload}
           style={{ display: 'none' }}
         />
@@ -315,119 +296,6 @@ export const Sidebar: React.FC = () => {
 
         {/* Model Meshes removed per request */}
 
-        {/* Firestore Model Info - Admin Only */}
-        {selectedModel && isAdminAuthenticated && selectedModel.modelPath.startsWith('firestore://') && (
-          <Card sx={{ mb: 2, bgcolor: 'info.50' }}>
-            <CardContent sx={{ pb: 1 }}>
-              <Typography variant="subtitle2" fontWeight="bold" gutterBottom>
-                Firestore Model
-              </Typography>
-              <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-                This model is stored in Firestore. Mesh selection is not available for Firestore models.
-              </Typography>
-              <Button 
-                size="small" 
-                variant="outlined" 
-                onClick={async () => {
-                  const docId = selectedModel.modelPath.replace('firestore://', '');
-                  const exists = await checkGLBFileExists(docId);
-                  enqueueSnackbar(
-                    `Model ${exists ? 'exists' : 'does not exist'} in Firestore`, 
-                    { variant: exists ? 'success' : 'error' }
-                  );
-                }}
-              >
-                Check Model Status
-              </Button>
-            </CardContent>
-          </Card>
-        )}
-
-        {/* PDF Processing Status */}
-        {settings?.showPDFToolsForUsers !== false && (currentFileName || currentFileSize || pdfTotalPages > 1) && (
-          <Card sx={{ mb: 2 }}>
-            <CardContent sx={{ pb: 1 }}>
-              <Box display="flex" alignItems="center" gap={1} mb={1}>
-                <Info fontSize="small" color="action" />
-                <Typography variant="subtitle2" fontWeight="bold">
-                  PDF Status
-                </Typography>
-              </Box>
-              <Tooltip title="PDF processing progress" placement="top" arrow>
-                <Box>
-                  <PDFProcessingStatus 
-                    fileName={currentFileName || undefined}
-                    fileSize={currentFileSize || undefined}
-                  />
-                </Box>
-              </Tooltip>
-            </CardContent>
-          </Card>
-        )}
-
-        {/* PDF Quality Settings - Show only when PDF is uploaded or being processed */}
-        {settings?.showPDFToolsForUsers !== false && (currentFileName?.toLowerCase().endsWith('.pdf') || pdfTotalPages > 1) && (
-          <PDFQualitySelector
-            quality={pdfQuality}
-            onQualityChange={(quality) => {
-              setPdfQuality(quality);
-              // Re-process current PDF with new quality if available
-              const fileInput = fileInputRef.current;
-              if (fileInput?.files?.[0] && fileInput.files[0].type === 'application/pdf') {
-                handlePDFUpload(fileInput.files[0], pdfPageNumber, quality);
-              }
-            }}
-            disabled={isLoading}
-          />
-        )}
-
-        {/* PDF Page Navigation */}
-        {settings?.showPDFToolsForUsers !== false && (
-        <PDFPageSelector 
-          onPageChange={(pageNumber) => {
-            // Re-upload the current file with the new page number
-            const fileInput = fileInputRef.current;
-            if (fileInput?.files?.[0]) {
-              handlePDFUpload(fileInput.files[0], pageNumber, pdfQuality);
-            }
-          }}
-          disabled={isLoading}
-        />
-        )}
-
-        {/* PDF Help & Troubleshooting */}
-        {settings?.showHelpForUsers !== false && (currentFileName?.toLowerCase().endsWith('.pdf') || pdfTotalPages > 1 || showPDFGuide) && (
-          <Card sx={{ mb: 2 }}>
-            <CardContent sx={{ pb: 1 }}>
-              <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1 }}>
-                <Typography variant="subtitle2" fontWeight="bold">
-                  PDF Help & Tips
-                </Typography>
-                <Button
-                  size="small"
-                  variant={showPDFGuide ? 'contained' : 'outlined'}
-                  onClick={() => setShowPDFGuide(!showPDFGuide)}
-                  sx={{ minWidth: 'auto', px: 1 }}
-                >
-                  {showPDFGuide ? 'Hide' : 'Help'}
-                </Button>
-              </Box>
-              
-              {showPDFGuide && (
-                <PDFTroubleshootingGuide 
-                  show={showPDFGuide}
-                  onClose={() => setShowPDFGuide(false)}
-                />
-              )}
-              
-              {!showPDFGuide && (
-                <Typography variant="caption" color="text.secondary">
-                  Having issues with PDF processing? Click "Help" for troubleshooting tips and best practices.
-                </Typography>
-              )}
-            </CardContent>
-          </Card>
-        )}
 
         {/* Render appropriate experience based on user type */}
         {isAdminAuthenticated ? (

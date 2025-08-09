@@ -2,7 +2,6 @@ import React, { useEffect, useState, useMemo } from 'react';
 import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import useStore from '@/store/useStore';
-import { getGLBFileData } from '@/services/firebaseFirestore';
 
 function ModelFromUrl({ url }: { url: string }) {
   const gltf: any = useGLTF(url);
@@ -23,6 +22,7 @@ function ModelFromUrl({ url }: { url: string }) {
     setTimeout(() => useStore.getState().setModelSize(scaledBox.getSize(new THREE.Vector3())), 0);
     if (scaledCenter.length() > 0.1) cloned.position.sub(scaledCenter);
 
+    let appliedCount = 0;
     cloned.traverse((child: THREE.Object3D) => {
       if (child instanceof THREE.Mesh && child.material) {
         const isHidden = hiddenMeshes.includes(child.name);
@@ -45,7 +45,7 @@ function ModelFromUrl({ url }: { url: string }) {
           applyHighlight(child.material, isHighlighted);
         }
 
-        if (texture && !isCylinderMesh && !child.name.toLowerCase().includes('plane')) {
+        if (texture && !isCylinderMesh) {
           const applyTexture = (mat: any) => {
             if (
               mat instanceof THREE.MeshStandardMaterial ||
@@ -67,6 +67,7 @@ function ModelFromUrl({ url }: { url: string }) {
                 mat.emissiveIntensity = 0.1;
               }
               mat.needsUpdate = true;
+              appliedCount += 1;
             }
           };
 
@@ -75,6 +76,31 @@ function ModelFromUrl({ url }: { url: string }) {
         }
       }
     });
+
+    // Fallback: if no materials received the texture, apply to the first mesh we find
+    if (texture && appliedCount === 0) {
+      let applied = false;
+      cloned.traverse((child: THREE.Object3D) => {
+        if (applied) return;
+        if (child instanceof THREE.Mesh && child.material) {
+          const applyTexture = (mat: any) => {
+            if (
+              mat instanceof THREE.MeshStandardMaterial ||
+              mat instanceof THREE.MeshBasicMaterial ||
+              mat instanceof THREE.MeshLambertMaterial ||
+              mat instanceof THREE.MeshPhongMaterial
+            ) {
+              mat.map = texture;
+              mat.map.flipY = false;
+              mat.map.needsUpdate = true;
+              applied = true;
+            }
+          };
+          if (Array.isArray(child.material)) child.material.forEach(applyTexture);
+          else applyTexture(child.material);
+        }
+      });
+    }
 
     return cloned;
   }, [scene, texture, imageRotation, imageScale, highlightedMesh, hiddenMeshes]);
@@ -141,54 +167,10 @@ export function ScreenModel() {
     }
   }, [selectedModel]);
   
-  // Handle Firestore-based model loading
+  // Determine model URL from local path (Firebase removed)
   useEffect(() => {
-    const loadModelFromFirestore = async () => {
       if (!selectedModel?.modelPath) return;
-      
-      console.log('Loading model with path:', selectedModel.modelPath);
-      
-      // Check if this is a Firestore URL (firestore://)
-      if (selectedModel.modelPath.startsWith('firestore://')) {
-        try {
-          const docId = selectedModel.modelPath.replace('firestore://', '');
-          console.log('Loading model from Firestore with ID:', docId);
-          
-          const base64Data = await getGLBFileData(docId);
-          if (base64Data) {
-            // Convert base64 to data URL
-            const dataUrl = `data:application/octet-stream;base64,${base64Data}`;
-            setModelDataUrl(dataUrl);
-            console.log('Model data loaded from Firestore successfully');
-          } else {
-            console.error('Model data not found in Firestore');
-            setError('Model data not found in Firestore. The file may have been deleted or corrupted.');
-            
-            // Try to fallback to a default model if available
-            const fallbackModel = useStore.getState().selectedModel;
-            if (fallbackModel && fallbackModel.modelPath && !fallbackModel.modelPath.startsWith('firestore://')) {
-              console.log('Attempting to use fallback model:', fallbackModel.modelPath);
-              setModelDataUrl(null); // Clear the Firestore URL to use local path
-            }
-          }
-        } catch (error) {
-          console.error('Error loading model from Firestore:', error);
-          setError('Failed to load model from Firestore. Please try refreshing or re-uploading the model.');
-          
-          // Try to fallback to a default model if available
-          const fallbackModel = useStore.getState().selectedModel;
-          if (fallbackModel && fallbackModel.modelPath && !fallbackModel.modelPath.startsWith('firestore://')) {
-            console.log('Attempting to use fallback model:', fallbackModel.modelPath);
-            setModelDataUrl(null); // Clear the Firestore URL to use local path
-          }
-        }
-      } else {
-        console.log('Using local model path:', selectedModel.modelPath);
-        setModelDataUrl(null); // Clear any previous Firestore URL
-      }
-    };
-
-    loadModelFromFirestore();
+    setModelDataUrl(null);
   }, [selectedModel]);
   
   // Cleanup effect for texture disposal
@@ -220,33 +202,17 @@ export function ScreenModel() {
   }
   
   const { modelPath } = selectedModel;
-  const isFirestoreUrl = modelPath && modelPath.startsWith('firestore://');
-  const modelUrl = modelDataUrl || (!isFirestoreUrl ? modelPath : '');
-
-  // Loading state for Firestore until we have data URL
-  if (isFirestoreUrl && !modelDataUrl) {
-    return error ? (
-      <mesh>
-        <boxGeometry args={[1, 1, 1]} />
-        <meshStandardMaterial color="red" />
-      </mesh>
-    ) : (
-      <mesh>
-        <boxGeometry args={[1, 1, 1]} />
-        <meshStandardMaterial color="orange" />
-      </mesh>
-    );
-  }
-
+  const modelUrl = modelDataUrl || modelPath;
+  
   if (!modelUrl) {
-    return (
-      <mesh>
-        <boxGeometry args={[1, 1, 1]} />
-        <meshStandardMaterial color="yellow" />
-      </mesh>
-    );
-  }
-
+      return (
+        <mesh>
+          <boxGeometry args={[1, 1, 1]} />
+          <meshStandardMaterial color="yellow" />
+        </mesh>
+      );
+    }
+    
   return <ModelFromUrl url={modelUrl} />;
 }
 
@@ -255,4 +221,4 @@ useGLTF.preload('/Screen.glb');
 useGLTF.preload('/Table-stand.glb');
 useGLTF.preload('/Banner1.glb');
 useGLTF.preload('/Main Panel- Feet Version 2.glb');
-useGLTF.preload('/Main Panel- Version 2.glb');
+useGLTF.preload('/Main Panel- Version 2.glb'); 

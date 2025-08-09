@@ -42,9 +42,6 @@ export interface AppSettings {
   defaultExportQuality: number;
   adminPassword: string;
   sessionTimeout: number;
-  // Admin can control what users see
-  showPDFToolsForUsers: boolean;
-  showHelpForUsers: boolean;
   showValidationChipsForUsers: boolean;
   updatedAt: string;
 }
@@ -163,14 +160,12 @@ class BrowserDatabase {
         enableImageValidation: true,
         enableUndoRedo: true,
         maxFileSize: 10485760, // 10MB
-        allowedFormats: ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'],
+        allowedFormats: ['image/jpeg', 'image/png', 'image/webp'],
         defaultLightingPreset: 'studio',
         defaultExportFormat: 'png',
         defaultExportQuality: 0.9,
         adminPassword: 'admin123',
         sessionTimeout: 3600000, // 1 hour
-        showPDFToolsForUsers: true,
-        showHelpForUsers: true,
         showValidationChipsForUsers: true,
         updatedAt: now,
       },
@@ -340,10 +335,10 @@ class BrowserDatabase {
   }
 
   saveModels(models: ModelData[]): void {
-    console.log('Saving models to database:', models.map(m => ({ id: m.id, name: m.name, isActive: m.isActive })));
+    console.log('Saving models to database:', models.map(m => ({ id: m.id, name: m.name, visibleToUsers: m.visibleToUsers })));
     this.data.models = models;
     this.saveDatabase();
-    console.log('Models saved successfully. Active count:', models.filter(m => m.isActive).length);
+    console.log('Models saved successfully. Visible count:', models.filter(m => m.visibleToUsers).length);
   }
 }
 

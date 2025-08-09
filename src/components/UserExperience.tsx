@@ -82,7 +82,7 @@ export const UserExperience: React.FC<UserExperienceProps> = ({
       <Card sx={{ mb: 2 }}>
         <CardContent sx={{ pb: 1 }}>
           <Typography variant="subtitle2" fontWeight="bold" gutterBottom>
-            Upload Image or PDF
+            Upload Image
           </Typography>
           <Button
             fullWidth
@@ -93,7 +93,7 @@ export const UserExperience: React.FC<UserExperienceProps> = ({
             disabled={isUploading}
             sx={{ mb: 1 }}
           >
-            {texture ? 'Change File' : 'Upload File'}
+            {texture ? 'Change Image' : 'Upload Image'}
           </Button>
           
           {texture && (
@@ -145,7 +145,7 @@ export const UserExperience: React.FC<UserExperienceProps> = ({
           
           {!texture && selectedModel && (
             <Alert severity="info" sx={{ mt: 1 }}>
-              Please upload an image or PDF
+              Please upload an image
             </Alert>
           )}
         </CardContent>

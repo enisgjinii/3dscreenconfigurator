@@ -32,6 +32,6 @@ export default defineConfig({
     chunkSizeWarningLimit: 1000,
   },
   optimizeDeps: {
-    include: ['three', '@react-three/fiber', '@react-three/drei', 'pdfjs-dist'],
+    include: ['three', '@react-three/fiber', '@react-three/drei'],
   },
 }) 

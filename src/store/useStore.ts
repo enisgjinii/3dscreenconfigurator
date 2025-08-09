@@ -5,9 +5,6 @@ import { SmartImageProcessor, ImageAnalysis, ImageOptimization } from '@/service
 import { AdvancedCameraController, CameraPreset } from '@/services/cameraController';
 import { SmartValidationService, ValidationResult } from '@/services/validationService';
 import { enqueueSnackbar } from 'notistack';
-import PDFRenderer from '@/services/pdfRenderer';
-import AdvancedPDFProcessor from '@/services/advancedPDFProcessor';
-import PDFTextureOptimizer from '@/services/pdfTextureOptimizer';
 
 interface HistoryState {
   image: string | null;
@@ -41,11 +38,7 @@ interface AppState {
   isImageOptimizing: boolean;
   optimizationResult: ImageOptimization | null;
   
-  // PDF state
-  pdfPageNumber: number;
-  setPdfPageNumber: (pageNumber: number) => void;
-  pdfTotalPages: number;
-  setPdfTotalPages: (totalPages: number) => void;
+  
 
   // Image processing state
   imageRotation: number;
@@ -107,7 +100,6 @@ interface AppState {
   optimizeImage: (file: File) => Promise<void>;
   switchCameraPreset: (presetId: string) => Promise<void>;
   autoOptimizeImage: (file: File) => Promise<void>;
-  handlePDFUpload: (file: File, pageNumber?: number, quality?: 'low' | 'medium' | 'high' | 'ultra') => Promise<void>;
 
   // Synced admin data
   getActiveModels: () => any[];
@@ -159,9 +151,7 @@ const useStore = create<AppState>((set, get) => {
     isImageOptimizing: false,
     optimizationResult: null,
 
-    // PDF state initialization
-    pdfPageNumber: 1,
-    pdfTotalPages: 1,
+    
 
     // Image processing state initialization
     imageRotation: 0,
@@ -247,13 +237,7 @@ const useStore = create<AppState>((set, get) => {
       set({ selfIllumination: intensity });
     },
 
-    setPdfPageNumber: (pageNumber) => {
-      set({ pdfPageNumber: pageNumber });
-    },
-
-    setPdfTotalPages: (totalPages) => {
-      set({ pdfTotalPages: totalPages });
-    },
+    
 
     setLightingPreset: (presetValue) => {
       const preset = LIGHTING_PRESETS.find((p: { value: string; }) => p.value === presetValue);
@@ -387,13 +371,9 @@ const useStore = create<AppState>((set, get) => {
             console.error('FileReader error:', error);
           };
           reader.readAsDataURL(file);
-        } else if (file.type === 'application/pdf') {
-          console.log('Processing PDF file');
-          // Use the new PDF handler
-          await get().handlePDFUpload(file);
         } else {
           console.log('Unsupported file type:', file.type);
-          enqueueSnackbar('Please upload an image or PDF file.', { variant: 'error' });
+          enqueueSnackbar('Please upload an image file.', { variant: 'error' });
         }
       }
     },
@@ -404,8 +384,10 @@ const useStore = create<AppState>((set, get) => {
       set({ dragActive: false });
       if (e.dataTransfer.files && e.dataTransfer.files[0]) {
         const file = e.dataTransfer.files[0];
-        if (file.type.startsWith('image/') || file.type === 'application/pdf') {
+        if (file.type.startsWith('image/')) {
           get().handleImageUpload(file);
+        } else {
+          enqueueSnackbar('Please drop an image file.', { variant: 'error' });
         }
       }
     },
@@ -524,122 +506,7 @@ const useStore = create<AppState>((set, get) => {
       }
     },
 
-    handlePDFUpload: async (file: File, pageNumber: number = 1, quality?: 'low' | 'medium' | 'high' | 'ultra') => {
-      try {
-        set({ isLoading: true });
-        
-        // Get total pages first
-        const totalPages = await PDFRenderer.getPDFPages(file);
-        set({ pdfTotalPages: totalPages });
-        
-        // Validate page number
-        if (pageNumber < 1 || pageNumber > totalPages) {
-          pageNumber = 1;
-        }
-        set({ pdfPageNumber: pageNumber });
-        
-        // Get current selected model for optimal processing
-        const { selectedModel } = get();
-        const modelType = selectedModel?.value || 'screen';
-        
-        // Use advanced PDF texture optimizer for best results
-        const PDFTextureOptimizer = (await import('@/services/pdfTextureOptimizer')).default;
-        const AdvancedPDFProcessor = (await import('@/services/advancedPDFProcessor')).default;
-        
-        // Get optimal processing options for the selected model
-        const processingOptions = AdvancedPDFProcessor.getOptimalOptionsForModel(modelType);
-        const textureOptions = PDFTextureOptimizer.getOptimalTextureSettings(modelType);
-        
-        // Allow quality override if provided
-        const finalProcessingOptions = {
-          ...processingOptions,
-          ...(quality && { quality }), // Override quality if provided
-        };
-        
-        // Create optimized texture using the advanced optimizer
-        const optimizedResult = await PDFTextureOptimizer.createOptimizedTexture(
-          file, 
-          pageNumber, 
-          finalProcessingOptions,
-          textureOptions
-        );
-        
-        // Set the processed image and optimized texture
-        set({ 
-          uploadedImage: optimizedResult.dataURL,
-          texture: optimizedResult.texture,
-          isLoading: false 
-        });
-        
-        // Save to history
-        get().saveToHistory({ image: optimizedResult.dataURL });
-        
-        // Show detailed success message
-        const { metadata } = optimizedResult;
-        const processingTimeMs = metadata.processingTime.toFixed(0);
-        const memoryUsageMB = (metadata.processedWidth * metadata.processedHeight * 4 / (1024 * 1024)).toFixed(1);
-        
-        enqueueSnackbar(
-          `PDF page ${pageNumber}/${totalPages} optimized! (${processingTimeMs}ms, ${memoryUsageMB}MB)`, 
-          { variant: 'success', autoHideDuration: 5000 }
-        );
-        
-        // Log detailed processing info
-        console.log('PDF Processing Complete:', {
-          metadata,
-          textureInfo: PDFTextureOptimizer.getTextureInfo(optimizedResult.texture),
-          compressionRatio: `${(metadata.compressionRatio * 100).toFixed(1)}%`,
-          qualityUsed: metadata.quality,
-        });
-        
-      } catch (error) {
-        set({ isLoading: false });
-        console.error('PDF processing error:', error);
-        
-        // Show detailed error message based on error type
-        if (error instanceof Error) {
-          if (error.message.includes('Invalid page number')) {
-            enqueueSnackbar(`Invalid page number. PDF has ${get().pdfTotalPages} pages.`, { 
-              variant: 'error',
-              autoHideDuration: 5000
-            });
-          } else if (error.message.includes('worker') || error.message.includes('Worker')) {
-            enqueueSnackbar('PDF processing is having network issues. The system will use a fallback method.', { 
-              variant: 'warning',
-              autoHideDuration: 6000
-            });
-          } else if (error.message.includes('PDF processing failed')) {
-            enqueueSnackbar('PDF processing failed. The file may be corrupted or use unsupported features.', { 
-              variant: 'warning',
-              autoHideDuration: 6000
-            });
-          } else if (error.message.includes('Network') || error.message.includes('fetch')) {
-            enqueueSnackbar('Network error while processing PDF. Please check your connection.', { 
-              variant: 'error',
-              autoHideDuration: 5000
-            });
-          } else {
-            enqueueSnackbar(`PDF processing error: ${error.message}`, { 
-              variant: 'error',
-              autoHideDuration: 5000
-            });
-          }
-        } else {
-          enqueueSnackbar('Unknown error occurred while processing PDF.', { 
-            variant: 'error',
-            autoHideDuration: 5000
-          });
-        }
-        
-        // Suggest alternatives
-        setTimeout(() => {
-          enqueueSnackbar('Try converting the PDF to an image (JPG/PNG) for better compatibility.', { 
-            variant: 'info',
-            autoHideDuration: 6000
-          });
-        }, 1000);
-      }
-    },
+    
 
     // Synced admin data
     getActiveModels,
