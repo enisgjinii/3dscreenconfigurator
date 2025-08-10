@@ -42,18 +42,15 @@ function CameraAdjuster() {
     const distanceForWidth = halfWidth / (Math.tan(fovRadians / 2) * aspect);
     const baseDistance = Math.max(distanceForHeight, distanceForWidth);
 
-    // Cushion so model is fully in view (requested ultra-tight framing)
-    const distance = baseDistance * 0.50;
-
     // Target the model's center height (we ground at y=0 in ScreenModel)
     const targetY = halfHeight;
 
     if (isAdminAuthenticated) {
-      // Slightly elevated isometric-like view for admins
+      const distance = baseDistance * 0.50;
       camera.position.set(0, targetY + distance * 0.2, distance);
     } else {
-      // Users: consistent, centered framing based on size
-      camera.position.set(0, targetY + distance * 0.15, distance);
+      const distance = baseDistance * 0.35;
+      camera.position.set(0, targetY + distance * 0.08, distance);
     }
 
     camera.lookAt(0, targetY, 0);
