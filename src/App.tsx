@@ -1,9 +1,9 @@
 import React, { useRef, useEffect, useState } from 'react';
-import { ACESFilmicToneMapping, SRGBColorSpace } from 'three';
+import { ACESFilmicToneMapping, SRGBColorSpace, PCFSoftShadowMap } from 'three';
 import { Box, Paper, CssBaseline, ThemeProvider, createTheme, IconButton, Typography } from '@mui/material';
 import { Info } from '@mui/icons-material';
 import { Canvas, useThree } from '@react-three/fiber';
-import { OrbitControls } from '@react-three/drei';
+import { OrbitControls, ContactShadows } from '@react-three/drei';
 import { Suspense, lazy } from 'react';
 import { Sidebar } from './components/Sidebar';
 import { Header } from './components/Header';
@@ -43,15 +43,19 @@ function CameraAdjuster() {
     const distanceForWidth = halfWidth / (Math.tan(fovRadians / 2) * aspect);
     const baseDistance = Math.max(distanceForHeight, distanceForWidth);
 
+    // Smart clamp: keep close but avoid clipping and excessive perspective distortion
+    const minDistance = Math.max(0.8, Math.min(1.2, Math.max(modelSize.x, modelSize.y) * 0.18));
+    const maxDistance = Math.max(modelSize.x, modelSize.y) * 1.2;
+
     // Target the model's center height (we ground at y=0 in ScreenModel)
     const targetY = halfHeight;
 
     if (isAdminAuthenticated) {
-      const distance = baseDistance * 0.50;
+      const distance = Math.min(Math.max(baseDistance * 0.50, minDistance), maxDistance);
       camera.position.set(0, targetY + distance * 0.2, distance);
     } else {
-      const distance = baseDistance * 0.25;
-      camera.position.set(0, targetY + distance * 0.05, distance);
+      const distance = Math.min(Math.max(baseDistance * 0.16, minDistance), maxDistance);
+      camera.position.set(0, targetY + distance * 0.04, distance);
     }
 
     camera.lookAt(0, targetY, 0);
@@ -322,7 +326,8 @@ function AppContent() {
   };
 
   const lighting = getLightingSetup();
-  const BRIGHTNESS_BOOST = 1.35;
+  const BRIGHTNESS_BOOST = 1.1;
+  const AMBIENT_SCALE = 0.35; // keep ambient low to avoid wash-out
 
   return (
     <ThemeProvider theme={theme}>
@@ -382,7 +387,11 @@ function AppContent() {
                   outputColorSpace: SRGBColorSpace,
                 }}
                 onCreated={({ gl }) => {
-                  gl.toneMappingExposure = 1.4;
+                  gl.toneMappingExposure = 1.15;
+                  gl.shadowMap.enabled = true;
+                  gl.shadowMap.type = PCFSoftShadowMap;
+                  // @ts-ignore - property exists at runtime
+                  gl.physicallyCorrectLights = true;
                 }}
                 camera={{ 
                   position: isAdminAuthenticated ? getAdminCameraPosition() : getUserCameraPosition(), 
@@ -402,13 +411,17 @@ function AppContent() {
                   
                   {/* Custom lighting setup instead of Environment */}
                   <ambientLight 
-                    intensity={lighting.ambient.intensity * BRIGHTNESS_BOOST} 
+                    intensity={lighting.ambient.intensity * AMBIENT_SCALE} 
                     color={lighting.ambient.color} 
                   />
                   <directionalLight 
+                    castShadow
                     position={lighting.directional.position} 
                     intensity={lighting.directional.intensity * BRIGHTNESS_BOOST}
                     color={lighting.directional.color}
+                    shadow-bias={-0.0001}
+                    shadow-mapSize-width={1024}
+                    shadow-mapSize-height={1024}
                   />
                   <pointLight 
                     position={lighting.point.position} 
@@ -433,6 +446,16 @@ function AppContent() {
                   
                   {/* 3D Model will be rendered here */}
                   {selectedModel && <ScreenModel />}
+
+                  <ContactShadows
+                    position={[0, 0.001, 0]}
+                    opacity={0.25}
+                    scale={20}
+                    blur={1.6}
+                    far={6}
+                    resolution={1024}
+                    color="#000000"
+                  />
                   
                   {/* Camera controls - Only for admins */}
                   {showCameraControls && (

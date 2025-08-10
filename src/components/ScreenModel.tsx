@@ -72,10 +72,12 @@ function ModelFromUrl({ url }: { url: string }) {
               if ('opacity' in mat) mat.opacity = 1;
 
               if (mat instanceof THREE.MeshStandardMaterial) {
-                mat.metalness = 0.0;
-                mat.roughness = 0.9;
+                mat.metalness = 0.05; // subtle reflections help realism
+                mat.roughness = 0.6;  // less matte to avoid grey look
                 mat.emissive = new THREE.Color(0x000000);
                 mat.emissiveIntensity = 0.0;
+                // Ensure texture drives color fully
+                mat.envMapIntensity = 0.3;
               }
               mat.needsUpdate = true;
               appliedCount += 1;
