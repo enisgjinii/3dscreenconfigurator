@@ -1,4 +1,5 @@
 import React, { useRef, useEffect, useState } from 'react';
+import { ACESFilmicToneMapping, SRGBColorSpace } from 'three';
 import { Box, Paper, CssBaseline, ThemeProvider, createTheme, IconButton, Typography } from '@mui/material';
 import { Info } from '@mui/icons-material';
 import { Canvas, useThree } from '@react-three/fiber';
@@ -49,8 +50,8 @@ function CameraAdjuster() {
       const distance = baseDistance * 0.50;
       camera.position.set(0, targetY + distance * 0.2, distance);
     } else {
-      const distance = baseDistance * 0.35;
-      camera.position.set(0, targetY + distance * 0.08, distance);
+      const distance = baseDistance * 0.25;
+      camera.position.set(0, targetY + distance * 0.05, distance);
     }
 
     camera.lookAt(0, targetY, 0);
@@ -321,6 +322,7 @@ function AppContent() {
   };
 
   const lighting = getLightingSetup();
+  const BRIGHTNESS_BOOST = 1.35;
 
   return (
     <ThemeProvider theme={theme}>
@@ -374,7 +376,14 @@ function AppContent() {
               }}
             >
               <Canvas 
-                gl={{ preserveDrawingBuffer: true }}
+                gl={{ 
+                  preserveDrawingBuffer: true,
+                  toneMapping: ACESFilmicToneMapping,
+                  outputColorSpace: SRGBColorSpace,
+                }}
+                onCreated={({ gl }) => {
+                  gl.toneMappingExposure = 1.4;
+                }}
                 camera={{ 
                   position: isAdminAuthenticated ? getAdminCameraPosition() : getUserCameraPosition(), 
                   fov: 45,
@@ -393,32 +402,32 @@ function AppContent() {
                   
                   {/* Custom lighting setup instead of Environment */}
                   <ambientLight 
-                    intensity={lighting.ambient.intensity} 
+                    intensity={lighting.ambient.intensity * BRIGHTNESS_BOOST} 
                     color={lighting.ambient.color} 
                   />
                   <directionalLight 
                     position={lighting.directional.position} 
-                    intensity={lighting.directional.intensity}
+                    intensity={lighting.directional.intensity * BRIGHTNESS_BOOST}
                     color={lighting.directional.color}
                   />
                   <pointLight 
                     position={lighting.point.position} 
-                    intensity={lighting.point.intensity}
+                    intensity={lighting.point.intensity * BRIGHTNESS_BOOST}
                     color={lighting.point.color}
                   />
                   <pointLight 
                     position={lighting.fill.position} 
-                    intensity={lighting.fill.intensity}
+                    intensity={lighting.fill.intensity * BRIGHTNESS_BOOST}
                     color={lighting.fill.color}
                   />
                   <pointLight 
                     position={lighting.backlight.position} 
-                    intensity={lighting.backlight.intensity}
+                    intensity={lighting.backlight.intensity * BRIGHTNESS_BOOST}
                     color={lighting.backlight.color}
                   />
                   <pointLight 
                     position={lighting.frontFill.position} 
-                    intensity={lighting.frontFill.intensity}
+                    intensity={lighting.frontFill.intensity * BRIGHTNESS_BOOST}
                     color={lighting.frontFill.color}
                   />
                   

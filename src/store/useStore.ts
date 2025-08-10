@@ -186,6 +186,13 @@ const useStore = create<AppState>((set, get) => {
           image,
           (tex) => {
             console.log('Texture loaded successfully:', tex);
+            try {
+              // Ensure correct color space for photographic textures
+              (tex as any).colorSpace = THREE.SRGBColorSpace;
+              tex.anisotropy = Math.min(8, (typeof window !== 'undefined' ? (window as any).devicePixelRatio || 1 : 1) * 4);
+              tex.generateMipmaps = true;
+              tex.needsUpdate = true;
+            } catch {}
             set({ texture: tex, isLoading: false });
             get().saveToHistory({ image });
             enqueueSnackbar('Texture loaded successfully!', { variant: 'success' });

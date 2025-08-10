@@ -65,9 +65,17 @@ function ModelFromUrl({ url }: { url: string }) {
               mat.map.offset.set(0, 0);
               mat.map.center.set(0.5, 0.5);
               mat.map.needsUpdate = true;
+
+              // Ensure full albedo and no accidental dimming
+              if ('color' in mat) mat.color = new THREE.Color(0xffffff);
+              if ('transparent' in mat) mat.transparent = false;
+              if ('opacity' in mat) mat.opacity = 1;
+
               if (mat instanceof THREE.MeshStandardMaterial) {
-                mat.emissive = new THREE.Color(0xffffff);
-                mat.emissiveIntensity = 0.1;
+                mat.metalness = 0.0;
+                mat.roughness = 0.9;
+                mat.emissive = new THREE.Color(0x000000);
+                mat.emissiveIntensity = 0.0;
               }
               mat.needsUpdate = true;
               appliedCount += 1;
