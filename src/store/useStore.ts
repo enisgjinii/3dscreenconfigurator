@@ -188,9 +188,13 @@ const useStore = create<AppState>((set, get) => {
             console.log('Texture loaded successfully:', tex);
             try {
               // Ensure correct color space for photographic textures
-              (tex as any).colorSpace = THREE.SRGBColorSpace;
-              tex.anisotropy = Math.min(8, (typeof window !== 'undefined' ? (window as any).devicePixelRatio || 1 : 1) * 4);
-              tex.generateMipmaps = true;
+          (tex as any).colorSpace = THREE.SRGBColorSpace;
+          tex.anisotropy = Math.min(8, (typeof window !== 'undefined' ? (window as any).devicePixelRatio || 1 : 1) * 4);
+          tex.generateMipmaps = true;
+          tex.minFilter = THREE.LinearMipmapLinearFilter;
+          tex.magFilter = THREE.LinearFilter;
+          tex.premultiplyAlpha = false;
+          tex.format = THREE.RGBAFormat;
               tex.needsUpdate = true;
             } catch {}
             set({ texture: tex, isLoading: false });

@@ -1,5 +1,5 @@
 import React, { useRef, useEffect, useState } from 'react';
-import { ACESFilmicToneMapping, SRGBColorSpace, PCFSoftShadowMap } from 'three';
+import { ACESFilmicToneMapping, ReinhardToneMapping, SRGBColorSpace, PCFSoftShadowMap } from 'three';
 import { Box, Paper, CssBaseline, ThemeProvider, createTheme, IconButton, Typography } from '@mui/material';
 import { Info } from '@mui/icons-material';
 import { Canvas, useThree } from '@react-three/fiber';
@@ -326,8 +326,8 @@ function AppContent() {
   };
 
   const lighting = getLightingSetup();
-  const BRIGHTNESS_BOOST = 1.1;
-  const AMBIENT_SCALE = 0.35; // keep ambient low to avoid wash-out
+  const BRIGHTNESS_BOOST = 1.0;
+  const AMBIENT_SCALE = 0.30; // keep ambient low to avoid wash-out
 
   return (
     <ThemeProvider theme={theme}>
@@ -386,8 +386,9 @@ function AppContent() {
                   toneMapping: ACESFilmicToneMapping,
                   outputColorSpace: SRGBColorSpace,
                 }}
-                onCreated={({ gl }) => {
-                  gl.toneMappingExposure = 1.15;
+                 onCreated={({ gl }) => {
+                   gl.toneMapping = ReinhardToneMapping;
+                   gl.toneMappingExposure = 1.0;
                   gl.shadowMap.enabled = true;
                   gl.shadowMap.type = PCFSoftShadowMap;
                   // @ts-ignore - property exists at runtime

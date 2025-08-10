@@ -32,7 +32,8 @@ function ModelFromUrl({ url }: { url: string }) {
         child.visible = !isHidden;
 
         const isHighlighted = highlightedMesh === child.name;
-        const isCylinderMesh = child.name.toLowerCase().includes('cylinder');
+        const nameLc = child.name.toLowerCase();
+        const isExcludedByName = nameLc.includes('cylinder') || nameLc.includes('plane');
 
         const applyHighlight = (mat: any, on: boolean) => {
           if (mat instanceof THREE.MeshStandardMaterial) {
@@ -48,7 +49,7 @@ function ModelFromUrl({ url }: { url: string }) {
           applyHighlight(child.material, isHighlighted);
         }
 
-        if (texture && !isCylinderMesh) {
+        if (texture && !isExcludedByName) {
           const applyTexture = (mat: any) => {
             if (
               mat instanceof THREE.MeshStandardMaterial ||
@@ -72,8 +73,8 @@ function ModelFromUrl({ url }: { url: string }) {
               if ('opacity' in mat) mat.opacity = 1;
 
               if (mat instanceof THREE.MeshStandardMaterial) {
-                mat.metalness = 0.05; // subtle reflections help realism
-                mat.roughness = 0.6;  // less matte to avoid grey look
+                mat.metalness = 0.02; // minimal metallic tint
+                mat.roughness = 0.5;  // slightly glossier to boost vibrancy
                 mat.emissive = new THREE.Color(0x000000);
                 mat.emissiveIntensity = 0.0;
                 // Ensure texture drives color fully
@@ -96,6 +97,9 @@ function ModelFromUrl({ url }: { url: string }) {
       model.traverse((child: THREE.Object3D) => {
         if (applied) return;
         if (child instanceof THREE.Mesh && child.material) {
+          const nameLc = child.name.toLowerCase();
+          const isExcludedByName = nameLc.includes('cylinder') || nameLc.includes('plane');
+          if (isExcludedByName) return;
           const applyTexture = (mat: any) => {
             if (
               mat instanceof THREE.MeshStandardMaterial ||
