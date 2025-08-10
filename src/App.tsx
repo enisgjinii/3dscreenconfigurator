@@ -382,6 +382,7 @@ function AppContent() {
             >
               <Canvas 
                 gl={{ 
+                   alpha: false,
                   preserveDrawingBuffer: true,
                   toneMapping: ACESFilmicToneMapping,
                   outputColorSpace: SRGBColorSpace,
@@ -393,6 +394,7 @@ function AppContent() {
                   gl.shadowMap.type = PCFSoftShadowMap;
                   // @ts-ignore - property exists at runtime
                   gl.physicallyCorrectLights = true;
+                   gl.setClearColor('#ffffff', 1);
                 }}
                 camera={{ 
                   position: isAdminAuthenticated ? getAdminCameraPosition() : getUserCameraPosition(), 
@@ -409,6 +411,8 @@ function AppContent() {
                 <Suspense fallback={null}>
                   {/* Camera adjustment for optimal framing */}
                   <CameraAdjuster />
+                  {/* Force white background for renders */}
+                  <color attach="background" args={["#ffffff"]} />
                   
                   {/* Custom lighting setup instead of Environment */}
                   <ambientLight 
