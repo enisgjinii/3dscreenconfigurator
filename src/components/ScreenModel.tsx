@@ -34,6 +34,10 @@ function ModelFromUrl({ url }: { url: string }) {
         const isHighlighted = highlightedMesh === child.name;
         const nameLc = child.name.toLowerCase();
         const isExcludedByName = nameLc.includes('cylinder') || nameLc.includes('plane');
+        
+        // For table stand model, only apply texture to Cube002
+        const isTableStand = url.includes('Table-stand.glb');
+        const shouldApplyTexture = isTableStand ? child.name === 'Cube002' : !isExcludedByName;
 
         const applyHighlight = (mat: any, on: boolean) => {
           if (mat instanceof THREE.MeshStandardMaterial) {
@@ -49,7 +53,7 @@ function ModelFromUrl({ url }: { url: string }) {
           applyHighlight(child.material, isHighlighted);
         }
 
-        if (texture && !isExcludedByName) {
+        if (texture && shouldApplyTexture) {
           const applyTexture = (mat: any) => {
             if (
               mat instanceof THREE.MeshStandardMaterial ||
@@ -99,7 +103,11 @@ function ModelFromUrl({ url }: { url: string }) {
         if (child instanceof THREE.Mesh && child.material) {
           const nameLc = child.name.toLowerCase();
           const isExcludedByName = nameLc.includes('cylinder') || nameLc.includes('plane');
-          if (isExcludedByName) return;
+          
+          // For table stand model, only apply texture to Cube002 in fallback
+          const isTableStand = url.includes('Table-stand.glb');
+          const shouldApplyTexture = isTableStand ? child.name === 'Cube002' : !isExcludedByName;
+          if (!shouldApplyTexture) return;
           const applyTexture = (mat: any) => {
             if (
               mat instanceof THREE.MeshStandardMaterial ||
