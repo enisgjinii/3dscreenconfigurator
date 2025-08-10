@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
+import { persist, createJSONStorage } from 'zustand/middleware';
 import { database, type ModelData, type AppSettings } from '@/lib/database';
 
 export interface AdminState {
@@ -302,7 +302,9 @@ export const useAdminStore = create<AdminState>()(
     },
     {
       name: 'admin-storage',
-       partialize: (state) => ({
+      // Store admin auth flags in sessionStorage so a new tab does NOT inherit admin state
+      storage: createJSONStorage(() => sessionStorage),
+      partialize: (state) => ({
         isAdminAuthenticated: state.isAdminAuthenticated,
         isUserAuthenticated: state.isUserAuthenticated,
         currentUser: state.currentUser,

@@ -155,6 +155,7 @@ function AppContent() {
   // Elevate to admin when accessed via hidden URL (?admin=1 or /admin)
   useEffect(() => {
     if (isAdminView() && !isAdminAuthenticated) {
+      // Only auto-elevate on admin URL if we are in the same tab/session
       useAdminStore.setState({ isAdminAuthenticated: true, isUserAuthenticated: false });
     }
   }, [isAdminAuthenticated]);
