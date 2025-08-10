@@ -11,19 +11,22 @@ function ModelFromUrl({ url }: { url: string }) {
   const scene = Array.isArray(gltf) ? gltf[0]?.scene : gltf?.scene;
   const clonedScene = useMemo(() => {
     if (!scene) return null;
-    const cloned = scene.clone();
-    const box = new THREE.Box3().setFromObject(cloned);
-    const center = box.getCenter(new THREE.Vector3());
-    const size = box.getSize(new THREE.Vector3());
-    cloned.position.sub(center);
-    cloned.scale.setScalar(imageScale);
-    const scaledBox = new THREE.Box3().setFromObject(cloned);
-    const scaledCenter = scaledBox.getCenter(new THREE.Vector3());
-    setTimeout(() => useStore.getState().setModelSize(scaledBox.getSize(new THREE.Vector3())), 0);
-    if (scaledCenter.length() > 0.1) cloned.position.sub(scaledCenter);
+    // Root group to manage pivot/scale cleanly
+    const rootGroup = new THREE.Group();
+    const model = scene.clone();
 
+    // Center XZ and ground Y=0 using original bounds
+    const originalBox = new THREE.Box3().setFromObject(model);
+    const originalCenter = originalBox.getCenter(new THREE.Vector3());
+    const originalMin = originalBox.min.clone();
+    // Move geometry so that:
+    // - X/Z are centered at 0
+    // - bottom rests on Y=0
+    model.position.set(-originalCenter.x, -originalMin.y, -originalCenter.z);
+
+    // Apply texture/highlight/visibility on the inner model
     let appliedCount = 0;
-    cloned.traverse((child: THREE.Object3D) => {
+    model.traverse((child: THREE.Object3D) => {
       if (child instanceof THREE.Mesh && child.material) {
         const isHidden = hiddenMeshes.includes(child.name);
         child.visible = !isHidden;
@@ -80,7 +83,7 @@ function ModelFromUrl({ url }: { url: string }) {
     // Fallback: if no materials received the texture, apply to the first mesh we find
     if (texture && appliedCount === 0) {
       let applied = false;
-      cloned.traverse((child: THREE.Object3D) => {
+      model.traverse((child: THREE.Object3D) => {
         if (applied) return;
         if (child instanceof THREE.Mesh && child.material) {
           const applyTexture = (mat: any) => {
@@ -102,7 +105,16 @@ function ModelFromUrl({ url }: { url: string }) {
       });
     }
 
-    return cloned;
+    // Add inner model under a root group so scaling keeps ground at y=0
+    rootGroup.add(model);
+    rootGroup.scale.setScalar(imageScale);
+
+    // Compute size after scale and expose for camera framing
+    const scaledBox = new THREE.Box3().setFromObject(rootGroup);
+    const scaledSize = scaledBox.getSize(new THREE.Vector3());
+    setTimeout(() => useStore.getState().setModelSize(scaledSize), 0);
+
+    return rootGroup;
   }, [scene, texture, imageRotation, imageScale, highlightedMesh, hiddenMeshes]);
 
   if (!scene) {
@@ -115,7 +127,7 @@ function ModelFromUrl({ url }: { url: string }) {
   }
 
   return clonedScene ? (
-    <primitive object={clonedScene} position={[0, 0, 0]} rotation={[0, 0, 0]} />
+    <primitive object={clonedScene} />
   ) : (
     <mesh>
       <boxGeometry args={[1, 1, 1]} />
