@@ -14,8 +14,10 @@ import {
   Brightness7,
   AdminPanelSettings,
   Info,
+  Help,
 } from '@mui/icons-material';
 import { useAdminStore } from '@/store/adminStore';
+import { GuideModal } from './GuideModal';
 
 interface HeaderProps {
   onToggleTheme: () => void;
@@ -24,6 +26,8 @@ interface HeaderProps {
 
 export const Header: React.FC<HeaderProps> = ({ onToggleTheme, isDark }) => {
   const { isAdminAuthenticated, isUserAuthenticated } = useAdminStore();
+  
+  const [showGuide, setShowGuide] = React.useState(false);
   
   // Check if admin mode is active via URL
   const isAdminMode = () => {
@@ -88,6 +92,18 @@ export const Header: React.FC<HeaderProps> = ({ onToggleTheme, isDark }) => {
             </>
           )}
 
+          {/* Help Button */}
+          <IconButton
+            onClick={() => setShowGuide(true)}
+            color="inherit"
+            sx={{ 
+              bgcolor: 'rgba(255,255,255,0.1)',
+              '&:hover': { bgcolor: 'rgba(255,255,255,0.2)' }
+            }}
+          >
+            <Help />
+          </IconButton>
+
           {/* Theme Toggle */}
           <IconButton
             onClick={onToggleTheme}
@@ -99,10 +115,15 @@ export const Header: React.FC<HeaderProps> = ({ onToggleTheme, isDark }) => {
           >
             {isDark ? <Brightness7 /> : <Brightness4 />}
           </IconButton>
-
-
         </Box>
       </Toolbar>
+
+      {/* Guide Modal */}
+      <GuideModal 
+        open={showGuide} 
+        onClose={() => setShowGuide(false)} 
+        isAdmin={isAdminView}
+      />
     </AppBar>
   );
 }; 

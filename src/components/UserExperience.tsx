@@ -17,6 +17,7 @@ import {
 import {
   Download,
   CloudUpload,
+  Help,
   // AdminPanelSettings,
   // Person,
   // Login,
@@ -25,7 +26,8 @@ import {
   // CheckCircle,
 } from '@mui/icons-material';
 import { useAdminStore } from '@/store/adminStore';
-// import { requestPasswordReset } from '@/services/firebaseAuth';
+import { GuideModal } from './GuideModal';
+
 import { getUserRole, getDisplayName } from '@/lib/authUtils';
 import { enqueueSnackbar } from 'notistack';
 
@@ -60,6 +62,8 @@ export const UserExperience: React.FC<UserExperienceProps> = ({
     isAdminAuthenticated,
     isUserAuthenticated,
   } = useAdminStore();
+
+  const [showGuide, setShowGuide] = React.useState(false);
 
   // const [userMenuAnchor, setUserMenuAnchor] = React.useState<null | HTMLElement>(null);
 
@@ -150,6 +154,29 @@ export const UserExperience: React.FC<UserExperienceProps> = ({
           )}
         </CardContent>
       </Card>
+
+      {/* Help Section */}
+      <Card sx={{ mb: 2 }}>
+        <CardContent sx={{ pb: 1 }}>
+          <Button
+            fullWidth
+            variant="outlined"
+            size="medium"
+            startIcon={<Help />}
+            onClick={() => setShowGuide(true)}
+            color="info"
+          >
+            How to Use
+          </Button>
+        </CardContent>
+      </Card>
+
+      {/* Guide Modal */}
+      <GuideModal 
+        open={showGuide} 
+        onClose={() => setShowGuide(false)} 
+        isAdmin={false}
+      />
 
       {/* User menu removed */}
     </>

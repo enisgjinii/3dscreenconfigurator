@@ -8,7 +8,7 @@ import { Suspense, lazy } from 'react';
 import { Sidebar } from './components/Sidebar';
 import { Header } from './components/Header';
 import { ScreenModel } from './components/ScreenModel';
-import { FirebaseProvider } from './components/FirebaseProvider';
+
 import useStore from './store/useStore';
 import { useAdminStore } from './store/adminStore';
 import { AdvancedCameraController } from '@/services/cameraController';
@@ -833,11 +833,7 @@ function AppContent() {
 }
 
 function App() {
-  return (
-    <FirebaseProvider>
-      <AppContent />
-    </FirebaseProvider>
-  );
+  return <AppContent />;
 }
 
 export default App;

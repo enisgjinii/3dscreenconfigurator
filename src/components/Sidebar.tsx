@@ -108,14 +108,19 @@ export const Sidebar: React.FC = () => {
     logout,
     logoutUser,
     createGuestUser,
-    isFirebaseConnected,
-    firebaseError,
+    initializeData,
+
   } = useAdminStore();
+
+  // Initialize data on component mount
+  useEffect(() => {
+    if (models.length === 0) {
+      initializeData();
+    }
+  }, [models.length, initializeData]);
 
   // Compute selectable models reactively from admin store
   const selectableModels = (isAdminAuthenticated ? models : models.filter(m => m.visibleToUsers));
-
-  //
 
   // Ensure selectedModel is valid
   useEffect(() => {

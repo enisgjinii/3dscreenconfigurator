@@ -19,9 +19,7 @@ export interface AdminState {
   isLoading: boolean;
   isAdminPanelOpen: boolean;
   
-  // Firebase connection state
-  isFirebaseConnected: boolean; // legacy flags (not used)
-  firebaseError: string | null;
+
   
   // Actions
   login: (password: string) => Promise<boolean>;
@@ -46,6 +44,7 @@ export interface AdminState {
   setModelVisibility: (id: string, visible: boolean) => Promise<void>;
   
   // Data synchronization
+  initializeData: () => Promise<void>;
   syncData: () => Promise<void>;
   refreshData: () => Promise<void>;
   
@@ -57,8 +56,7 @@ export interface AdminState {
   exportJSON: () => string;
   importJSON: (json: string) => boolean;
   
-  // Firebase connection management
-  setFirebaseConnectionStatus: (connected: boolean, error?: string) => void;
+
 }
 
 export const useAdminStore = create<AdminState>()(
@@ -76,10 +74,20 @@ export const useAdminStore = create<AdminState>()(
         previewAsUser: false,
         isLoading: false,
         isAdminPanelOpen: false,
-        isFirebaseConnected: false,
-        firebaseError: null,
+
 
         // Static models removed; all models sourced from database
+
+        // Initialize data on first load
+        initializeData: async () => {
+          try {
+            const models = database.getModels();
+            const settings = database.getSettings();
+            set({ models, settings });
+          } catch (error) {
+            console.error('Error initializing data:', error);
+          }
+        },
 
         // Authentication (local, password-only)
         login: async (password: string) => {
@@ -248,10 +256,10 @@ export const useAdminStore = create<AdminState>()(
           try {
             const models = database.getModels();
             const settings = database.getSettings();
-            set({ models, settings, isFirebaseConnected: true, firebaseError: null });
+            set({ models, settings });
           } catch (error) {
             console.error('Error refreshing data:', error);
-            set({ isFirebaseConnected: false, firebaseError: error instanceof Error ? error.message : 'Unknown error' });
+            console.error('Error refreshing data:', error);
             throw error;
           }
         },
@@ -294,10 +302,7 @@ export const useAdminStore = create<AdminState>()(
           }
         },
 
-        // Firebase connection management
-        setFirebaseConnectionStatus: (connected: boolean, error?: string) => {
-          set({ isFirebaseConnected: connected, firebaseError: error || null });
-        },
+
       };
     },
     {

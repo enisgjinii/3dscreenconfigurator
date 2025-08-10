@@ -24,8 +24,10 @@ import {
   Edit,
   Delete,
   Logout,
+  Help,
 } from '@mui/icons-material';
 import { useAdminStore } from '@/store/adminStore';
+import { GuideModal } from './GuideModal';
 import { getUserRole, getDisplayName } from '@/lib/authUtils';
 
 interface AdminExperienceProps {
@@ -60,6 +62,8 @@ export const AdminExperience: React.FC<AdminExperienceProps> = ({
 
   const userRole = getUserRole(isAdminAuthenticated, isUserAuthenticated);
   const displayName = getDisplayName(isAdminAuthenticated, isUserAuthenticated);
+
+  const [showGuide, setShowGuide] = React.useState(false);
 
   return (
     <>
@@ -135,13 +139,36 @@ export const AdminExperience: React.FC<AdminExperienceProps> = ({
       </Card>
 
       {/* Admin Panel Access */}
-      <Card>
+      <Card sx={{ mb: 2 }}>
         <CardContent sx={{ pb: 1 }}>
           <Button fullWidth variant="contained" startIcon={<AdminPanelSettings />} onClick={onOpenAdminPanel} color="error">
             Open Admin Panel
           </Button>
         </CardContent>
       </Card>
+
+      {/* Help Section */}
+      <Card sx={{ mb: 2 }}>
+        <CardContent sx={{ pb: 1 }}>
+          <Button
+            fullWidth
+            variant="outlined"
+            size="medium"
+            startIcon={<Help />}
+            onClick={() => setShowGuide(true)}
+            color="info"
+          >
+            How to Use
+          </Button>
+        </CardContent>
+      </Card>
+
+      {/* Guide Modal */}
+      <GuideModal 
+        open={showGuide} 
+        onClose={() => setShowGuide(false)} 
+        isAdmin={true}
+      />
     </>
   );
 }; 

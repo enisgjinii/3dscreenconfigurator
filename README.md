@@ -1,125 +1,238 @@
 # 3D Screen Configurator
 
-## Overview
-A modern web application for previewing custom images as textures on 3D models. Users can upload images, select from multiple 3D models, and download high-quality renders. Users have interactive camera controls to explore their 3D models, while admins can view static renders for quality control. **Now includes a comprehensive admin panel for managing 3D models and settings without code changes.**
+A modern web application for creating 3D product visualizations with custom textures. Upload images and apply them to 3D models to generate professional renders.
 
-## Features
-- Upload an image and apply it as a texture to one of three 3D models
-- Download the rendered image as PNG, JPEG, or WebP
-- **User view:** Interactive camera controls (orbit, zoom, pan) to explore 3D models
-- **Admin view:** Static default render (add `?admin=1` to the URL) for quality control
-- **Admin Panel:** Complete model management system with JSON-based configuration
-- Image upload is validated for required dimensions per model
-- Undo/redo for image adjustments
-- Adjustable brightness, contrast, saturation, rotation, and scale
-- Lighting presets for different scene moods
-- Responsive, modern UI (Material UI + Three.js)
-
-## Admin Panel Features
-- **Model Management:** Add, edit, delete, and toggle 3D models
-- **Settings Control:** Toggle user camera controls, image validation, and more
-- **JSON Database:** All settings stored locally in browser storage
-- **No Code Changes:** Manage everything through the admin interface
-- **Security:** Password-protected admin access
-
-## Tech Stack
-- [React](https://react.dev/) + [Vite](https://vitejs.dev/) (frontend framework & build tool)
-- [Three.js](https://threejs.org/) & [@react-three/fiber](https://docs.pmnd.rs/react-three-fiber/) (3D rendering)
-- [Zustand](https://zustand-demo.pmnd.rs/) (state management with persistence)
-- [Material UI](https://mui.com/) (UI components)
-- [notistack](https://iamhosseindhv.com/notistack) (notifications)
-
-## Getting Started
-
-### Prerequisites
-- Node.js (v16+ recommended)
-- npm
-
-### Installation
-```sh
-npm install
-```
-
-### Development
-```sh
-npm run dev
-```
-Visit [http://localhost:5173](http://localhost:5173) in your browser.
-
-### Build for Production
-```sh
-npm run build
-```
-The output will be in the `dist` folder.
-
-## Usage
+## 🚀 Features
 
 ### For Users
-1. **Upload an image** (see required size in the sidebar for each model)
-2. **Select a 3D model** from the dropdown
-3. **Adjust** rotation, scale, brightness, contrast, and saturation as needed
-4. **Use camera controls** to explore the 3D model (orbit, zoom, pan)
-5. **Download** the rendered image
+- **3D Model Selection**: Choose from various display models (screens, banners, panels)
+- **Image Upload**: Upload custom images to texture 3D models
+- **Size Validation**: Automatic validation of image dimensions for each model
+- **Real-time Preview**: See your texture applied to the 3D model instantly
+- **Export Renders**: Download high-quality renders in PNG format
+- **Fixed Camera**: Optimized viewing angles for consistent results
 
-### For Admins
-1. **Login:** Click "Admin Login" in the sidebar (default password: `admin123`)
-2. **Access Admin Panel:** Click the admin icon in the sidebar
-3. **Manage Models:** Add, edit, or remove 3D models
-4. **Configure Settings:** Toggle features like camera controls, image validation
-5. **Static View:** Add `?admin=1` to URL for quality control view
+### For Administrators
+- **Model Management**: Add, edit, and manage 3D models
+- **User Access Control**: Control which models are visible to users
+- **Settings Management**: Configure application settings
+- **Camera Controls**: Full 3D camera control for precise positioning
+- **Admin Panel**: Comprehensive management interface
 
-## Deployment
+## 📋 Prerequisites
 
-### GoDaddy (Static Hosting)
-1. Build the app:
-   ```sh
-   npm run build
+- Node.js 18+ 
+- npm or yarn
+- Modern web browser with WebGL support
+
+## 🛠️ Installation
+
+1. **Clone the repository**
+   ```bash
+   git clone <repository-url>
+   cd 3dscreenconfigurator
    ```
-2. Upload the contents of the `dist` folder to your GoDaddy hosting directory (usually `public_html`)
-3. Ensure `index.html` is at the root
-4. Visit your domain to test
 
-### Other Static Hosts
-- You can deploy the `dist` folder to Netlify, Vercel, GitHub Pages, or any static file host.
+2. **Install dependencies**
+   ```bash
+   npm install
+   ```
 
-## Admin vs User View
-- **User:** Default view with interactive camera controls to move around and explore the 3D model
-- **Admin:** Add `?admin=1` to the URL (e.g., `https://yourdomain.com/?admin=1`) to see a static, default render for quality control
+3. **Start development server**
+   ```bash
+   npm run dev
+   ```
 
-## Admin Panel Management
+4. **Open in browser**
+   ```
+   http://localhost:5173
+   ```
 
-### Adding New Models
-1. Login to admin panel
-2. Go to "Models" tab
-3. Fill in model details:
-   - **Name:** Display name for users
-   - **Value:** Unique identifier
-   - **Model Path:** Path to `.glb` file (e.g., `/new-model.glb`)
-   - **Required Dimensions:** Image size requirements
-   - **Category:** Optional grouping
-   - **Description:** Optional description
-4. Click "Add Model"
+## 🏗️ Build for Production
 
-### Managing Settings
-1. Go to "Settings" tab in admin panel
-2. Configure:
-   - **User Experience:** Toggle camera controls, undo/redo, validation
-   - **File Upload:** Max file size, allowed formats
-   - **Admin Security:** Change admin password
+```bash
+npm run build
+```
 
-### Data Persistence
-- All admin settings are stored in browser local storage
-- Changes persist between sessions
-- For production, consider backing up settings or implementing server-side storage
+The built files will be in the `dist/` directory, ready for deployment.
 
-## Troubleshooting
-- **White/blank 3D view:** Check that your `.glb` files are present in `public/` and paths are correct
-- **Image upload fails:** Ensure the image matches the required dimensions (see sidebar)
-- **No camera controls:** Check admin settings or make sure you are NOT using the admin URL (`?admin=1`)
-- **Admin panel not working:** Try clearing browser storage or check admin password
-- **GoDaddy not updating:** Clear browser cache or use GoDaddy's cache flush tools
+## 📁 Project Structure
 
-## Credits
-- Developed by [Your Name/Company]
-- Built with open-source tools: React, Three.js, Zustand, Material UI, notistack
-- 3D models: Your own or credited sources
+```
+3dscreenconfigurator/
+├── public/                 # Static assets (3D models, images)
+│   ├── *.glb              # 3D model files
+│   └── *.png              # Static images
+├── src/
+│   ├── components/        # React components
+│   │   ├── AdminExperience.tsx
+│   │   ├── AdminPanel.tsx
+│   │   ├── ScreenModel.tsx
+│   │   ├── Sidebar.tsx
+│   │   └── UserExperience.tsx
+│   ├── lib/              # Core libraries
+│   │   ├── database.ts   # Local database implementation
+│   │   └── authUtils.ts  # Authentication utilities
+│   ├── services/         # Business logic services
+│   ├── store/           # State management
+│   └── App.tsx          # Main application
+└── README.md
+```
+
+## 🎯 Usage Guide
+
+### For Regular Users
+
+1. **Select a Model**
+   - Choose from the dropdown in the sidebar
+   - Each model shows required image dimensions
+   - Models are categorized (Display, Banner, Panel, etc.)
+
+2. **Upload an Image**
+   - Click "Upload Image" or drag & drop
+   - Image must match exact dimensions shown
+   - Supported formats: JPEG, PNG, WebP
+
+3. **Generate Render**
+   - Click "Generate Render" to create final image
+   - Download the high-quality PNG render
+
+### For Administrators
+
+#### Accessing Admin Mode
+1. Navigate to `http://localhost:5173/admin` or add `?admin=1` to URL
+2. Click "Open Admin Panel" in the sidebar
+3. Enter admin password (default: `admin123`)
+
+#### Managing Models
+1. **Add New Model**
+   - Click "Add Model" in Admin Panel
+   - Fill in model details:
+     - Name and Value (unique identifier)
+     - Model Path (path to .glb file in public folder)
+     - Required dimensions (width × height)
+     - Category and description
+     - Visibility settings
+
+2. **Edit Existing Model**
+   - Click edit icon next to any model
+   - Modify properties as needed
+   - Save changes
+
+3. **Control Visibility**
+   - Toggle "Visible to Users" switch
+   - Hidden models only appear to admins
+
+#### Adding Custom 3D Models
+1. Place your `.glb` or `.gltf` file in the `public/` directory
+2. Add model entry in Admin Panel with correct path
+3. Set appropriate dimensions and settings
+
+## ⚙️ Configuration
+
+### Default Settings
+- **Admin Password**: `admin123`
+- **Max File Size**: 10MB
+- **Allowed Formats**: JPEG, PNG, WebP
+- **Export Quality**: 90%
+- **Session Timeout**: 1 hour
+
+### Customizing Settings
+1. Access Admin Panel
+2. Modify settings as needed
+3. Changes are saved automatically
+
+## 🔧 Technical Details
+
+### Technology Stack
+- **Frontend**: React 19 + TypeScript
+- **3D Graphics**: Three.js + React Three Fiber
+- **UI Framework**: Material-UI (MUI)
+- **State Management**: Zustand
+- **Build Tool**: Vite
+- **Storage**: LocalStorage (no backend required)
+
+### 3D Models
+- Format: GLB/GLTF
+- Location: `public/` directory
+- Automatic loading and caching
+- Support for complex geometries and materials
+
+### Image Processing
+- Client-side image validation
+- Automatic dimension checking
+- Texture mapping to 3D models
+- High-quality export rendering
+
+## 🚨 Troubleshooting
+
+### Common Issues
+
+**Models not showing up**
+- Check if models are in `public/` directory
+- Verify model paths in Admin Panel
+- Ensure models are set to "Visible to Users"
+
+**Images not uploading**
+- Check file format (JPEG, PNG, WebP only)
+- Verify file size (max 10MB)
+- Ensure image dimensions match model requirements
+
+**3D view not loading**
+- Check browser WebGL support
+- Try refreshing the page
+- Clear browser cache
+
+**Admin access issues**
+- Verify admin password (default: `admin123`)
+- Check URL for `/admin` or `?admin=1`
+- Clear browser session storage
+
+### Performance Tips
+- Use optimized 3D models (under 5MB each)
+- Compress images before uploading
+- Close other browser tabs for better performance
+
+## 🔒 Security
+
+- No external dependencies or API calls
+- All data stored locally in browser
+- Admin authentication via password
+- Session-based access control
+
+## 📝 Development
+
+### Adding New Features
+1. Create new components in `src/components/`
+2. Add state management in `src/store/`
+3. Update database schema if needed
+4. Test thoroughly before deployment
+
+### Customizing Styles
+- Modify Material-UI theme in `App.tsx`
+- Update component styles using MUI's `sx` prop
+- Add custom CSS in `src/index.css`
+
+## 📄 License
+
+This project is licensed under the MIT License.
+
+## 🤝 Contributing
+
+1. Fork the repository
+2. Create a feature branch
+3. Make your changes
+4. Test thoroughly
+5. Submit a pull request
+
+## 📞 Support
+
+For issues and questions:
+1. Check the troubleshooting section
+2. Review the admin panel settings
+3. Verify file formats and sizes
+4. Check browser console for errors
+
+---
+
+**Note**: This application runs entirely in the browser with no backend requirements. All data is stored locally and will persist between sessions.
