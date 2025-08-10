@@ -175,3 +175,64 @@
 5. **Try a different browser** to isolate issues
 
 **Remember**: This app runs entirely in your browser - no internet connection required after initial load!
+
+---
+
+## 🧠 Advanced Administration
+
+### Data & Storage Model
+- Primary key: `localStorage['app_database']` (full database JSON)
+- Convenience keys (read-only helpers):
+  - `app_models`, `app_settings`, `current_user`, `current_session`
+- Sessions auto-expire based on `settings.sessionTimeout` (ms).
+
+### Backup / Restore / Reset
+- Backup: open DevTools → Application → Local Storage → copy `app_database` value to a `.json` file.
+- Restore: paste a valid JSON into `app_database` and reload page.
+- Hard Reset: remove `app_database` (and helper keys) to restore built-in defaults.
+
+### Model QA Workflow
+- Validate `requiredDimensions` match common assets you receive.
+- Use temporary hidden models (Visible to Users: off) for staging.
+- Keep `.glb` filenames stable; renames break model paths.
+
+### File Hygiene for GLB
+- Keep < 5 MB when possible; compress textures (WEBP/PNG) before embedding.
+- Ensure UVs are unwrapped; textures must map correctly to surfaces.
+- Remove unused animations, nodes, and materials.
+
+### Performance Guardrails
+- Limit PBR texture count/resolution; 2K is usually enough for web.
+- Avoid large transparent planes (sorting cost) and high-poly meshes.
+- Prefer a single directional + ambient light for speed.
+
+### Security & Access
+- Admin password stored client-side; rotate periodically.
+- Treat exported images as public; they remain on the client only.
+- No network I/O; review code if adding endpoints later.
+
+### Operational Tips
+- Use hidden test models for lighting preset QA.
+- Use consistent naming for categories; it helps sorting.
+- If users upload wrong sizes frequently, enable strict validation.
+
+### ⌨️ Keyboard Shortcuts (Admin Camera)
+- Orbit: Left Mouse Drag
+- Pan: Right Mouse Drag or Shift + Drag
+- Zoom: Mouse Wheel / Pinch
+
+### 🗄️ Storage Keys (for DevTools)
+- `app_database` (master JSON)
+- `app_models`, `app_settings` (helper copies, optional)
+- `current_user`, `current_session` (session data)
+
+### 🔧 Maintenance
+- Periodically export `app_database` to a versioned `.json` for backups.
+- Validate after restore; reload the app and verify models, settings, sessions.
+- Use hidden models for staging changes before enabling for users.
+
+### 🚀 Performance Optimization (Admin)
+- Prefer one directional + ambient light for speed.
+- Cap model texture sizes (≤ 2048 px); compress where possible.
+- Reduce mesh count and draw calls; merge static geometry in DCC.
+- Avoid large alpha-blended surfaces; they cause overdraw.

@@ -121,3 +121,47 @@
 4. **Try a different browser** to isolate issues
 
 **Remember**: This app runs entirely in your browser - no internet connection required after initial load!
+
+---
+
+## 🧠 Advanced Techniques
+
+### Precise Image Preparation
+- Match exact pixels (no rounding): e.g., 1920×1080 must be exactly that.
+- Resize then crop, not crop then resize, to avoid distortion.
+- When downscaling, apply a subtle 0.2–0.5 px Gaussian blur before resize to prevent moiré.
+- Prefer bicubic/bilinear resampling over nearest-neighbor for photos.
+
+### Color Management
+- Convert to sRGB before exporting; browsers render textures in sRGB.
+- Avoid embedded CMYK or Display P3 profiles; they can shift color in WebGL.
+
+### Format Choices
+- PNG: lossless, text/logo/flat colors.
+- JPEG: photos; export at 85–92 quality to balance size/quality.
+- WebP: best compression; ensure it meets the exact pixel size.
+
+### Pixel-Perfect Checks
+- After upload, zoom to 100% and check edges/lines for aliasing.
+- If sharp edges shimmer, slightly reduce contrast or add 0.3 px blur.
+
+### If Admin Enables Camera Controls
+- Orbit: Left mouse drag
+- Pan: Right mouse drag or Shift + drag
+- Zoom: Mouse wheel / pinch
+
+### Export Quality Tips
+- Prefer PNG for final output destined for design/print pipelines.
+- If file size matters, export JPEG/WebP and test at 85, 90, 92 quality.
+
+### ⌨️ Keyboard Shortcuts
+- Zoom: Mouse Wheel / Pinch
+- Orbit: Left Mouse Drag
+- Pan: Right Mouse Drag or Shift + Drag
+- Reset View: Reload the page (admin can add a Reset View button)
+
+### 🚀 Performance Optimization (User)
+- Use JPEG/WebP for photos, PNG for logos/text.
+- Keep uploads under 5–8 MB; prefer 2K textures max.
+- Avoid excessive transparency; it’s slower to render.
+- Close background tabs when exporting high-res images.
