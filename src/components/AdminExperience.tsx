@@ -66,7 +66,7 @@ export const AdminExperience: React.FC<AdminExperienceProps> = ({
       {/* Admin Status */}
       <Card sx={{ mb: 2 }}>
         <CardContent sx={{ pb: 1 }}>
-          <Box display="flex" alignItems="center" gap={1} mb={2}>
+          <Box display="flex" alignItems="center" gap={1}>
             <Avatar sx={{ bgcolor: 'error.main' }}>
               <AdminPanelSettings />
             </Avatar>
@@ -74,160 +74,70 @@ export const AdminExperience: React.FC<AdminExperienceProps> = ({
               <Typography variant="subtitle2" fontWeight="bold">
                 {displayName}
               </Typography>
-              <Chip 
-                label={userRole.type} 
-                size="small" 
-                color="error"
-              />
+              <Chip label={userRole.type} size="small" color="error" />
             </Box>
-            <Button
-              variant="outlined"
-              size="small"
-              startIcon={<Logout />}
-              onClick={onLogout}
-              color="error"
-            >
+            <Button variant="outlined" size="small" startIcon={<Logout />} onClick={onLogout} color="error">
               Logout
             </Button>
           </Box>
         </CardContent>
       </Card>
 
-      {/* Model Selection */}
+      {/* Quick Actions */}
       <Card sx={{ mb: 2 }}>
         <CardContent sx={{ pb: 1 }}>
           <Typography variant="subtitle2" fontWeight="bold" gutterBottom>
-            Select Model
+            Quick Actions
           </Typography>
-          <Alert severity="info" sx={{ mb: 1 }}>
-            Admin can manage models in the Admin Panel
-          </Alert>
-        </CardContent>
-      </Card>
 
-      {/* Image Upload Section */}
-      <Card sx={{ mb: 2 }}>
-        <CardContent sx={{ pb: 1 }}>
-          <Typography variant="subtitle2" fontWeight="bold" gutterBottom>
-            Upload Image
-          </Typography>
-          <Button
-            fullWidth
-            variant="contained"
-            size="medium"
-            startIcon={<CloudUpload />}
-            onClick={onFileUpload}
-            disabled={isUploading}
-            sx={{ mb: 1 }}
-          >
-            {texture ? 'Change Image' : 'Upload Image'}
-          </Button>
-          
-          {texture && (
-            <Alert severity="success" sx={{ mt: 1 }}>
-              File loaded successfully
-            </Alert>
-          )}
-          
-          {texture && (
+          <Box display="flex" flexDirection="column" gap={1.25}>
             <Button
               fullWidth
-              variant="outlined"
-              size="small"
-              startIcon={<Download />}
-              onClick={onClearImage}
-              sx={{ mt: 1 }}
-            >
-              Clear File
-            </Button>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* Admin Controls */}
-      <Card sx={{ mb: 2 }}>
-        <CardContent sx={{ pb: 1 }}>
-          <Typography variant="subtitle2" fontWeight="bold" gutterBottom>
-            Admin Controls
-          </Typography>
-          
-          <Box display="flex" flexDirection="column" gap={2}>
-            <FormControlLabel
-              control={
-                <Switch
-                  checked={showControls}
-                  onChange={(e) => onToggleControls(e.target.checked)}
-                  size="small"
-                />
-              }
-              label="Camera Controls"
-              sx={{ '& .MuiFormControlLabel-label': { fontSize: '0.75rem' } }}
-            />
-            
-            <Button
-              fullWidth
-              variant="outlined"
-              size="small"
+              variant="contained"
+              size="large"
+              color="success"
               startIcon={<Download />}
               onClick={onExport}
-              disabled={!selectedModel || !texture}
+              disabled={!selectedModel || !texture || isUploading}
             >
-              Export Render
+              Generate Render
             </Button>
-          </Box>
-        </CardContent>
-      </Card>
 
-      {/* Generate Render Button */}
-      <Card sx={{ mb: 2 }}>
-        <CardContent sx={{ pb: 1 }}>
-          <Button
-            fullWidth
-            variant="contained"
-            size="large"
-            color="success"
-            startIcon={<Download />}
-            onClick={onExport}
-            disabled={!selectedModel || !texture || isUploading}
-            sx={{ 
-              py: 1.5,
-              fontSize: '1rem',
-              fontWeight: 'bold'
-            }}
-          >
-            Generate Render
-          </Button>
-          
-          {!selectedModel && (
-            <Alert severity="info" sx={{ mt: 1 }}>
-              Please select a model first
-            </Alert>
-          )}
-          
-          {!texture && selectedModel && (
-            <Alert severity="info" sx={{ mt: 1 }}>
-              Please upload an image
-            </Alert>
-          )}
+            <Box display="flex" gap={1}>
+              <Button
+                fullWidth
+                variant="outlined"
+                size="medium"
+                startIcon={<CloudUpload />}
+                onClick={onFileUpload}
+                disabled={isUploading}
+              >
+                {texture ? 'Change Image' : 'Upload Image'}
+              </Button>
+              {texture && (
+                <Button fullWidth variant="text" size="small" onClick={onClearImage}>
+                  Clear
+                </Button>
+              )}
+            </Box>
+
+            <FormControlLabel
+              control={<Switch checked={showControls} onChange={(e) => onToggleControls(e.target.checked)} size="small" />}
+              label="Camera Controls"
+              sx={{ '& .MuiFormControlLabel-label': { fontSize: '0.8rem' } }}
+            />
+
+            {!selectedModel && <Alert severity="info">Select a model first</Alert>}
+            {selectedModel && !texture && <Alert severity="info">Upload an image</Alert>}
+            {texture && <Alert severity="success">File loaded successfully</Alert>}
+          </Box>
         </CardContent>
       </Card>
 
       {/* Admin Panel Access */}
       <Card>
         <CardContent sx={{ pb: 1 }}>
-          <Typography variant="subtitle2" fontWeight="bold" gutterBottom>
-            Admin Panel
-          </Typography>
-          <Typography variant="caption" color="text.secondary" sx={{ mb: 2, display: 'block' }}>
-            Manage models, settings, and user data
-          </Typography>
-          <Button
-            fullWidth
-            variant="contained"
-            startIcon={<AdminPanelSettings />}
-            onClick={onOpenAdminPanel}
-            color="error"
-          >
+          <Button fullWidth variant="contained" startIcon={<AdminPanelSettings />} onClick={onOpenAdminPanel} color="error">
             Open Admin Panel
           </Button>
         </CardContent>
