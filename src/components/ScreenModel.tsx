@@ -23,6 +23,11 @@ function ModelFromUrl({ url }: { url: string }) {
     // - X/Z are centered at 0
     // - bottom rests on Y=0
     model.position.set(-originalCenter.x, -originalMin.y, -originalCenter.z);
+    
+    // Move banner model slightly back
+    if (url.includes('Banner1.glb')) {
+      model.position.z -= 1.5;
+    }
 
     // Apply texture/highlight/visibility on the inner model
     let appliedCount = 0;
@@ -37,7 +42,13 @@ function ModelFromUrl({ url }: { url: string }) {
         
         // For table stand model, only apply texture to Cube002
         const isTableStand = url.includes('Table-stand.glb');
-        const shouldApplyTexture = isTableStand ? child.name === 'Cube002' : !isExcludedByName;
+        const tableStandTargetMeshes = ['Cube002'];
+        // For banner model, only apply texture to specific cubes and BezierCurve001
+        const isBanner = url.includes('Banner1.glb');
+        const bannerTargetMeshes = ['Cube001_3', 'Cube002_1', 'Cube003', 'BezierCurve001'];
+        const shouldApplyTexture = isTableStand ? tableStandTargetMeshes.includes(child.name) : 
+                                  isBanner ? bannerTargetMeshes.includes(child.name) : 
+                                  !isExcludedByName;
 
         const applyHighlight = (mat: any, on: boolean) => {
           if (mat instanceof THREE.MeshStandardMaterial) {
@@ -106,7 +117,13 @@ function ModelFromUrl({ url }: { url: string }) {
           
           // For table stand model, only apply texture to Cube002 in fallback
           const isTableStand = url.includes('Table-stand.glb');
-          const shouldApplyTexture = isTableStand ? child.name === 'Cube002' : !isExcludedByName;
+          const tableStandTargetMeshes = ['Cube002'];
+          // For banner model, only apply texture to specific cubes and BezierCurve001 in fallback
+          const isBanner = url.includes('Banner1.glb');
+          const bannerTargetMeshes = ['Cube001_3', 'Cube002_1', 'Cube003', 'BezierCurve001'];
+          const shouldApplyTexture = isTableStand ? tableStandTargetMeshes.includes(child.name) : 
+                                    isBanner ? bannerTargetMeshes.includes(child.name) : 
+                                    !isExcludedByName;
           if (!shouldApplyTexture) return;
           const applyTexture = (mat: any) => {
             if (
