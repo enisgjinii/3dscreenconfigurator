@@ -144,7 +144,7 @@ export const getCameraConstraints = (
 
 // Fixed camera position for users
 export const getUserCameraPosition = (): [number, number, number] => {
-  return [0, 0.85, 1.9];
+  return [0, 0.0, 1.9];
 };
 
 // Admin camera can be positioned anywhere

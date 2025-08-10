@@ -52,10 +52,10 @@ function CameraAdjuster() {
 
     if (isAdminAuthenticated) {
       const distance = Math.min(Math.max(baseDistance * 0.50, minDistance), maxDistance);
-      camera.position.set(0, targetY + distance * 0.2, distance);
+      camera.position.set(0, targetY, distance);
     } else {
       const distance = Math.min(Math.max(baseDistance * 0.16, minDistance), maxDistance);
-      camera.position.set(0, targetY + distance * 0.04, distance);
+      camera.position.set(0, targetY, distance);
     }
 
     camera.lookAt(0, targetY, 0);
