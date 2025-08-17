@@ -98,6 +98,36 @@ export class AdvancedCameraController {
       fov: 45,
       transitionDuration: 1000,
       easing: 'easeInOut'
+    },
+    {
+      id: 'table-stand-front',
+      name: 'Table Stand Front',
+      description: 'Front view of table stand',
+      position: [0, 1.2, 2.5],
+      target: [0, 0.6, 0],
+      fov: 50,
+      transitionDuration: 800,
+      easing: 'easeInOut'
+    },
+    {
+      id: 'table-stand-side',
+      name: 'Table Stand Side',
+      description: 'Side view of table stand',
+      position: [2.5, 1.2, 0],
+      target: [0, 0.6, 0],
+      fov: 50,
+      transitionDuration: 800,
+      easing: 'easeInOut'
+    },
+    {
+      id: 'table-stand-close',
+      name: 'Table Stand Close-up',
+      description: 'Close-up view of table stand',
+      position: [0, 0.8, 1.5],
+      target: [0, 0.5, 0],
+      fov: 60,
+      transitionDuration: 600,
+      easing: 'easeOut'
     }
   ];
 

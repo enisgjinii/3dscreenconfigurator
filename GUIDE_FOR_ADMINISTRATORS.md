@@ -130,12 +130,7 @@
 4. Choose "Studio" lighting preset
 5. Generate and download render
 
-#### Creating a Banner
-1. Select "Banner" model
-2. Upload a 1200×900 promotional image
-3. Fine-tune image adjustments
-4. Use "Outdoor" lighting for natural look
-5. Export high-quality PNG
+
 
 #### Admin Quality Control
 1. Access admin mode (`/admin`)

@@ -165,4 +165,4 @@ export const MeshList: React.FC<MeshListProps> = ({
 };
 
 // Preload helper - only for local models
-useGLTF.preload('/Screen.glb');
+useGLTF.preload('/models/Screen.glb');

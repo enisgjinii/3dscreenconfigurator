@@ -43,6 +43,8 @@ interface UserExperienceProps {
   selectedModel: any;
   texture: any;
   isUploading: boolean;
+  showControls?: boolean;
+  onToggleControls?: (show: boolean) => void;
 }
 
 export const UserExperience: React.FC<UserExperienceProps> = ({
@@ -57,6 +59,8 @@ export const UserExperience: React.FC<UserExperienceProps> = ({
   selectedModel,
   texture,
   isUploading,
+  showControls,
+  onToggleControls,
 }) => {
   const {
     isAdminAuthenticated,
@@ -81,6 +85,29 @@ export const UserExperience: React.FC<UserExperienceProps> = ({
   return (
     <>
       {/* User status section removed */}
+
+      {/* Camera Controls for Table Stand Users */}
+      {selectedModel?.value === 'table-stand' && onToggleControls && (
+        <Card sx={{ mb: 2 }}>
+          <CardContent sx={{ pb: 1 }}>
+            <Typography variant="subtitle2" fontWeight="bold" gutterBottom>
+              Camera Controls
+            </Typography>
+            <Button
+              fullWidth
+              variant={showControls ? "contained" : "outlined"}
+              size="medium"
+              onClick={() => onToggleControls(!showControls)}
+              sx={{ mb: 1 }}
+            >
+              {showControls ? 'Disable Camera Controls' : 'Enable Camera Controls'}
+            </Button>
+            <Typography variant="caption" color="text.secondary">
+              You can rotate, zoom, and pan the 3D view
+            </Typography>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Image Upload Section */}
       <Card sx={{ mb: 2 }}>

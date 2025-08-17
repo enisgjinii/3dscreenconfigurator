@@ -140,8 +140,8 @@ export const GuideModal: React.FC<GuideModalProps> = ({ open, onClose, isAdmin =
                 <ListItem>
                   <ListItemIcon><CheckCircle color="success" /></ListItemIcon>
                   <ListItemText 
-                    primary="Banner" 
-                    secondary="1200×900 pixels" 
+                    primary="Main Panel" 
+                    secondary="1920×1080 pixels" 
                   />
                 </ListItem>
                 <ListItem>

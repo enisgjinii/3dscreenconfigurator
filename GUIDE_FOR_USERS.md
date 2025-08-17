@@ -16,7 +16,7 @@
 
 - **Screen Display**: 1920×1080 pixels
 - **Table Stand**: 1200×1200 pixels  
-- **Banner**: 1200×900 pixels
+
 - **Main Panel**: 1920×1080 pixels
 
 **Supported Formats**: JPEG, PNG, WebP (max 10MB)
@@ -84,12 +84,7 @@
 4. Choose "Studio" lighting preset
 5. Generate and download render
 
-#### Creating a Banner
-1. Select "Banner" model
-2. Upload a 1200×900 promotional image
-3. Fine-tune image adjustments
-4. Use "Outdoor" lighting for natural look
-5. Export high-quality PNG
+
 
 ### 🔐 Security Notes
 

@@ -24,10 +24,28 @@ function ModelFromUrl({ url }: { url: string }) {
     // - bottom rests on Y=0
     model.position.set(-originalCenter.x, -originalMin.y, -originalCenter.z);
     
-    // Move banner model slightly back
-    if (url.includes('Banner1.glb')) {
-      model.position.z -= 1.5;
+    // Position table stand model for better camera viewing
+    if (url.includes('Table-stand.glb')) {
+      // Move table stand closer to camera and adjust height
+      model.position.z += 1.0; // Move forward
+      model.position.y += 0.2; // Slightly raise
+      model.rotation.y = Math.PI * 0.1; // Slight rotation for better angle
+      
+      // Set default camera preset for table stand
+      setTimeout(() => {
+        useStore.getState().setCurrentCameraPreset('table-stand-front');
+      }, 100);
     }
+    
+    // Position table model for better camera viewing
+    if (url.includes('Table.glb')) {
+      // Move table further away from camera to make it appear smaller
+      model.position.z -= 5.0; // Move back
+      model.position.y += 0.5; // Slightly raise
+      model.scale.set(0.8, 0.8, 0.8); // Scale down the model
+    }
+    
+
 
     // Apply texture/highlight/visibility on the inner model
     let appliedCount = 0;
@@ -43,11 +61,7 @@ function ModelFromUrl({ url }: { url: string }) {
         // For table stand model, only apply texture to Cube002
         const isTableStand = url.includes('Table-stand.glb');
         const tableStandTargetMeshes = ['Cube002'];
-        // For banner model, only apply texture to specific cubes and BezierCurve001
-        const isBanner = url.includes('Banner1.glb');
-        const bannerTargetMeshes = ['Cube001_3', 'Cube002_1', 'Cube003', 'BezierCurve001'];
         const shouldApplyTexture = isTableStand ? tableStandTargetMeshes.includes(child.name) : 
-                                  isBanner ? bannerTargetMeshes.includes(child.name) : 
                                   !isExcludedByName;
 
         const applyHighlight = (mat: any, on: boolean) => {
@@ -118,11 +132,7 @@ function ModelFromUrl({ url }: { url: string }) {
           // For table stand model, only apply texture to Cube002 in fallback
           const isTableStand = url.includes('Table-stand.glb');
           const tableStandTargetMeshes = ['Cube002'];
-          // For banner model, only apply texture to specific cubes and BezierCurve001 in fallback
-          const isBanner = url.includes('Banner1.glb');
-          const bannerTargetMeshes = ['Cube001_3', 'Cube002_1', 'Cube003', 'BezierCurve001'];
           const shouldApplyTexture = isTableStand ? tableStandTargetMeshes.includes(child.name) : 
-                                    isBanner ? bannerTargetMeshes.includes(child.name) : 
                                     !isExcludedByName;
           if (!shouldApplyTexture) return;
           const applyTexture = (mat: any) => {
@@ -268,8 +278,11 @@ export function ScreenModel() {
 }
 
 // Preload the models to avoid loading delays
-useGLTF.preload('/Screen.glb');
-useGLTF.preload('/Table-stand.glb');
-useGLTF.preload('/Banner1.glb');
-useGLTF.preload('/Main Panel- Feet Version 2.glb');
-useGLTF.preload('/Main Panel- Version 2.glb'); 
+useGLTF.preload('/models/Screen.glb');
+useGLTF.preload('/models/Table-stand.glb');
+useGLTF.preload('/models/Table.glb');
+useGLTF.preload('/models/Banner1.glb');
+useGLTF.preload('/models/4 x 3 Banner.glb');
+useGLTF.preload('/models/Pop-up Banner.glb');
+useGLTF.preload('/models/Main Panel- Feet Version 2.glb');
+useGLTF.preload('/models/Main Panel- Version 2.glb'); 

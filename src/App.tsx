@@ -243,7 +243,7 @@ function AppContent() {
 
   // Camera controls logic using simplified auth utilities
   const allowCameraControls = selectedModel && getAllowCameraControls(selectedModel.value);
-  const canUseControls = canUseCameraControls(isAdminAuthenticated, isUserAuthenticated);
+  const canUseControls = canUseCameraControls(isAdminAuthenticated, isUserAuthenticated, selectedModel);
   const showCameraControls = canUseControls && showControls;
   const showCameraToggle = canUseControls;
 
@@ -398,7 +398,7 @@ function AppContent() {
                    gl.setClearColor('#ffffff', 1);
                 }}
                 camera={{ 
-                  position: isAdminAuthenticated ? getAdminCameraPosition() : getUserCameraPosition(), 
+                  position: isAdminAuthenticated ? getAdminCameraPosition(selectedModel) : getUserCameraPosition(selectedModel), 
                   fov: 45,
                   near: 0.1,
                   far: 1000
@@ -463,13 +463,13 @@ function AppContent() {
                     color="#000000"
                   />
                   
-                  {/* Camera controls - Only for admins */}
+                  {/* Camera controls - Only for admins and table stand users */}
                   {showCameraControls && (
                     <OrbitControls
                       enablePan={true}
                       enableZoom={true}
                       enableRotate={true}
-                      {...getCameraConstraints(isAdminAuthenticated, isUserAuthenticated)}
+                      {...getCameraConstraints(isAdminAuthenticated, isUserAuthenticated, selectedModel)}
                       maxPolarAngle={Math.PI * 0.8}
                       minPolarAngle={Math.PI * 0.2}
                       enableDamping={true}

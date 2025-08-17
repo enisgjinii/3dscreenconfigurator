@@ -78,9 +78,17 @@ export const shouldShowAdminPanel = (
 
 export const canUseCameraControls = (
   isAdminAuthenticated: boolean,
-  isUserAuthenticated: boolean
+  isUserAuthenticated: boolean,
+  selectedModel?: any
 ): boolean => {
-  return isAdminAuthenticated; // Only admins can control camera; users get fixed angle
+  // Admins always have camera controls
+  if (isAdminAuthenticated) return true;
+  
+  // Users can control camera only for table stand model
+  if (selectedModel?.value === 'table-stand') return true;
+  
+  // All other cases: no camera controls for users
+  return false;
 };
 
 export const getSidebarWidth = (
@@ -117,7 +125,8 @@ export const getCanvasElevation = (
 
 export const getCameraConstraints = (
   isAdminAuthenticated: boolean,
-  isUserAuthenticated: boolean
+  isUserAuthenticated: boolean,
+  selectedModel?: any
 ): {
   minDistance: number;
   maxDistance: number;
@@ -133,7 +142,17 @@ export const getCameraConstraints = (
     };
   }
   
-  // Users get fixed camera position - no controls
+  // Users get camera controls only for table stand model
+  if (selectedModel?.value === 'table-stand') {
+    return {
+      minDistance: 1.5,
+      maxDistance: 8,
+      enableDamping: true,
+      dampingFactor: 0.05,
+    };
+  }
+  
+  // All other cases: fixed camera position - no controls
   return {
     minDistance: 3,
     maxDistance: 3,
@@ -143,11 +162,29 @@ export const getCameraConstraints = (
 };
 
 // Fixed camera position for users
-export const getUserCameraPosition = (): [number, number, number] => {
-  return [0, 0.0, 1.9];
+export const getUserCameraPosition = (selectedModel?: any): [number, number, number] => {
+  // Model-specific camera positions
+  if (selectedModel?.value === 'popup-banner') {
+    return [0, 1.5, 8]; // Move camera back for pop-up banner
+  }
+  
+  if (selectedModel?.value === 'table') {
+    return [0, 4, 20]; // Move camera much further back and higher for table model
+  }
+  
+  return [0, 0.0, 1.9]; // Default user position
 };
 
 // Admin camera can be positioned anywhere
-export const getAdminCameraPosition = (): [number, number, number] => {
+export const getAdminCameraPosition = (selectedModel?: any): [number, number, number] => {
+  // Model-specific camera positions for admin
+  if (selectedModel?.value === 'popup-banner') {
+    return [0, 1.5, 8]; // Move camera back for pop-up banner
+  }
+  
+  if (selectedModel?.value === 'table') {
+    return [0, 4, 20]; // Move camera much further back and higher for table model
+  }
+  
   return [0, 1, 5]; // Default admin position
 }; 
