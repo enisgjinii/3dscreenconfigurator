@@ -157,34 +157,34 @@ export const getCameraConstraints = (
 export const getUserCameraPosition = (selectedModel?: any): [number, number, number] => {
   // Model-specific camera positions
   if (selectedModel?.value === 'popup-banner') {
-    return [0, 1.5, 8]; // Move camera back for pop-up banner
+    return [0, 2.5, 8]; // Move camera back and higher for pop-up banner
   }
   
   if (selectedModel?.value === 'table') {
-    return [0, 4, 20]; // Move camera much further back and higher for table model
+    return [0, 5, 20]; // Move camera much further back and higher for table model
   }
   
   if (selectedModel?.value === 'banner-4x3') {
-    return [0, 2, 10]; // Move camera back for 4x3 banner
+    return [0, 3, 10]; // Move camera back and higher for 4x3 banner
   }
   
-  return [0, 0.0, 1.9]; // Default user position
+  return [0, 1.0, 1.9]; // Default user position - raised from 0.0 to 1.0
 };
 
 // Admin camera can be positioned anywhere
 export const getAdminCameraPosition = (selectedModel?: any): [number, number, number] => {
   // Model-specific camera positions for admin
   if (selectedModel?.value === 'popup-banner') {
-    return [0, 1.5, 8]; // Move camera back for pop-up banner
+    return [0, 2.5, 8]; // Move camera back and higher for pop-up banner
   }
   
   if (selectedModel?.value === 'table') {
-    return [0, 4, 20]; // Move camera much further back and higher for table model
+    return [0, 5, 20]; // Move camera much further back and higher for table model
   }
   
   if (selectedModel?.value === 'banner-4x3') {
-    return [0, 2, 10]; // Move camera back for 4x3 banner
+    return [0, 3, 10]; // Move camera back and higher for 4x3 banner
   }
   
-  return [0, 1, 5]; // Default admin position
+  return [0, 2, 5]; // Default admin position - raised from 1 to 2
 }; 

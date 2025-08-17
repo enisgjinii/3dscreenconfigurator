@@ -46,6 +46,13 @@ function ModelFromUrl({ url }: { url: string }) {
 
     // Apply texture/highlight/visibility on the inner model
     let appliedCount = 0;
+    const is4x3Banner = url.includes('4 x 3 Banner.glb');
+    
+    // Debug logging for 4x3 Banner
+    if (is4x3Banner) {
+      console.log('4x3 Banner model detected, checking meshes...');
+    }
+    
     model.traverse((child: THREE.Object3D) => {
       if (child instanceof THREE.Mesh && child.material) {
         const isHidden = hiddenMeshes.includes(child.name);
@@ -55,7 +62,14 @@ function ModelFromUrl({ url }: { url: string }) {
         const nameLc = child.name.toLowerCase();
         const isExcludedByName = nameLc.includes('cylinder') || nameLc.includes('plane');
         
-        const shouldApplyTexture = !isExcludedByName;
+        // Special handling for 4x3 Banner model - allow texture on Plane.001
+        const isPlane001 = child.name === 'Plane.001';
+        const shouldApplyTexture = is4x3Banner && isPlane001 ? true : !isExcludedByName;
+        
+        // Debug logging for 4x3 Banner meshes
+        if (is4x3Banner) {
+          console.log(`Mesh: ${child.name}, shouldApplyTexture: ${shouldApplyTexture}, isPlane001: ${isPlane001}`);
+        }
 
         const applyHighlight = (mat: any, on: boolean) => {
           if (mat instanceof THREE.MeshStandardMaterial) {
@@ -72,6 +86,11 @@ function ModelFromUrl({ url }: { url: string }) {
         }
 
         if (texture && shouldApplyTexture) {
+          // Debug logging for texture application
+          if (is4x3Banner) {
+            console.log(`Applying texture to mesh: ${child.name}`);
+          }
+          
           const applyTexture = (mat: any) => {
             if (
               mat instanceof THREE.MeshStandardMaterial ||
@@ -104,6 +123,11 @@ function ModelFromUrl({ url }: { url: string }) {
               }
               mat.needsUpdate = true;
               appliedCount += 1;
+              
+              // Debug logging for successful texture application
+              if (is4x3Banner) {
+                console.log(`Successfully applied texture to ${child.name}`);
+              }
             }
           };
 
@@ -113,6 +137,11 @@ function ModelFromUrl({ url }: { url: string }) {
       }
     });
 
+    // Debug logging for 4x3 Banner
+    if (is4x3Banner) {
+      console.log(`4x3 Banner - Total textures applied: ${appliedCount}`);
+    }
+    
     // Fallback: if no materials received the texture, apply to the first mesh we find
     if (texture && appliedCount === 0) {
       let applied = false;
