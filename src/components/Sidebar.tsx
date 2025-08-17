@@ -272,12 +272,12 @@ export const Sidebar: React.FC = () => {
                 <Tooltip title={`Required image size`} placement="top" arrow>
                   <Chip size="small" label={`${selectedModel.requiredDimensions.width}×${selectedModel.requiredDimensions.height}px`} />
                 </Tooltip>
-                {!isAdminAuthenticated && selectedModel?.value !== 'table-stand' && (
+                {!isAdminAuthenticated && (
                   <Tooltip title="Users have a fixed camera angle" placement="top" arrow>
                     <Chip size="small" label="Fixed camera" variant="outlined" />
                   </Tooltip>
                 )}
-                {(isAdminAuthenticated || selectedModel?.value === 'table-stand') && (
+                {isAdminAuthenticated && (
                   <Tooltip title="Camera controls enabled" placement="top" arrow>
                     <Chip size="small" label="Controls on" color="success" variant="outlined" />
                   </Tooltip>
@@ -298,39 +298,7 @@ export const Sidebar: React.FC = () => {
           </CardContent>
         </Card>
 
-        {/* Camera Controls for Table Stand */}
-        {selectedModel?.value === 'table-stand' && (
-          <Card sx={{ mb: 2 }}>
-            <CardContent sx={{ pb: 1 }}>
-              <Typography variant="subtitle2" fontWeight="bold" gutterBottom>
-                Camera Controls
-              </Typography>
-              <Box display="flex" flexDirection="column" gap={1}>
-                {cameraPresets
-                  .filter(preset => preset.id.includes('table-stand'))
-                  .map((preset) => (
-                    <Button
-                      key={preset.id}
-                      fullWidth
-                      variant={currentCameraPreset === preset.id ? 'contained' : 'outlined'}
-                      onClick={() => switchCameraPreset(preset.id)}
-                      size="small"
-                      sx={{ justifyContent: 'flex-start', textAlign: 'left' }}
-                    >
-                      <Box>
-                        <Typography variant="body2" fontWeight="bold">
-                          {preset.name}
-                        </Typography>
-                        <Typography variant="caption" color="text.secondary">
-                          {preset.description}
-                        </Typography>
-                      </Box>
-                    </Button>
-                  ))}
-              </Box>
-            </CardContent>
-          </Card>
-        )}
+        
 
         {/* Debug Info removed per request */}
 

@@ -102,19 +102,7 @@ class BrowserDatabase {
            createdAt: now,
            updatedAt: now,
          },
-         {
-           id: 'table-stand-1',
-           name: 'Table Stand',
-           value: 'table-stand',
-           modelPath: '/models/Table-stand.glb',
-           requiredDimensions: { width: 1200, height: 1200 },
-           category: 'Stand',
-           description: 'Elegant table stand for presentations',
-           visibleToUsers: true,
-           allowCameraControls: true,
-           createdAt: now,
-           updatedAt: now,
-         },
+         
          {
            id: 'table-1',
            name: 'Table',

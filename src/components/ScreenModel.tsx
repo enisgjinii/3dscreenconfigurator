@@ -24,18 +24,7 @@ function ModelFromUrl({ url }: { url: string }) {
     // - bottom rests on Y=0
     model.position.set(-originalCenter.x, -originalMin.y, -originalCenter.z);
     
-    // Position table stand model for better camera viewing
-    if (url.includes('Table-stand.glb')) {
-      // Move table stand closer to camera and adjust height
-      model.position.z += 1.0; // Move forward
-      model.position.y += 0.2; // Slightly raise
-      model.rotation.y = Math.PI * 0.1; // Slight rotation for better angle
-      
-      // Set default camera preset for table stand
-      setTimeout(() => {
-        useStore.getState().setCurrentCameraPreset('table-stand-front');
-      }, 100);
-    }
+
     
     // Position table model for better camera viewing
     if (url.includes('Table.glb')) {
@@ -43,6 +32,14 @@ function ModelFromUrl({ url }: { url: string }) {
       model.position.z -= 5.0; // Move back
       model.position.y += 0.5; // Slightly raise
       model.scale.set(0.8, 0.8, 0.8); // Scale down the model
+    }
+    
+    // Position 4x3 banner model for better camera viewing
+    if (url.includes('4 x 3 Banner.glb')) {
+      // Move banner back and adjust for better viewing
+      model.position.z -= 3.0; // Move back
+      model.position.y += 0.3; // Slightly raise
+      model.scale.set(0.9, 0.9, 0.9); // Slightly scale down
     }
     
 
@@ -58,11 +55,7 @@ function ModelFromUrl({ url }: { url: string }) {
         const nameLc = child.name.toLowerCase();
         const isExcludedByName = nameLc.includes('cylinder') || nameLc.includes('plane');
         
-        // For table stand model, only apply texture to Cube002
-        const isTableStand = url.includes('Table-stand.glb');
-        const tableStandTargetMeshes = ['Cube002'];
-        const shouldApplyTexture = isTableStand ? tableStandTargetMeshes.includes(child.name) : 
-                                  !isExcludedByName;
+        const shouldApplyTexture = !isExcludedByName;
 
         const applyHighlight = (mat: any, on: boolean) => {
           if (mat instanceof THREE.MeshStandardMaterial) {
@@ -129,11 +122,8 @@ function ModelFromUrl({ url }: { url: string }) {
           const nameLc = child.name.toLowerCase();
           const isExcludedByName = nameLc.includes('cylinder') || nameLc.includes('plane');
           
-          // For table stand model, only apply texture to Cube002 in fallback
-          const isTableStand = url.includes('Table-stand.glb');
-          const tableStandTargetMeshes = ['Cube002'];
-          const shouldApplyTexture = isTableStand ? tableStandTargetMeshes.includes(child.name) : 
-                                    !isExcludedByName;
+                      // Apply texture to first available mesh in fallback
+            const shouldApplyTexture = !isExcludedByName;
           if (!shouldApplyTexture) return;
           const applyTexture = (mat: any) => {
             if (
@@ -279,7 +269,7 @@ export function ScreenModel() {
 
 // Preload the models to avoid loading delays
 useGLTF.preload('/models/Screen.glb');
-useGLTF.preload('/models/Table-stand.glb');
+
 useGLTF.preload('/models/Table.glb');
 useGLTF.preload('/models/Banner1.glb');
 useGLTF.preload('/models/4 x 3 Banner.glb');

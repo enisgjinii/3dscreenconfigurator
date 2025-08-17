@@ -84,8 +84,8 @@ export const canUseCameraControls = (
   // Admins always have camera controls
   if (isAdminAuthenticated) return true;
   
-  // Users can control camera only for table stand model
-  if (selectedModel?.value === 'table-stand') return true;
+  // Users can control camera only for specific models
+  return false;
   
   // All other cases: no camera controls for users
   return false;
@@ -142,15 +142,7 @@ export const getCameraConstraints = (
     };
   }
   
-  // Users get camera controls only for table stand model
-  if (selectedModel?.value === 'table-stand') {
-    return {
-      minDistance: 1.5,
-      maxDistance: 8,
-      enableDamping: true,
-      dampingFactor: 0.05,
-    };
-  }
+
   
   // All other cases: fixed camera position - no controls
   return {
@@ -172,6 +164,10 @@ export const getUserCameraPosition = (selectedModel?: any): [number, number, num
     return [0, 4, 20]; // Move camera much further back and higher for table model
   }
   
+  if (selectedModel?.value === 'banner-4x3') {
+    return [0, 2, 10]; // Move camera back for 4x3 banner
+  }
+  
   return [0, 0.0, 1.9]; // Default user position
 };
 
@@ -184,6 +180,10 @@ export const getAdminCameraPosition = (selectedModel?: any): [number, number, nu
   
   if (selectedModel?.value === 'table') {
     return [0, 4, 20]; // Move camera much further back and higher for table model
+  }
+  
+  if (selectedModel?.value === 'banner-4x3') {
+    return [0, 2, 10]; // Move camera back for 4x3 banner
   }
   
   return [0, 1, 5]; // Default admin position
