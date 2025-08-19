@@ -48,22 +48,42 @@ export const Header: React.FC<HeaderProps> = ({ onToggleTheme, isDark }) => {
         borderColor: 'error.dark'
       }}
     >
-      <Toolbar>
+      <Toolbar sx={{ 
+        minHeight: { xs: 48, sm: 56, md: 64 },
+        px: { xs: 1, sm: 2, md: 3 }
+      }}>
         <Box sx={{ display: 'flex', alignItems: 'center', flex: 1 }}>
-          <Typography variant="h6" component="div" sx={{ fontWeight: 'bold' }}>
+          <Typography 
+            variant="h6" 
+            component="div" 
+            sx={{ 
+              fontWeight: 'bold',
+              fontSize: { xs: '1rem', sm: '1.125rem', md: '1.25rem' }
+            }}
+          >
             3D Model Renderer
             {isAdminView && (
               <Chip 
                 label="ADMIN" 
                 size="small" 
                 color="warning" 
-                sx={{ ml: 2, fontSize: '0.6rem', fontWeight: 'bold' }} 
+                sx={{ 
+                  ml: { xs: 1, sm: 2 }, 
+                  fontSize: { xs: '0.5rem', sm: '0.6rem' }, 
+                  fontWeight: 'bold',
+                  display: { xs: 'none', sm: 'inline-flex' }
+                }} 
               />
             )}
           </Typography>
         </Box>
 
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+        <Box sx={{ 
+          display: 'flex', 
+          alignItems: 'center', 
+          gap: { xs: 0.5, sm: 1 },
+          flexWrap: 'wrap'
+        }}>
           {/* Admin Mode Indicator */}
           {isAdminView && (
             <>
@@ -72,9 +92,16 @@ export const Header: React.FC<HeaderProps> = ({ onToggleTheme, isDark }) => {
                 label="ADMIN MODE"
                 color="warning"
                 size="small"
-                sx={{ fontWeight: 'bold' }}
+                sx={{ 
+                  fontWeight: 'bold',
+                  fontSize: { xs: '0.6rem', sm: '0.75rem' },
+                  display: { xs: 'none', sm: 'inline-flex' }
+                }}
               />
-              <Divider orientation="vertical" flexItem sx={{ mx: 1 }} />
+              <Divider orientation="vertical" flexItem sx={{ 
+                mx: { xs: 0.5, sm: 1 },
+                display: { xs: 'none', sm: 'block' }
+              }} />
             </>
           )}
 
@@ -86,9 +113,16 @@ export const Header: React.FC<HeaderProps> = ({ onToggleTheme, isDark }) => {
                 label="USER MODE"
                 color="info"
                 size="small"
-                sx={{ fontWeight: 'bold' }}
+                sx={{ 
+                  fontWeight: 'bold',
+                  fontSize: { xs: '0.6rem', sm: '0.75rem' },
+                  display: { xs: 'none', sm: 'inline-flex' }
+                }}
               />
-              <Divider orientation="vertical" flexItem sx={{ mx: 1 }} />
+              <Divider orientation="vertical" flexItem sx={{ 
+                mx: { xs: 0.5, sm: 1 },
+                display: { xs: 'none', sm: 'block' }
+              }} />
             </>
           )}
 

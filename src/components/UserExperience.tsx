@@ -89,9 +89,14 @@ export const UserExperience: React.FC<UserExperienceProps> = ({
       
 
       {/* Image Upload Section */}
-      <Card sx={{ mb: 2 }}>
-        <CardContent sx={{ pb: 1 }}>
-          <Typography variant="subtitle2" fontWeight="bold" gutterBottom>
+      <Card sx={{ mb: { xs: 1, sm: 2 } }}>
+        <CardContent sx={{ pb: 1, px: { xs: 1, sm: 2 } }}>
+          <Typography 
+            variant="subtitle2" 
+            fontWeight="bold" 
+            gutterBottom
+            sx={{ fontSize: { xs: '0.875rem', sm: '1rem' } }}
+          >
             Upload Image
           </Typography>
           <Button
@@ -101,13 +106,17 @@ export const UserExperience: React.FC<UserExperienceProps> = ({
             startIcon={<CloudUpload />}
             onClick={onFileUpload}
             disabled={isUploading}
-            sx={{ mb: 1 }}
+            sx={{ 
+              mb: 1,
+              minHeight: { xs: 40, sm: 48 },
+              fontSize: { xs: '0.875rem', sm: '1rem' }
+            }}
           >
             {texture ? 'Change Image' : 'Upload Image'}
           </Button>
           
           {texture && (
-            <Alert severity="success" sx={{ mt: 1 }}>
+            <Alert severity="success" sx={{ mt: 1, fontSize: { xs: '0.75rem', sm: '0.875rem' } }}>
               File loaded successfully
             </Alert>
           )}
@@ -119,7 +128,11 @@ export const UserExperience: React.FC<UserExperienceProps> = ({
               size="small"
               startIcon={<Download />}
               onClick={onClearImage}
-              sx={{ mt: 1 }}
+              sx={{ 
+                mt: 1,
+                minHeight: { xs: 32, sm: 36 },
+                fontSize: { xs: '0.75rem', sm: '0.875rem' }
+              }}
             >
               Clear File
             </Button>
@@ -128,8 +141,8 @@ export const UserExperience: React.FC<UserExperienceProps> = ({
       </Card>
 
       {/* Generate Render Button - For all users */}
-      <Card sx={{ mb: 2 }}>
-        <CardContent sx={{ pb: 1 }}>
+      <Card sx={{ mb: { xs: 1, sm: 2 } }}>
+        <CardContent sx={{ pb: 1, px: { xs: 1, sm: 2 } }}>
           <Button
             fullWidth
             variant="contained"
@@ -139,22 +152,23 @@ export const UserExperience: React.FC<UserExperienceProps> = ({
             onClick={onExport}
             disabled={!selectedModel || !texture || isUploading}
             sx={{ 
-              py: 1.5,
-              fontSize: '1rem',
-              fontWeight: 'bold'
+              py: { xs: 1, sm: 1.5 },
+              fontSize: { xs: '0.875rem', sm: '1rem' },
+              fontWeight: 'bold',
+              minHeight: { xs: 48, sm: 56 }
             }}
           >
             Generate Render
           </Button>
           
           {!selectedModel && (
-            <Alert severity="info" sx={{ mt: 1 }}>
+            <Alert severity="info" sx={{ mt: 1, fontSize: { xs: '0.75rem', sm: '0.875rem' } }}>
               Please select a model first
             </Alert>
           )}
           
           {!texture && selectedModel && (
-            <Alert severity="info" sx={{ mt: 1 }}>
+            <Alert severity="info" sx={{ mt: 1, fontSize: { xs: '0.75rem', sm: '0.875rem' } }}>
               Please upload an image
             </Alert>
           )}
@@ -162,8 +176,8 @@ export const UserExperience: React.FC<UserExperienceProps> = ({
       </Card>
 
       {/* Help Section */}
-      <Card sx={{ mb: 2 }}>
-        <CardContent sx={{ pb: 1 }}>
+      <Card sx={{ mb: { xs: 1, sm: 2 } }}>
+        <CardContent sx={{ pb: 1, px: { xs: 1, sm: 2 } }}>
           <Button
             fullWidth
             variant="outlined"
@@ -171,6 +185,10 @@ export const UserExperience: React.FC<UserExperienceProps> = ({
             startIcon={<Help />}
             onClick={() => setShowGuide(true)}
             color="info"
+            sx={{
+              minHeight: { xs: 40, sm: 48 },
+              fontSize: { xs: '0.875rem', sm: '1rem' }
+            }}
           >
             How to Use
           </Button>

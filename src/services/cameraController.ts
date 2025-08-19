@@ -41,10 +41,10 @@ export class AdvancedCameraController {
     
     if (modelUrl.includes('4 x 3 Banner.glb')) {
       return {
-        distance: baseDistance * 0.8,
-        height: Math.max(1.5, modelSize.y * 0.6), // Higher camera position
-        fov: 45, // Narrower FOV for better framing
-        target: [0, modelSize.y * 0.7, 0] // Target higher up the banner
+        distance: 1.84, // Fixed distance for 4x3 Banner
+        height: -0.31, // Fixed height for 4x3 Banner
+        fov: 40, // Narrower FOV for better framing
+        target: [0, 0, 0] // Target center of the model (which is already centered)
       };
     }
     
@@ -70,12 +70,29 @@ export class AdvancedCameraController {
   static getAutoCenteredCamera(modelUrl: string, modelSize: THREE.Vector3): CameraPreset {
     const config = this.getDynamicCameraConfig(modelUrl, modelSize);
     
+    // Special handling for 4x3 Banner with exact coordinates
+    if (modelUrl.includes('4 x 3 Banner.glb')) {
+      return {
+        id: 'auto-centered',
+        name: 'Auto-Centered',
+        description: 'Automatically positioned for optimal viewing',
+        position: [-0.05, -0.31, 1.84], // Exact coordinates for 4x3 Banner
+        target: [0, 0, 0],
+        fov: config.fov,
+        transitionDuration: 1000,
+        easing: 'easeInOut'
+      };
+    }
+    
+    // Ensure perfect centering by targeting the exact center of the model
+    const centerTarget: [number, number, number] = [0, modelSize.y * 0.5, 0];
+    
     return {
       id: 'auto-centered',
       name: 'Auto-Centered',
       description: 'Automatically positioned for optimal viewing',
       position: [0, config.height, config.distance],
-      target: config.target,
+      target: centerTarget,
       fov: config.fov,
       transitionDuration: 1000,
       easing: 'easeInOut'

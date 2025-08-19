@@ -1,13 +1,17 @@
 import React, { useRef, useEffect, useState } from 'react';
 import { ACESFilmicToneMapping, ReinhardToneMapping, SRGBColorSpace, PCFSoftShadowMap } from 'three';
-import { Box, Paper, CssBaseline, ThemeProvider, createTheme, IconButton, Typography } from '@mui/material';
-import { Info } from '@mui/icons-material';
+import { Box, Paper, CssBaseline, ThemeProvider, createTheme, IconButton, Typography, Fab, Zoom } from '@mui/material';
+import { Info, Menu, Close } from '@mui/icons-material';
 import { Canvas, useThree } from '@react-three/fiber';
 import { OrbitControls, ContactShadows } from '@react-three/drei';
+import { CameraCoordinates } from './components/CameraCoordinates';
+import { CameraTracker } from './components/CameraTracker';
 import { Suspense, lazy } from 'react';
 import { Sidebar } from './components/Sidebar';
 import { Header } from './components/Header';
 import { ScreenModel } from './components/ScreenModel';
+import { useResponsive } from './hooks/useResponsive';
+import { useTouchGestures } from './hooks/useTouchGestures';
 
 import useStore from './store/useStore';
 import { useAdminStore } from './store/adminStore';
@@ -37,11 +41,11 @@ function CameraAdjuster() {
     const modelUrl = selectedModel.modelPath;
     const autoCamera = AdvancedCameraController.getAutoCenteredCamera(modelUrl, modelSize);
     
-    // Apply dynamic camera positioning
+    // Apply dynamic camera positioning with perfect centering
     const [targetX, targetY, targetZ] = autoCamera.target;
     const [posX, posY, posZ] = autoCamera.position;
     
-    // Set camera position and target
+    // Set camera position and target for perfect centering
     camera.position.set(posX, posY, posZ);
     camera.lookAt(targetX, targetY, targetZ);
     
@@ -51,9 +55,11 @@ function CameraAdjuster() {
       camera.updateProjectionMatrix();
     }
     
+    // Ensure camera matrix is updated for perfect centering
     camera.updateMatrixWorld();
+    camera.updateMatrix();
     
-    console.log('Camera adjusted for model:', selectedModel.name, {
+    console.log('Camera centered for model:', selectedModel.name, {
       position: [posX, posY, posZ],
       target: [targetX, targetY, targetZ],
       fov: autoCamera.fov,
@@ -85,14 +91,29 @@ function AppContent() {
     selectedModel,
     setUploadedImage,
     getAllowCameraControls,
+    modelSize,
   } = useStore();
 
-  // Mobile swipe gesture handling
-  const [touchStart, setTouchStart] = useState<{ x: number; y: number } | null>(null);
-  const [touchEnd, setTouchEnd] = useState<{ x: number; y: number } | null>(null);
+  // Enhanced responsive and touch handling
+  const responsive = useResponsive();
   const [performanceMode, setPerformanceMode] = useState(false);
 
-  const minSwipeDistance = 50;
+  // Enhanced touch gestures
+  const touchGestures = useTouchGestures({
+    minSwipeDistance: 50,
+    onSwipeLeft: () => {
+      console.log('Swipe left detected - could be used for next model');
+    },
+    onSwipeRight: () => {
+      console.log('Swipe right detected - could be used for previous model');
+    },
+    onDoubleTap: () => {
+      console.log('Double tap detected - could be used for reset camera');
+    },
+    onPinch: (scale) => {
+      console.log('Pinch detected with scale:', scale);
+    },
+  });
 
   // Mobile performance optimization
   useEffect(() => {
@@ -110,38 +131,12 @@ function AppContent() {
     return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
   }, []);
 
-  const onTouchStart = (e: React.TouchEvent) => {
-    setTouchEnd(null);
-    setTouchStart({
-      x: e.targetTouches[0].clientX,
-      y: e.targetTouches[0].clientY,
-    });
-  };
-
-  const onTouchMove = (e: React.TouchEvent) => {
-    setTouchEnd({
-      x: e.targetTouches[0].clientX,
-      y: e.targetTouches[0].clientY,
-    });
-  };
-
-  const onTouchEnd = () => {
-    if (!touchStart || !touchEnd) return;
-    
-    const distanceX = touchStart.x - touchEnd.x;
-    const distanceY = touchStart.y - touchEnd.y;
-    const isHorizontalSwipe = Math.abs(distanceX) > Math.abs(distanceY);
-
-    if (isHorizontalSwipe && Math.abs(distanceX) > minSwipeDistance) {
-      if (distanceX > 0) {
-        // Swipe left - could be used for next model
-        console.log('Swipe left detected');
-      } else {
-        // Swipe right - could be used for previous model
-        console.log('Swipe right detected');
-      }
-    }
-  };
+  // Cleanup touch gestures on unmount
+  useEffect(() => {
+    return () => {
+      touchGestures.cleanup();
+    };
+  }, [touchGestures]);
 
   const { 
     settings, 
@@ -149,6 +144,15 @@ function AppContent() {
     isAdminAuthenticated,
     isUserAuthenticated
   } = useAdminStore();
+
+  // Mobile sidebar toggle state
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const [showCoordinates, setShowCoordinates] = useState(false);
+  const [cameraCoords, setCameraCoords] = useState({
+    position: [-0.05, -0.31, 1.84] as [number, number, number],
+    rotation: [1, 0, 0] as [number, number, number],
+    target: [0, 0, 0] as [number, number, number]
+  });
 
   // Elevate to admin when accessed via hidden URL (?admin=1 or /admin)
   useEffect(() => {
@@ -165,6 +169,15 @@ function AppContent() {
       primary: { main: '#1976d2' },
       secondary: { main: '#dc004e' },
     },
+    breakpoints: {
+      values: {
+        xs: 0,
+        sm: 600,
+        md: 960,
+        lg: 1280,
+        xl: 1920,
+      },
+    },
     typography: {
       fontFamily: [
         'Inter',
@@ -179,47 +192,58 @@ function AppContent() {
       h1: {
         fontFamily: 'Inter, sans-serif',
         fontWeight: 700,
+        fontSize: { xs: '1.5rem', sm: '2rem', md: '2.5rem' },
       },
       h2: {
         fontFamily: 'Inter, sans-serif',
         fontWeight: 600,
+        fontSize: { xs: '1.25rem', sm: '1.5rem', md: '2rem' },
       },
       h3: {
         fontFamily: 'Inter, sans-serif',
         fontWeight: 600,
+        fontSize: { xs: '1.125rem', sm: '1.25rem', md: '1.5rem' },
       },
       h4: {
         fontFamily: 'Inter, sans-serif',
         fontWeight: 500,
+        fontSize: { xs: '1rem', sm: '1.125rem', md: '1.25rem' },
       },
       h5: {
         fontFamily: 'Inter, sans-serif',
         fontWeight: 500,
+        fontSize: { xs: '0.875rem', sm: '1rem', md: '1.125rem' },
       },
       h6: {
         fontFamily: 'Inter, sans-serif',
         fontWeight: 500,
+        fontSize: { xs: '0.75rem', sm: '0.875rem', md: '1rem' },
       },
       body1: {
         fontFamily: 'Inter, sans-serif',
         fontWeight: 400,
+        fontSize: { xs: '0.875rem', sm: '1rem' },
       },
       body2: {
         fontFamily: 'Inter, sans-serif',
         fontWeight: 400,
+        fontSize: { xs: '0.75rem', sm: '0.875rem' },
       },
       button: {
         fontFamily: 'Inter, sans-serif',
         fontWeight: 500,
         textTransform: 'none',
+        fontSize: { xs: '0.75rem', sm: '0.875rem' },
       },
       caption: {
         fontFamily: 'Inter, sans-serif',
         fontWeight: 400,
+        fontSize: { xs: '0.625rem', sm: '0.75rem' },
       },
       overline: {
         fontFamily: 'Inter, sans-serif',
         fontWeight: 500,
+        fontSize: { xs: '0.625rem', sm: '0.75rem' },
       },
     },
     components: {
@@ -230,6 +254,38 @@ function AppContent() {
             WebkitFontSmoothing: 'antialiased',
             MozOsxFontSmoothing: 'grayscale',
             textRendering: 'optimizeLegibility',
+            margin: 0,
+            padding: 0,
+            overflowX: 'hidden',
+          },
+          '*': {
+            boxSizing: 'border-box',
+          },
+        },
+      },
+      MuiButton: {
+        styleOverrides: {
+          root: {
+            borderRadius: 8,
+            textTransform: 'none',
+            fontWeight: 500,
+            minHeight: { xs: 36, sm: 40 },
+            padding: { xs: '6px 12px', sm: '8px 16px' },
+          },
+        },
+      },
+      MuiCard: {
+        styleOverrides: {
+          root: {
+            borderRadius: 12,
+            boxShadow: '0 2px 8px rgba(0,0,0,0.1)',
+          },
+        },
+      },
+      MuiPaper: {
+        styleOverrides: {
+          root: {
+            borderRadius: 12,
           },
         },
       },
@@ -336,13 +392,18 @@ function AppContent() {
         display: 'flex', 
         height: '100vh', 
         bgcolor: 'background.default',
-        flexDirection: { xs: 'column', md: 'row' } // Stack vertically on mobile
+        flexDirection: { xs: 'column', lg: 'row' }, // Stack vertically on mobile and tablet
+        overflow: 'hidden'
       }}>
-        {/* Sidebar - Responsive layout */}
+        {/* Sidebar - Enhanced responsive layout */}
         <Box sx={{ 
-          width: { xs: '100%', md: getSidebarWidth(isAdminAuthenticated, isUserAuthenticated) },
-          height: { xs: 'auto', md: '100vh' },
-          order: { xs: 2, md: 1 } // Show sidebar after canvas on mobile
+          width: { xs: '100%', lg: getSidebarWidth(isAdminAuthenticated, isUserAuthenticated) },
+          height: { xs: 'auto', lg: '100vh' },
+          maxHeight: { xs: '40vh', sm: '45vh', md: '50vh', lg: '100vh' },
+          order: { xs: 2, lg: 1 }, // Show sidebar after canvas on mobile/tablet
+          flexShrink: 0,
+          zIndex: 10,
+          display: { xs: mobileSidebarOpen ? 'block' : 'none', lg: 'block' }
         }}>
           <Sidebar />
         </Box>
@@ -352,7 +413,8 @@ function AppContent() {
           flex: 1, 
           display: 'flex', 
           flexDirection: 'column',
-          order: { xs: 1, md: 2 } // Show canvas first on mobile
+          order: { xs: 1, lg: 2 }, // Show canvas first on mobile/tablet
+          minHeight: 0 // Allow flex shrinking
         }}>
           {/* Header - Only show for admin users */}
           {shouldShowHeader(isAdminAuthenticated, isUserAuthenticated) && (
@@ -362,10 +424,12 @@ function AppContent() {
           {/* 3D Canvas Area */}
           <Box sx={{ 
             flex: 1, 
-            p: { xs: 1, sm: getCanvasPadding(isAdminAuthenticated, isUserAuthenticated) }, 
+            p: { xs: 0.5, sm: 1, md: getCanvasPadding(isAdminAuthenticated, isUserAuthenticated) }, 
             position: 'relative',
             bgcolor: getCanvasBackground(isAdminAuthenticated, isUserAuthenticated),
-            minHeight: { xs: '60vh', md: 'auto' } // Ensure minimum height on mobile
+            minHeight: { xs: '60vh', sm: '55vh', md: 'auto' }, // Ensure minimum height on mobile
+            display: 'flex',
+            flexDirection: 'column'
           }}>
             <Paper 
               elevation={getCanvasElevation(isAdminAuthenticated, isUserAuthenticated)} 
@@ -403,9 +467,10 @@ function AppContent() {
                 }}
                 style={{ width: '100%', height: '100%' }}
                 ref={canvasRef}
-                onTouchStart={onTouchStart}
-                onTouchMove={onTouchMove}
-                onTouchEnd={onTouchEnd}
+                onTouchStart={touchGestures.handleTouchStart}
+                onTouchMove={touchGestures.handleTouchMove}
+                onTouchEnd={touchGestures.handleTouchEnd}
+                onTouchCancel={touchGestures.handleTouchCancel}
               >
                 <Suspense fallback={null}>
                   {/* Camera adjustment for optimal framing */}
@@ -451,15 +516,7 @@ function AppContent() {
                   {/* 3D Model will be rendered here */}
                   {selectedModel && <ScreenModel />}
 
-                  <ContactShadows
-                    position={[0, 0.001, 0]}
-                    opacity={0.25}
-                    scale={20}
-                    blur={1.6}
-                    far={6}
-                    resolution={1024}
-                    color="#000000"
-                  />
+                  {/* ContactShadows removed for 4x3 Banner - no floor shadow */}
                   
                   {/* Camera controls - Only for admins and table stand users */}
                   {showCameraControls && (
@@ -477,11 +534,54 @@ function AppContent() {
                       panSpeed={window.innerWidth < 768 ? 0.5 : 1}
                       minDistance={0.5}
                       maxDistance={20}
-                      target={[0, 0, 0]}
+                      target={selectedModel?.value === 'banner-4x3' ? [0, 0, 0] : (modelSize ? [0, modelSize.y * 0.5, 0] : [0, 0, 0])}
+                    />
+                  )}
+                  
+                  {/* Camera Tracker for coordinates */}
+                  {showCoordinates && (
+                    <CameraTracker 
+                      onCameraUpdate={(position, rotation, target) => {
+                        setCameraCoords({ position, rotation, target });
+                      }}
                     />
                   )}
                 </Suspense>
               </Canvas>
+              
+              {/* Camera Coordinates Debug Display */}
+              <CameraCoordinates 
+                isVisible={showCoordinates}
+                cameraPosition={cameraCoords.position}
+                cameraRotation={cameraCoords.rotation}
+                cameraTarget={cameraCoords.target}
+              />
+              
+              {/* Coordinates Toggle for 4x3 Banner Users */}
+              {selectedModel?.value === 'banner-4x3' && !isAdminMode && (
+                <Paper
+                  sx={{
+                    position: 'absolute',
+                    top: 16,
+                    right: 16,
+                    p: 1,
+                    bgcolor: 'rgba(0,0,0,0.7)',
+                    color: 'white',
+                    borderRadius: 1,
+                    cursor: 'pointer',
+                    '&:hover': { bgcolor: 'rgba(0,0,0,0.8)' },
+                    zIndex: 1000,
+                  }}
+                  onClick={() => setShowCoordinates(!showCoordinates)}
+                >
+                  <Box sx={{ 
+                    fontSize: '0.7rem', 
+                    textAlign: 'center' 
+                  }}>
+                    {showCoordinates ? 'Hide' : 'Show'} Coords
+                  </Box>
+                </Paper>
+              )}
               
               {/* Admin Mode Overlay */}
               {isAdminMode && (
@@ -550,6 +650,26 @@ function AppContent() {
                       textAlign: 'center' 
                     }}>
                       {showControls ? 'Hide' : 'Show'} {window.innerWidth < 600 ? '' : 'Controls'}
+                    </Box>
+                  </Paper>
+                  
+                  {/* Coordinates Debug Toggle */}
+                  <Paper
+                    sx={{
+                      p: { xs: 0.5, sm: 1 },
+                      bgcolor: 'rgba(0,0,0,0.7)',
+                      color: 'white',
+                      borderRadius: 1,
+                      cursor: 'pointer',
+                      '&:hover': { bgcolor: 'rgba(0,0,0,0.8)' },
+                    }}
+                    onClick={() => setShowCoordinates(!showCoordinates)}
+                  >
+                    <Box sx={{ 
+                      fontSize: { xs: '0.6rem', sm: '0.75rem' }, 
+                      textAlign: 'center' 
+                    }}>
+                      {showCoordinates ? 'Hide' : 'Show'} {window.innerWidth < 600 ? '' : 'Coords'}
                     </Box>
                   </Paper>
                 </Box>
@@ -826,6 +946,26 @@ function AppContent() {
           }
         `}
       </style>
+
+      {/* Mobile Floating Action Button */}
+      {responsive.isMobileOrTablet && (
+        <Zoom in={true}>
+          <Fab
+            color="primary"
+            aria-label="toggle sidebar"
+            sx={{
+              position: 'fixed',
+              bottom: 16,
+              right: 16,
+              zIndex: 1000,
+              display: { xs: 'flex', lg: 'none' },
+            }}
+            onClick={() => setMobileSidebarOpen(!mobileSidebarOpen)}
+          >
+            {mobileSidebarOpen ? <Close /> : <Menu />}
+          </Fab>
+        </Zoom>
+      )}
     </ThemeProvider>
   );
 }

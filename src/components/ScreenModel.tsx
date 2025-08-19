@@ -27,10 +27,10 @@ function getCenteringConfig(modelUrl: string, modelSize: THREE.Vector3): Centeri
   
   if (modelUrl.includes('4 x 3 Banner.glb')) {
     return {
-      scale: baseScale * 1.2,
+      scale: baseScale * 0.8, // Reduced scale to keep in view
       position: new THREE.Vector3(0, 0, 0),
-      cameraDistance: 3.5,
-      cameraHeight: 1.2
+      cameraDistance: 4.0, // Increased distance for better framing
+      cameraHeight: 1.5 // Adjusted height for better centering
     };
   }
   
@@ -75,16 +75,18 @@ function ModelFromUrl({ url }: { url: string }) {
     const centeringConfig = getCenteringConfig(url, originalSize);
     
     // Advanced centering logic
-    // 1. Center the model at origin (0,0,0)
+    // 1. Center the model perfectly at origin (0,0,0)
     model.position.set(-originalCenter.x, -originalCenter.y, -originalCenter.z);
     
-    // 2. Apply model-specific adjustments
+    // 2. Apply model-specific adjustments for optimal viewing
     if (url.includes('Table.glb')) {
       // Table: Center horizontally, ground at Y=0
       model.position.y = -originalMin.y;
     } else if (url.includes('4 x 3 Banner.glb')) {
-      // 4x3 Banner: Center horizontally, higher elevation for better camera view
-      model.position.y = -originalCenter.y + 1.0; // Higher elevation
+      // 4x3 Banner: Perfect center positioning for optimal viewing
+      model.position.y = -originalCenter.y; // Center vertically at origin
+      // Move model up a bit for better positioning
+      model.position.y += 0.6; // Move up by 0.6 units
     } else if (url.includes('Pop-up Banner.glb')) {
       // Pop-up Banner: Center horizontally, ground at Y=0
       model.position.y = -originalMin.y;
@@ -98,13 +100,37 @@ function ModelFromUrl({ url }: { url: string }) {
     let appliedCount = 0;
     const is4x3Banner = url.includes('4 x 3 Banner.glb');
     const isPopUpBanner = url.includes('Pop-up Banner.glb');
+    const isTable = url.includes('Table.glb');
     
-    // Debug logging for banners
+    // Debug logging for models
     if (is4x3Banner) {
       console.log('4x3 Banner model detected, checking meshes...');
+      console.log('4x3 Banner positioning:', {
+        originalSize: originalSize.toArray(),
+        originalCenter: originalCenter.toArray(),
+        finalPosition: model.position.toArray(),
+        scale: baseScale
+      });
     }
     if (isPopUpBanner) {
       console.log('Pop-up Banner model detected, checking meshes...');
+      // Debug: Log all mesh names for Pop-up Banner to find the correct texture target
+      console.log('Pop-up Banner - All mesh names:');
+      model.traverse((child: THREE.Object3D) => {
+        if (child instanceof THREE.Mesh) {
+          console.log(`  - ${child.name}`);
+        }
+      });
+    }
+    if (isTable) {
+      console.log('Table model detected, checking meshes...');
+      // Debug: Log all mesh names for Table to find the correct texture target
+      console.log('Table - All mesh names:');
+      model.traverse((child: THREE.Object3D) => {
+        if (child instanceof THREE.Mesh) {
+          console.log(`  - ${child.name}`);
+        }
+      });
     }
     
     model.traverse((child: THREE.Object3D) => {
@@ -116,9 +142,15 @@ function ModelFromUrl({ url }: { url: string }) {
         const nameLc = child.name.toLowerCase();
         const isExcludedByName = nameLc.includes('cylinder') || nameLc.includes('plane');
         
-        // Special handling for different banner models
-        const isPlane001 = child.name === 'Plane.001';
-        const isMaterial001 = child.name === 'Material.001';
+        // Hide floor/base meshes for 4x3 Banner
+        if (is4x3Banner && (nameLc.includes('floor') || nameLc.includes('base') || nameLc.includes('ground'))) {
+          child.visible = false;
+        }
+        
+        // Special handling for different models
+        const isPlane001 = child.name === 'Plane001' || child.name === 'Plane.001';
+        const isMaterial001 = child.name === 'Material001' || child.name === 'Material.001';
+        const isCube002 = child.name === 'Cube002' || child.name === 'Cube.002';
         
         let shouldApplyTexture = !isExcludedByName;
         
@@ -126,14 +158,19 @@ function ModelFromUrl({ url }: { url: string }) {
           shouldApplyTexture = true; // 4x3 Banner: apply to Plane.001
         } else if (isPopUpBanner) {
           shouldApplyTexture = isMaterial001; // Pop-up Banner: apply only to Material.001
+        } else if (isTable) {
+          shouldApplyTexture = isCube002; // Table: apply only to Cube.002
         }
         
-        // Debug logging for banner meshes
+        // Debug logging for model meshes
         if (is4x3Banner) {
           console.log(`4x3 Banner Mesh: ${child.name}, shouldApplyTexture: ${shouldApplyTexture}, isPlane001: ${isPlane001}`);
         }
         if (isPopUpBanner) {
           console.log(`Pop-up Banner Mesh: ${child.name}, shouldApplyTexture: ${shouldApplyTexture}, isMaterial001: ${isMaterial001}`);
+        }
+        if (isTable) {
+          console.log(`Table Mesh: ${child.name}, shouldApplyTexture: ${shouldApplyTexture}, isCube002: ${isCube002}`);
         }
 
         const applyHighlight = (mat: any, on: boolean) => {
@@ -153,6 +190,9 @@ function ModelFromUrl({ url }: { url: string }) {
         if (texture && shouldApplyTexture) {
           // Debug logging for texture application
           if (is4x3Banner) {
+            console.log(`Applying texture to mesh: ${child.name}`);
+          }
+          if (isTable) {
             console.log(`Applying texture to mesh: ${child.name}`);
           }
           
@@ -193,6 +233,9 @@ function ModelFromUrl({ url }: { url: string }) {
               if (is4x3Banner) {
                 console.log(`Successfully applied texture to ${child.name}`);
               }
+              if (isTable) {
+                console.log(`Successfully applied texture to ${child.name}`);
+              }
             }
           };
 
@@ -202,9 +245,12 @@ function ModelFromUrl({ url }: { url: string }) {
       }
     });
 
-    // Debug logging for 4x3 Banner
+    // Debug logging for models
     if (is4x3Banner) {
       console.log(`4x3 Banner - Total textures applied: ${appliedCount}`);
+    }
+    if (isTable) {
+      console.log(`Table - Total textures applied: ${appliedCount}`);
     }
     
     // Fallback: if no materials received the texture, apply to the first mesh we find
@@ -222,7 +268,9 @@ function ModelFromUrl({ url }: { url: string }) {
           if (isPopUpBanner) {
             shouldApplyTexture = child.name === 'Material.001'; // Pop-up Banner: only Material.001
           } else if (is4x3Banner) {
-            shouldApplyTexture = child.name === 'Plane.001'; // 4x3 Banner: only Plane.001
+            shouldApplyTexture = child.name === 'Plane001' || child.name === 'Plane.001'; // 4x3 Banner: only Plane001
+          } else if (isTable) {
+            shouldApplyTexture = child.name === 'Cube002' || child.name === 'Cube.002'; // Table: only Cube002
           }
           
           if (!shouldApplyTexture) return;

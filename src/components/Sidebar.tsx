@@ -212,20 +212,32 @@ export const Sidebar: React.FC = () => {
       <Paper
         elevation={getCanvasElevation(isAdminAuthenticated, isUserAuthenticated)}
         sx={{
-          width: 320,
-          height: '100vh',
+          width: { xs: '100%', lg: 320 },
+          height: { xs: '100%', lg: '100vh' },
           overflow: 'auto',
           backgroundColor: getCanvasBackground(isAdminAuthenticated, isUserAuthenticated),
-          p: getCanvasPadding(isAdminAuthenticated, isUserAuthenticated),
+          p: { xs: 1, sm: 1.5, lg: getCanvasPadding(isAdminAuthenticated, isUserAuthenticated) },
+          borderRadius: { xs: 0, lg: 2 },
+          borderTop: { xs: '1px solid', lg: 'none' },
+          borderColor: 'divider',
         }}
       >
         {/* Quick Start Header */}
-        <Card sx={{ mb: 2 }}>
-          <CardContent sx={{ pb: 1 }}>
-            <Typography variant="subtitle2" fontWeight="bold" gutterBottom>
+        <Card sx={{ mb: { xs: 1, sm: 2 } }}>
+          <CardContent sx={{ pb: 1, px: { xs: 1, sm: 2 } }}>
+            <Typography 
+              variant="subtitle2" 
+              fontWeight="bold" 
+              gutterBottom
+              sx={{ fontSize: { xs: '0.875rem', sm: '1rem' } }}
+            >
               3D Texturing
             </Typography>
-            <Typography variant="caption" color="text.secondary">
+            <Typography 
+              variant="caption" 
+              color="text.secondary"
+              sx={{ fontSize: { xs: '0.625rem', sm: '0.75rem' } }}
+            >
               Choose a model, upload an image (exact size), then generate.
             </Typography>
           </CardContent>
@@ -241,25 +253,41 @@ export const Sidebar: React.FC = () => {
         />
 
         {/* Model Selection */}
-        <Card sx={{ mb: 2 }}>
-          <CardContent sx={{ pb: 1 }}>
-            <Typography variant="subtitle2" fontWeight="bold" gutterBottom>
+        <Card sx={{ mb: { xs: 1, sm: 2 } }}>
+          <CardContent sx={{ pb: 1, px: { xs: 1, sm: 2 } }}>
+            <Typography 
+              variant="subtitle2" 
+              fontWeight="bold" 
+              gutterBottom
+              sx={{ fontSize: { xs: '0.875rem', sm: '1rem' } }}
+            >
               Model Selection
             </Typography>
             <FormControl fullWidth size="small">
-              <InputLabel>Model</InputLabel>
+              <InputLabel sx={{ fontSize: { xs: '0.75rem', sm: '0.875rem' } }}>Model</InputLabel>
               <Select
                 value={selectedModel?.value || ''}
                 onChange={(e) => setSelectedModel(e.target.value)}
                 label="Model"
+                sx={{ fontSize: { xs: '0.75rem', sm: '0.875rem' } }}
               >
                 {selectableModels.map((model) => (
                   <MenuItem key={model.id} value={model.value}>
                     <Tooltip title={`Requires ${model.requiredDimensions.width}×${model.requiredDimensions.height}px`} placement="right" arrow>
                       <Box display="flex" alignItems="center" gap={1}>
-                        <Typography variant="body2">{model.name}</Typography>
+                        <Typography 
+                          variant="body2"
+                          sx={{ fontSize: { xs: '0.75rem', sm: '0.875rem' } }}
+                        >
+                          {model.name}
+                        </Typography>
                         {model.category && (
-                          <Chip label={model.category} size="small" variant="outlined" />
+                          <Chip 
+                            label={model.category} 
+                            size="small" 
+                            variant="outlined"
+                            sx={{ fontSize: { xs: '0.625rem', sm: '0.75rem' } }}
+                          />
                         )}
                       </Box>
                     </Tooltip>
@@ -268,28 +296,53 @@ export const Sidebar: React.FC = () => {
               </Select>
             </FormControl>
             {selectedModel && (
-              <Box mt={1} display="flex" alignItems="center" gap={1} flexWrap="wrap">
+              <Box mt={1} display="flex" alignItems="center" gap={0.5} flexWrap="wrap">
                 <Tooltip title={`Required image size`} placement="top" arrow>
-                  <Chip size="small" label={`${selectedModel.requiredDimensions.width}×${selectedModel.requiredDimensions.height}px`} />
+                  <Chip 
+                    size="small" 
+                    label={`${selectedModel.requiredDimensions.width}×${selectedModel.requiredDimensions.height}px`}
+                    sx={{ fontSize: { xs: '0.625rem', sm: '0.75rem' } }}
+                  />
                 </Tooltip>
                 {!isAdminAuthenticated && (
                   <Tooltip title="Users have a fixed camera angle" placement="top" arrow>
-                    <Chip size="small" label="Fixed camera" variant="outlined" />
+                    <Chip 
+                      size="small" 
+                      label="Fixed camera" 
+                      variant="outlined"
+                      sx={{ fontSize: { xs: '0.625rem', sm: '0.75rem' } }}
+                    />
                   </Tooltip>
                 )}
                 {isAdminAuthenticated && (
                   <Tooltip title="Camera controls enabled" placement="top" arrow>
-                    <Chip size="small" label="Controls on" color="success" variant="outlined" />
+                    <Chip 
+                      size="small" 
+                      label="Controls on" 
+                      color="success" 
+                      variant="outlined"
+                      sx={{ fontSize: { xs: '0.625rem', sm: '0.75rem' } }}
+                    />
                   </Tooltip>
                 )}
                 {settings?.showValidationChipsForUsers !== false && imageValid && (
                   imageValid.valid ? (
                     <Tooltip title={`Image matches required size`} placement="top" arrow>
-                      <Chip size="small" label="Image OK" color="success" />
+                      <Chip 
+                        size="small" 
+                        label="Image OK" 
+                        color="success"
+                        sx={{ fontSize: { xs: '0.625rem', sm: '0.75rem' } }}
+                      />
                     </Tooltip>
                   ) : (
                     <Tooltip title={`Current: ${imageValid.actual?.w}×${imageValid.actual?.h}px`} placement="top" arrow>
-                      <Chip size="small" label="Wrong size" color="warning" />
+                      <Chip 
+                        size="small" 
+                        label="Wrong size" 
+                        color="warning"
+                        sx={{ fontSize: { xs: '0.625rem', sm: '0.75rem' } }}
+                      />
                     </Tooltip>
                   )
                 )}
