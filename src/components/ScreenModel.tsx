@@ -152,14 +152,15 @@ function ModelFromUrl({ url }: { url: string }) {
         // Special handling for different models
         const isPlane001 = child.name === 'Plane001' || child.name === 'Plane.001';
         const isMaterial001 = child.name === 'Material001' || child.name === 'Material.001';
-        const isCube002 = child.name === 'Cube002' || child.name === 'Cube.002';
+                  const isCube002 = child.name === 'Cube002' || child.name === 'Cube.002';
+          const isCube003 = child.name === 'Cube003' || child.name === 'Cube.003';
         
         let shouldApplyTexture = !isExcludedByName;
         
         if (is4x3Banner && isPlane001) {
           shouldApplyTexture = true; // 4x3 Banner: apply to Plane.001
         } else if (isPopUpBanner) {
-          shouldApplyTexture = isMaterial001; // Pop-up Banner: apply only to Material.001
+          shouldApplyTexture = isCube003; // Pop-up Banner: apply only to Cube003
         } else if (isTable) {
           shouldApplyTexture = isCube002; // Table: apply only to Cube.002
         }
@@ -225,8 +226,16 @@ function ModelFromUrl({ url }: { url: string }) {
                 mat.roughness = 0.5;  // slightly glossier to boost vibrancy
                 mat.emissive = new THREE.Color(0x000000);
                 mat.emissiveIntensity = 0.0;
-                // Ensure texture drives color fully
-                mat.envMapIntensity = 0.3;
+                                  // Ensure texture drives color fully
+                  mat.envMapIntensity = 0.3;
+                  
+                  // Special adjustments for Pop-up Banner to reduce shadowing
+                  if (isPopUpBanner && isCube003) {
+                    mat.roughness = 0.8; 
+                    mat.metalness = 0.1;
+                    mat.envMapIntensity = 0.5;
+                  }
+                  
               }
               mat.needsUpdate = true;
               appliedCount += 1;
