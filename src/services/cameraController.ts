@@ -50,10 +50,10 @@ export class AdvancedCameraController {
     
     if (modelUrl.includes('Pop-up Banner.glb')) {
       return {
-        distance: baseDistance * 1.8, // Increased distance for better user viewing
-        height: Math.max(2.0, modelSize.y * 0.4),
-        fov: 40, // Slightly narrower FOV for better framing
-        target: [0, modelSize.y * 0.5, 0]
+        distance: baseDistance * 1.2, // Reduced distance to bring model more to front
+        height: Math.max(1.5, modelSize.y * 0.3), // Lower height for more front-facing view
+        fov: 45, // Wider FOV for better front view
+        target: [0, modelSize.y * 0.3, 0] // Target lower for more front perspective
       };
     }
     
@@ -78,6 +78,20 @@ export class AdvancedCameraController {
         description: 'Automatically positioned for optimal viewing',
         position: [-0.05, -0.31, 1.84], // Exact coordinates for 4x3 Banner
         target: [0, 0, 0],
+        fov: config.fov,
+        transitionDuration: 1000,
+        easing: 'easeInOut'
+      };
+    }
+    
+    // Special handling for Pop-up Banner - same positioning as 4x3 Banner
+    if (modelUrl.includes('Pop-up Banner.glb')) {
+      return {
+        id: 'auto-centered',
+        name: 'Auto-Centered',
+        description: 'Automatically positioned for optimal viewing',
+        position: [-0.05, -0.31, 1.84], // Same coordinates as 4x3 Banner
+        target: config.target, // Use default target from config
         fov: config.fov,
         transitionDuration: 1000,
         easing: 'easeInOut'

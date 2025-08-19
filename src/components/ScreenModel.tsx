@@ -88,8 +88,10 @@ function ModelFromUrl({ url }: { url: string }) {
       // Move model up a bit for better positioning
       model.position.y += 0.6; // Move up by 0.6 units
     } else if (url.includes('Pop-up Banner.glb')) {
-      // Pop-up Banner: Center horizontally, ground at Y=0
-      model.position.y = -originalMin.y;
+      // Pop-up Banner: Perfect center positioning, move back and up
+      model.position.y = -originalCenter.y; // Center vertically like 4x3 Banner
+      model.position.y += 1.0; // Move model down a little
+      model.position.z -= 0.5; // Move model further back in Z direction
     }
 
     // 3. Apply base scaling for consistent size

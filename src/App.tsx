@@ -557,31 +557,7 @@ function AppContent() {
                 cameraTarget={cameraCoords.target}
               />
               
-              {/* Coordinates Toggle for 4x3 Banner Users */}
-              {selectedModel?.value === 'banner-4x3' && !isAdminMode && (
-                <Paper
-                  sx={{
-                    position: 'absolute',
-                    top: 16,
-                    right: 16,
-                    p: 1,
-                    bgcolor: 'rgba(0,0,0,0.7)',
-                    color: 'white',
-                    borderRadius: 1,
-                    cursor: 'pointer',
-                    '&:hover': { bgcolor: 'rgba(0,0,0,0.8)' },
-                    zIndex: 1000,
-                  }}
-                  onClick={() => setShowCoordinates(!showCoordinates)}
-                >
-                  <Box sx={{ 
-                    fontSize: '0.7rem', 
-                    textAlign: 'center' 
-                  }}>
-                    {showCoordinates ? 'Hide' : 'Show'} Coords
-                  </Box>
-                </Paper>
-              )}
+              {/* Coordinates Toggle removed for 4x3 Banner - static view only */}
               
               {/* Admin Mode Overlay */}
               {isAdminMode && (
