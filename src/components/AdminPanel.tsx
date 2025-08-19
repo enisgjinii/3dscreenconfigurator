@@ -26,6 +26,8 @@ import {
   Save,
   Cancel,
   Settings,
+  Download,
+  Upload,
 } from '@mui/icons-material';
 import { useAdminStore } from '@/store/adminStore';
 import type { ModelData } from '@/lib/database';
@@ -40,6 +42,9 @@ export const AdminPanel: React.FC = () => {
     updateModel,
     deleteModel,
     setModelVisibility,
+    exportDatabaseToFile,
+    importDatabaseFromFile,
+    resetDatabase,
   } = useAdminStore();
 
   const [newModel, setNewModel] = useState<Partial<ModelData>>({
@@ -56,6 +61,7 @@ export const AdminPanel: React.FC = () => {
   const [showAddForm, setShowAddForm] = useState(false);
   const [editingModel, setEditingModel] = useState<ModelData | null>(null);
   const [showEditForm, setShowEditForm] = useState(false);
+  const [fileInputKey, setFileInputKey] = useState(0);
 
   const handleSaveModel = () => {
     if (newModel.name && newModel.value && newModel.modelPath) {
@@ -102,7 +108,33 @@ export const AdminPanel: React.FC = () => {
       updateModel(editingModel.id, editingModel);
       setEditingModel(null);
       setShowEditForm(false);
-      enqueueSnackbar('Model updated!', { variant: 'success' });
+      enqueueSnackbar('Model updated successfully!', { variant: 'success' });
+    }
+  };
+
+  const handleExportDatabase = () => {
+    try {
+      exportDatabaseToFile();
+      enqueueSnackbar('Database exported to database.json successfully!', { variant: 'success' });
+    } catch (error) {
+      enqueueSnackbar('Failed to export database', { variant: 'error' });
+    }
+  };
+
+  const handleImportDatabase = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    try {
+      const success = await importDatabaseFromFile(file);
+      if (success) {
+        enqueueSnackbar('Database imported successfully!', { variant: 'success' });
+        setFileInputKey(prev => prev + 1); // Reset file input
+      } else {
+        enqueueSnackbar('Failed to import database', { variant: 'error' });
+      }
+    } catch (error) {
+      enqueueSnackbar('Error importing database', { variant: 'error' });
     }
   };
 
@@ -132,6 +164,48 @@ export const AdminPanel: React.FC = () => {
       </DialogTitle>
       
             <DialogContent>
+        {/* Database Operations */}
+        <Box sx={{ mb: 3, p: 2, bgcolor: 'grey.50', borderRadius: 1, border: '1px solid', borderColor: 'divider' }}>
+          <Typography variant="subtitle1" gutterBottom>
+            Database Operations
+          </Typography>
+          <Box display="flex" gap={2}>
+            <Button
+              startIcon={<Download />}
+              variant="contained"
+              onClick={handleExportDatabase}
+              color="primary"
+              size="small"
+            >
+              Export Database
+            </Button>
+            <Button
+              startIcon={<Upload />}
+              variant="outlined"
+              component="label"
+              color="primary"
+              size="small"
+            >
+              Import Database
+              <input
+                key={fileInputKey}
+                type="file"
+                accept=".json"
+                hidden
+                onChange={handleImportDatabase}
+              />
+            </Button>
+            <Button
+              variant="outlined"
+              color="error"
+              size="small"
+              onClick={resetDatabase}
+            >
+              Reset Database
+            </Button>
+          </Box>
+        </Box>
+
         {/* Add New Model Form */}
         {showAddForm && (
           <Box sx={{ mb: 3, p: 2, bgcolor: 'grey.50', borderRadius: 1, border: '1px solid', borderColor: 'divider' }}>
@@ -398,87 +472,87 @@ export const AdminPanel: React.FC = () => {
 
         {/* Models List */}
         <Box>
-          <Typography variant="h6" gutterBottom>
+          <Typography variant="h6" gutterBottom textAlign="center">
             Models ({models.length})
           </Typography>
           
           {models.length === 0 ? (
-            <Alert severity="info">
+            <Alert severity="info" sx={{ textAlign: 'center' }}>
               No models found. Add your first model above.
             </Alert>
           ) : (
-            <List dense>
+            <Box display="flex" flexDirection="column" alignItems="center" gap={2}>
               {models.map((model) => (
-                <ListItem 
+                <Card 
                   key={model.id} 
                   sx={{ 
+                    width: '100%',
+                    maxWidth: 600,
                     border: '1px solid', 
                     borderColor: 'divider', 
-                    borderRadius: 1, 
-                    mb: 1 
+                    borderRadius: 1,
                   }}
-                  secondaryAction={
-                    <Box display="flex" gap={1} alignItems="center">
-                      <FormControlLabel
-                        control={
-                          <Switch
-                            size="small"
-                            checked={model.visibleToUsers}
-                            onChange={(e) => setModelVisibility(model.id, e.target.checked)}
-                          />
-                        }
-                        label={model.visibleToUsers ? 'Shown' : 'Hidden'}
-                      />
-                      <IconButton 
-                        onClick={() => handleEditModel(model)} 
-                        color="primary" 
-                        size="small"
-                      >
-                        <Edit />
-                      </IconButton>
-                      <IconButton 
-                        onClick={() => handleDeleteModel(model.id, model.name)} 
-                        color="error" 
-                        size="small"
-                      >
-                        <Delete />
-                      </IconButton>
-                    </Box>
-                  }
                 >
-                  <ListItemText
-                    primary={
-                      <Box display="flex" alignItems="center" gap={1}>
-                        <Typography variant="subtitle2">
-                          {model.name}
-                        </Typography>
-                        {model.category && (
-                          <Chip label={model.category} size="small" variant="outlined" />
-                        )}
-                        {!model.visibleToUsers && (
-                          <Chip label="Hidden" size="small" color="warning" />
-                        )}
-                      </Box>
-                    }
-                    secondary={
-                      <Box>
-                        <Typography variant="caption" display="block">
+                  <CardContent>
+                    <Box display="flex" justifyContent="space-between" alignItems="flex-start" gap={2}>
+                      <Box flex={1}>
+                        <Box display="flex" alignItems="center" gap={1} mb={1}>
+                          <Typography variant="h6">
+                            {model.name}
+                          </Typography>
+                          {model.category && (
+                            <Chip label={model.category} size="small" variant="outlined" />
+                          )}
+                          {!model.visibleToUsers && (
+                            <Chip label="Hidden" size="small" color="warning" />
+                          )}
+                        </Box>
+                        <Typography variant="body2" color="text.secondary" gutterBottom>
                           Path: {model.modelPath}
                         </Typography>
-                        <Typography variant="caption" display="block">
+                        <Typography variant="body2" color="text.secondary" gutterBottom>
                           Size: {model.requiredDimensions.width}×{model.requiredDimensions.height}px
                         </Typography>
                         {model.description && (
-                          <Typography variant="caption" display="block">
+                          <Typography variant="body2" color="text.secondary">
                             {model.description}
                           </Typography>
                         )}
                       </Box>
-                    }
-                  />
-                </ListItem>
+                      <Box display="flex" flexDirection="column" gap={1} alignItems="flex-end">
+                        <FormControlLabel
+                          control={
+                            <Switch
+                              size="small"
+                              checked={model.visibleToUsers}
+                              onChange={(e) => setModelVisibility(model.id, e.target.checked)}
+                            />
+                          }
+                          label={model.visibleToUsers ? 'Shown' : 'Hidden'}
+                          labelPlacement="start"
+                        />
+                        <Box display="flex" gap={1}>
+                          <IconButton 
+                            onClick={() => handleEditModel(model)} 
+                            color="primary" 
+                            size="small"
+                          >
+                            <Edit />
+                          </IconButton>
+                          <IconButton 
+                            onClick={() => handleDeleteModel(model.id, model.name)} 
+                            color="error" 
+                            size="small"
+                          >
+                            <Delete />
+                          </IconButton>
+                        </Box>
+                      </Box>
+                    </Box>
+                  </CardContent>
+                </Card>
               ))}
-            </List>
+            </Box>
           )}
         </Box>
       </DialogContent>

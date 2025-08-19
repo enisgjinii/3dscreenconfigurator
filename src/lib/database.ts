@@ -90,25 +90,11 @@ class BrowserDatabase {
     return {
              models: [
                  {
-          id: 'screen-1',
-          name: 'Screen Display',
-          value: 'screen',
-          modelPath: '/models/Screen.glb',
-          requiredDimensions: { width: 1920, height: 1080 },
-          category: 'Display',
-          description: 'High-resolution screen display model',
-          visibleToUsers: false,
-          allowCameraControls: true,
-          createdAt: now,
-          updatedAt: now,
-        },
-         
-         {
            id: 'table-1',
            name: 'Table',
            value: 'table',
            modelPath: '/models/Table.glb',
-           requiredDimensions: { width: 1200, height: 1200 },
+           requiredDimensions: { width: 5212, height: 2333 },
            category: 'Furniture',
            description: 'Standard table model',
            visibleToUsers: true,
@@ -116,25 +102,13 @@ class BrowserDatabase {
            createdAt: now,
            updatedAt: now,
          },
-                 {
-          id: 'banner1-1',
-          name: 'Banner 1',
-          value: 'banner1',
-          modelPath: '/models/Banner1.glb',
-          requiredDimensions: { width: 1920, height: 1080 },
-          category: 'Banner',
-          description: 'Banner display model',
-          visibleToUsers: false,
-          allowCameraControls: true,
-          createdAt: now,
-          updatedAt: now,
-        },
+
          {
            id: 'banner-4x3-1',
            name: '4x3 Banner',
            value: 'banner-4x3',
            modelPath: '/models/4 x 3 Banner.glb',
-           requiredDimensions: { width: 1920, height: 1080 },
+           requiredDimensions: { width: 11923, height: 6569 },
            category: 'Banner',
            description: '4:3 aspect ratio banner model',
            visibleToUsers: true,
@@ -147,7 +121,7 @@ class BrowserDatabase {
            name: 'Pop-up Banner',
            value: 'popup-banner',
            modelPath: '/models/Pop-up Banner.glb',
-           requiredDimensions: { width: 1920, height: 1080 },
+           requiredDimensions: { width: 5020, height: 11531 },
            category: 'Banner',
            description: 'Pop-up banner display model',
            visibleToUsers: true,
@@ -155,32 +129,6 @@ class BrowserDatabase {
            createdAt: now,
            updatedAt: now,
          },
-                 {
-          id: 'main-panel-feet-1',
-          name: 'Main Panel - Feet Version',
-          value: 'main-panel-feet',
-          modelPath: '/models/Main Panel- Feet Version 2.glb',
-          requiredDimensions: { width: 1920, height: 1080 },
-          category: 'Panel',
-          description: 'Main panel with feet support',
-          visibleToUsers: false,
-          allowCameraControls: true,
-          createdAt: now,
-          updatedAt: now,
-        },
-        {
-          id: 'main-panel-1',
-          name: 'Main Panel',
-          value: 'main-panel',
-          modelPath: '/models/Main Panel- Version 2.glb',
-          requiredDimensions: { width: 1920, height: 1080 },
-          category: 'Panel',
-          description: 'Main panel display',
-          visibleToUsers: false,
-          allowCameraControls: true,
-          createdAt: now,
-          updatedAt: now,
-        },
        ],
       settings: {
         allowUserCameraControls: true,
@@ -366,6 +314,134 @@ class BrowserDatabase {
     this.data.models = models;
     this.saveDatabase();
     console.log('Models saved successfully. Visible count:', models.filter(m => m.visibleToUsers).length);
+  }
+
+  // Export database to JSON file
+  exportToFile(): void {
+    try {
+      const dataStr = JSON.stringify(this.data, null, 2);
+      const dataBlob = new Blob([dataStr], { type: 'application/json' });
+      const url = URL.createObjectURL(dataBlob);
+      
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'database.json';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      
+      console.log('Database exported to database.json');
+    } catch (error) {
+      console.error('Error exporting database:', error);
+      throw error;
+    }
+  }
+
+  // Import database from JSON file
+  importFromFile(file: File): Promise<boolean> {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      
+      reader.onload = (e) => {
+        try {
+          const content = e.target?.result as string;
+          const importedData = JSON.parse(content) as DatabaseSchema;
+          
+          // Validate the imported data structure
+          if (!this.validateDatabaseSchema(importedData)) {
+            throw new Error('Invalid database schema');
+          }
+          
+          // Update the database
+          this.data = importedData;
+          this.saveDatabase();
+          
+          console.log('Database imported from file successfully');
+          resolve(true);
+        } catch (error) {
+          console.error('Error importing database:', error);
+          reject(error);
+        }
+      };
+      
+      reader.onerror = () => {
+        reject(new Error('Failed to read file'));
+      };
+      
+      reader.readAsText(file);
+    });
+  }
+
+  // Validate imported database schema
+  private validateDatabaseSchema(data: any): data is DatabaseSchema {
+    return (
+      data &&
+      Array.isArray(data.models) &&
+      typeof data.settings === 'object' &&
+      Array.isArray(data.users) &&
+      Array.isArray(data.sessions) &&
+      typeof data.metadata === 'object' &&
+      typeof data.metadata.version === 'string' &&
+      typeof data.metadata.lastUpdated === 'string' &&
+      typeof data.metadata.createdAt === 'string'
+    );
+  }
+
+  // Get current database state as JSON string
+  getDatabaseAsJSON(): string {
+    return JSON.stringify(this.data, null, 2);
+  }
+
+  // Load database from JSON string
+  loadFromJSON(jsonString: string): boolean {
+    try {
+      const importedData = JSON.parse(jsonString) as DatabaseSchema;
+      
+      if (!this.validateDatabaseSchema(importedData)) {
+        throw new Error('Invalid database schema');
+      }
+      
+      this.data = importedData;
+      this.saveDatabase();
+      
+      console.log('Database loaded from JSON successfully');
+      return true;
+    } catch (error) {
+      console.error('Error loading database from JSON:', error);
+      return false;
+    }
+  }
+
+  // Reset database to defaults (useful for clearing corrupted data)
+  resetToDefaults(): void {
+    try {
+      // Clear localStorage
+      localStorage.removeItem('app_database');
+      localStorage.removeItem('app_models');
+      localStorage.removeItem('app_settings');
+      
+      // Reload with defaults
+      this.data = this.getDefaultDatabase();
+      this.saveDatabase();
+      
+      console.log('Database reset to defaults successfully');
+    } catch (error) {
+      console.error('Error resetting database:', error);
+      throw error;
+    }
+  }
+
+  // Force reload database from localStorage or defaults
+  forceReload(): void {
+    try {
+      this.data = this.loadDatabase();
+      console.log('Database force reloaded successfully');
+    } catch (error) {
+      console.error('Error force reloading database:', error);
+      // If loading fails, reset to defaults
+      this.resetToDefaults();
+    }
   }
 }
 

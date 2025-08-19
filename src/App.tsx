@@ -27,41 +27,39 @@ import {
 // Camera adjustment component
 function CameraAdjuster() {
   const { camera, size: viewportSize } = useThree();
-  const { modelSize } = useStore();
+  const { modelSize, selectedModel } = useStore();
   const { isAdminAuthenticated } = useAdminStore();
 
   useEffect(() => {
-    if (!modelSize) return;
+    if (!modelSize || !selectedModel) return;
 
-    const fovRadians = (camera.fov * Math.PI) / 180;
-    const aspect = camera.aspect || viewportSize.width / viewportSize.height || 1;
-
-    const halfHeight = modelSize.y / 2;
-    const halfWidth = modelSize.x / 2;
-
-    const distanceForHeight = halfHeight / Math.tan(fovRadians / 2);
-    const distanceForWidth = halfWidth / (Math.tan(fovRadians / 2) * aspect);
-    const baseDistance = Math.max(distanceForHeight, distanceForWidth);
-
-    // Smart clamp: keep close but avoid clipping and excessive perspective distortion
-    const minDistance = Math.max(0.8, Math.min(1.2, Math.max(modelSize.x, modelSize.y) * 0.18));
-    const maxDistance = Math.max(modelSize.x, modelSize.y) * 1.2;
-
-    // Target the model's center height (we ground at y=0 in ScreenModel)
-    const targetY = halfHeight;
-
-    if (isAdminAuthenticated) {
-      const distance = Math.min(Math.max(baseDistance * 0.50, minDistance), maxDistance);
-      camera.position.set(0, targetY, distance);
-    } else {
-      const distance = Math.min(Math.max(baseDistance * 0.16, minDistance), maxDistance);
-      camera.position.set(0, targetY, distance);
+    // Use advanced dynamic camera positioning
+    const modelUrl = selectedModel.modelPath;
+    const autoCamera = AdvancedCameraController.getAutoCenteredCamera(modelUrl, modelSize);
+    
+    // Apply dynamic camera positioning
+    const [targetX, targetY, targetZ] = autoCamera.target;
+    const [posX, posY, posZ] = autoCamera.position;
+    
+    // Set camera position and target
+    camera.position.set(posX, posY, posZ);
+    camera.lookAt(targetX, targetY, targetZ);
+    
+    // Update camera FOV if needed
+    if (camera.fov !== autoCamera.fov) {
+      camera.fov = autoCamera.fov;
+      camera.updateProjectionMatrix();
     }
-
-    camera.lookAt(0, targetY, 0);
-    camera.updateProjectionMatrix();
+    
     camera.updateMatrixWorld();
-  }, [camera, viewportSize.width, viewportSize.height, modelSize, isAdminAuthenticated]);
+    
+    console.log('Camera adjusted for model:', selectedModel.name, {
+      position: [posX, posY, posZ],
+      target: [targetX, targetY, targetZ],
+      fov: autoCamera.fov,
+      modelSize: modelSize.toArray()
+    });
+  }, [camera, modelSize, selectedModel, isAdminAuthenticated]);
 
   return null;
 }

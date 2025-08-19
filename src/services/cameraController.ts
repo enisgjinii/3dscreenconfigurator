@@ -17,7 +17,71 @@ export interface CameraState {
   currentPreset: string;
 }
 
+export interface DynamicCameraConfig {
+  distance: number;
+  height: number;
+  fov: number;
+  target: [number, number, number];
+}
+
 export class AdvancedCameraController {
+  // Dynamic camera positioning based on model size and type
+  static getDynamicCameraConfig(modelUrl: string, modelSize: THREE.Vector3): DynamicCameraConfig {
+    const maxDimension = Math.max(modelSize.x, modelSize.y, modelSize.z);
+    const baseDistance = Math.max(3.0, maxDimension * 1.5);
+    
+    if (modelUrl.includes('Table.glb')) {
+      return {
+        distance: baseDistance * 0.8,
+        height: Math.max(1.0, modelSize.y * 0.6),
+        fov: 45,
+        target: [0, modelSize.y * 0.3, 0]
+      };
+    }
+    
+    if (modelUrl.includes('4 x 3 Banner.glb')) {
+      return {
+        distance: baseDistance * 0.8,
+        height: Math.max(1.5, modelSize.y * 0.6), // Higher camera position
+        fov: 45, // Narrower FOV for better framing
+        target: [0, modelSize.y * 0.7, 0] // Target higher up the banner
+      };
+    }
+    
+    if (modelUrl.includes('Pop-up Banner.glb')) {
+      return {
+        distance: baseDistance * 1.8, // Increased distance for better user viewing
+        height: Math.max(2.0, modelSize.y * 0.4),
+        fov: 40, // Slightly narrower FOV for better framing
+        target: [0, modelSize.y * 0.5, 0]
+      };
+    }
+    
+    // Default configuration
+    return {
+      distance: baseDistance,
+      height: Math.max(1.5, modelSize.y * 0.5),
+      fov: 45,
+      target: [0, modelSize.y * 0.3, 0]
+    };
+  }
+
+  // Auto-center camera for optimal model viewing
+  static getAutoCenteredCamera(modelUrl: string, modelSize: THREE.Vector3): CameraPreset {
+    const config = this.getDynamicCameraConfig(modelUrl, modelSize);
+    
+    return {
+      id: 'auto-centered',
+      name: 'Auto-Centered',
+      description: 'Automatically positioned for optimal viewing',
+      position: [0, config.height, config.distance],
+      target: config.target,
+      fov: config.fov,
+      transitionDuration: 1000,
+      easing: 'easeInOut'
+    };
+  }
+
   private static readonly CAMERA_PRESETS: CameraPreset[] = [
     {
       id: 'front',

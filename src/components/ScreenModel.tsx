@@ -2,55 +2,109 @@ import React, { useEffect, useState, useMemo } from 'react';
 import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import useStore from '@/store/useStore';
+import { AdvancedCameraController } from '@/services/cameraController';
+
+// Advanced centering logic for different model types
+interface CenteringConfig {
+  scale: number;
+  position: THREE.Vector3;
+  cameraDistance: number;
+  cameraHeight: number;
+}
+
+function getCenteringConfig(modelUrl: string, modelSize: THREE.Vector3): CenteringConfig {
+  const maxDimension = Math.max(modelSize.x, modelSize.y, modelSize.z);
+  const baseScale = 2.0 / maxDimension; // Normalize to 2 units
+  
+  if (modelUrl.includes('Table.glb')) {
+    return {
+      scale: baseScale * 0.8,
+      position: new THREE.Vector3(0, 0, 0),
+      cameraDistance: 4.0,
+      cameraHeight: 1.5
+    };
+  }
+  
+  if (modelUrl.includes('4 x 3 Banner.glb')) {
+    return {
+      scale: baseScale * 1.2,
+      position: new THREE.Vector3(0, 0, 0),
+      cameraDistance: 3.5,
+      cameraHeight: 1.2
+    };
+  }
+  
+  if (modelUrl.includes('Pop-up Banner.glb')) {
+    return {
+      scale: baseScale * 1.0,
+      position: new THREE.Vector3(0, 0, 0),
+      cameraDistance: 4.5,
+      cameraHeight: 1.8
+    };
+  }
+  
+  // Default configuration
+  return {
+    scale: baseScale,
+    position: new THREE.Vector3(0, 0, 0),
+    cameraDistance: 4.0,
+    cameraHeight: 1.5
+  };
+}
 
 function ModelFromUrl({ url }: { url: string }) {
   const gltf: any = useGLTF(url);
-  const { texture, imageRotation, imageScale, highlightedMesh, hiddenMeshes } = useStore();
+  const { texture, imageRotation, imageScale, highlightedMesh, hiddenMeshes, setModelSize } = useStore();
 
   // Compute scene once
   const scene = Array.isArray(gltf) ? gltf[0]?.scene : gltf?.scene;
   const clonedScene = useMemo(() => {
     if (!scene) return null;
+    
     // Root group to manage pivot/scale cleanly
     const rootGroup = new THREE.Group();
     const model = scene.clone();
 
-    // Center XZ and ground Y=0 using original bounds
+    // Calculate original bounding box
     const originalBox = new THREE.Box3().setFromObject(model);
+    const originalSize = originalBox.getSize(new THREE.Vector3());
     const originalCenter = originalBox.getCenter(new THREE.Vector3());
     const originalMin = originalBox.min.clone();
-    // Move geometry so that:
-    // - X/Z are centered at 0
-    // - bottom rests on Y=0
-    model.position.set(-originalCenter.x, -originalMin.y, -originalCenter.z);
-    
 
+    // Get centering configuration based on model type
+    const centeringConfig = getCenteringConfig(url, originalSize);
     
-    // Position table model for better camera viewing
+    // Advanced centering logic
+    // 1. Center the model at origin (0,0,0)
+    model.position.set(-originalCenter.x, -originalCenter.y, -originalCenter.z);
+    
+    // 2. Apply model-specific adjustments
     if (url.includes('Table.glb')) {
-      // Move table further away from camera to make it appear smaller
-      model.position.z -= 5.0; // Move back
-      model.position.y += 0.5; // Slightly raise
-      model.scale.set(0.8, 0.8, 0.8); // Scale down the model
+      // Table: Center horizontally, ground at Y=0
+      model.position.y = -originalMin.y;
+    } else if (url.includes('4 x 3 Banner.glb')) {
+      // 4x3 Banner: Center horizontally, higher elevation for better camera view
+      model.position.y = -originalCenter.y + 1.0; // Higher elevation
+    } else if (url.includes('Pop-up Banner.glb')) {
+      // Pop-up Banner: Center horizontally, ground at Y=0
+      model.position.y = -originalMin.y;
     }
-    
-    // Position 4x3 banner model for better camera viewing
-    if (url.includes('4 x 3 Banner.glb')) {
-      // Move banner back and adjust for better viewing
-      model.position.z -= 3.0; // Move back
-      model.position.y += 0.3; // Slightly raise
-      model.scale.set(0.9, 0.9, 0.9); // Slightly scale down
-    }
-    
 
+    // 3. Apply base scaling for consistent size
+    const baseScale = centeringConfig.scale;
+    model.scale.setScalar(baseScale);
 
-    // Apply texture/highlight/visibility on the inner model
+    // 4. Apply texture/highlight/visibility on the inner model
     let appliedCount = 0;
     const is4x3Banner = url.includes('4 x 3 Banner.glb');
+    const isPopUpBanner = url.includes('Pop-up Banner.glb');
     
-    // Debug logging for 4x3 Banner
+    // Debug logging for banners
     if (is4x3Banner) {
       console.log('4x3 Banner model detected, checking meshes...');
+    }
+    if (isPopUpBanner) {
+      console.log('Pop-up Banner model detected, checking meshes...');
     }
     
     model.traverse((child: THREE.Object3D) => {
@@ -62,13 +116,24 @@ function ModelFromUrl({ url }: { url: string }) {
         const nameLc = child.name.toLowerCase();
         const isExcludedByName = nameLc.includes('cylinder') || nameLc.includes('plane');
         
-        // Special handling for 4x3 Banner model - allow texture on Plane.001
+        // Special handling for different banner models
         const isPlane001 = child.name === 'Plane.001';
-        const shouldApplyTexture = is4x3Banner && isPlane001 ? true : !isExcludedByName;
+        const isMaterial001 = child.name === 'Material.001';
         
-        // Debug logging for 4x3 Banner meshes
+        let shouldApplyTexture = !isExcludedByName;
+        
+        if (is4x3Banner && isPlane001) {
+          shouldApplyTexture = true; // 4x3 Banner: apply to Plane.001
+        } else if (isPopUpBanner) {
+          shouldApplyTexture = isMaterial001; // Pop-up Banner: apply only to Material.001
+        }
+        
+        // Debug logging for banner meshes
         if (is4x3Banner) {
-          console.log(`Mesh: ${child.name}, shouldApplyTexture: ${shouldApplyTexture}, isPlane001: ${isPlane001}`);
+          console.log(`4x3 Banner Mesh: ${child.name}, shouldApplyTexture: ${shouldApplyTexture}, isPlane001: ${isPlane001}`);
+        }
+        if (isPopUpBanner) {
+          console.log(`Pop-up Banner Mesh: ${child.name}, shouldApplyTexture: ${shouldApplyTexture}, isMaterial001: ${isMaterial001}`);
         }
 
         const applyHighlight = (mat: any, on: boolean) => {
@@ -151,9 +216,17 @@ function ModelFromUrl({ url }: { url: string }) {
           const nameLc = child.name.toLowerCase();
           const isExcludedByName = nameLc.includes('cylinder') || nameLc.includes('plane');
           
-                      // Apply texture to first available mesh in fallback
-            const shouldApplyTexture = !isExcludedByName;
+          // Apply texture to first available mesh in fallback, respecting model-specific rules
+          let shouldApplyTexture = !isExcludedByName;
+          
+          if (isPopUpBanner) {
+            shouldApplyTexture = child.name === 'Material.001'; // Pop-up Banner: only Material.001
+          } else if (is4x3Banner) {
+            shouldApplyTexture = child.name === 'Plane.001'; // 4x3 Banner: only Plane.001
+          }
+          
           if (!shouldApplyTexture) return;
+          
           const applyTexture = (mat: any) => {
             if (
               mat instanceof THREE.MeshStandardMaterial ||
@@ -180,7 +253,7 @@ function ModelFromUrl({ url }: { url: string }) {
     // Compute size after scale and expose for camera framing
     const scaledBox = new THREE.Box3().setFromObject(rootGroup);
     const scaledSize = scaledBox.getSize(new THREE.Vector3());
-    setTimeout(() => useStore.getState().setModelSize(scaledSize), 0);
+    setTimeout(() => setModelSize(scaledSize), 0);
 
     return rootGroup;
   }, [scene, texture, imageRotation, imageScale, highlightedMesh, hiddenMeshes]);
@@ -205,7 +278,7 @@ function ModelFromUrl({ url }: { url: string }) {
 }
 
 export function ScreenModel() {
-  const { selectedModel, texture, imageRotation, imageScale, highlightedMesh, hiddenMeshes } = useStore();
+  const { selectedModel, texture, imageRotation, imageScale, highlightedMesh, hiddenMeshes, modelSize } = useStore();
   
   // Debug logging
   console.log('ScreenModel render:', {
@@ -213,8 +286,24 @@ export function ScreenModel() {
     hasTexture: !!texture,
     textureUrl: texture?.image?.src,
     imageRotation,
-    imageScale
+    imageScale,
+    modelSize
   });
+
+  // Dynamic camera positioning effect
+  useEffect(() => {
+    if (selectedModel && modelSize) {
+      const modelUrl = selectedModel.modelPath;
+      const autoCamera = AdvancedCameraController.getAutoCenteredCamera(modelUrl, modelSize);
+      
+      // Apply camera positioning with a slight delay to ensure model is loaded
+      setTimeout(() => {
+        // This will be handled by the camera controller in the main scene
+        console.log('Auto-centering camera for model:', selectedModel.name, 'with size:', modelSize);
+        console.log('Camera config:', autoCamera);
+      }, 100);
+    }
+  }, [selectedModel, modelSize]);
 
   // Debug mode: Show textured cube when texture is loaded
   const debugMode = false; // Set to true to test texture application
@@ -297,11 +386,6 @@ export function ScreenModel() {
 }
 
 // Preload the models to avoid loading delays
-useGLTF.preload('/models/Screen.glb');
-
 useGLTF.preload('/models/Table.glb');
-useGLTF.preload('/models/Banner1.glb');
 useGLTF.preload('/models/4 x 3 Banner.glb');
-useGLTF.preload('/models/Pop-up Banner.glb');
-useGLTF.preload('/models/Main Panel- Feet Version 2.glb');
-useGLTF.preload('/models/Main Panel- Version 2.glb'); 
+useGLTF.preload('/models/Pop-up Banner.glb'); 

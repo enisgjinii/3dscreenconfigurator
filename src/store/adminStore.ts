@@ -56,6 +56,11 @@ export interface AdminState {
   exportJSON: () => string;
   importJSON: (json: string) => boolean;
   
+  // Database file operations
+  exportDatabaseToFile: () => void;
+  importDatabaseFromFile: (file: File) => Promise<boolean>;
+  getDatabaseAsJSON: () => string;
+  resetDatabase: () => void;
 
 }
 
@@ -299,6 +304,49 @@ export const useAdminStore = create<AdminState>()(
           } catch (error) {
             console.error('Import error:', error);
             return false;
+          }
+        },
+
+        // Database file operations
+        exportDatabaseToFile: () => {
+          try {
+            database.exportToFile();
+          } catch (error) {
+            console.error('Error exporting database:', error);
+            throw error;
+          }
+        },
+
+        importDatabaseFromFile: async (file: File) => {
+          try {
+            const success = await database.importFromFile(file);
+            if (success) {
+              // Refresh the store data after import
+              await get().refreshData();
+            }
+            return success;
+          } catch (error) {
+            console.error('Error importing database:', error);
+            return false;
+          }
+        },
+
+        getDatabaseAsJSON: () => {
+          return database.getDatabaseAsJSON();
+        },
+
+        resetDatabase: () => {
+          try {
+            // This is a destructive action. Ensure user confirms.
+            if (confirm('Are you sure you want to reset the database? This will delete all data.')) {
+              database.resetToDefaults();
+              // After resetting, re-initialize data
+              get().initializeData();
+              alert('Database reset successfully!');
+            }
+          } catch (error) {
+            console.error('Error resetting database:', error);
+            alert('Failed to reset database.');
           }
         },
 
