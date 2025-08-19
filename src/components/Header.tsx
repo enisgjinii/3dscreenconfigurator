@@ -8,6 +8,8 @@ import {
   Chip,
   Button,
   Divider,
+  useTheme,
+  useMediaQuery,
 } from '@mui/material';
 import {
   Brightness4,
@@ -15,16 +17,23 @@ import {
   AdminPanelSettings,
   Info,
   Help,
+  Menu,
 } from '@mui/icons-material';
 import { useAdminStore } from '@/store/adminStore';
 import { GuideModal } from './GuideModal';
+import { responsiveStyles } from '@/utils/responsiveStyles';
 
 interface HeaderProps {
   onToggleTheme: () => void;
   isDark: boolean;
+  onToggleSidebar?: () => void;
 }
 
-export const Header: React.FC<HeaderProps> = ({ onToggleTheme, isDark }) => {
+export const Header: React.FC<HeaderProps> = ({ onToggleTheme, isDark, onToggleSidebar }) => {
+  const theme = useTheme();
+  const isMobile = useMediaQuery(theme.breakpoints.down('md'));
+  const isTablet = useMediaQuery(theme.breakpoints.between('md', 'lg'));
+  
   const { isAdminAuthenticated, isUserAuthenticated } = useAdminStore();
   
   const [showGuide, setShowGuide] = React.useState(false);
@@ -45,20 +54,41 @@ export const Header: React.FC<HeaderProps> = ({ onToggleTheme, isDark }) => {
       sx={{ 
         bgcolor: isAdminView ? 'error.main' : 'primary.main',
         borderBottom: isAdminView ? '2px solid' : 'none',
-        borderColor: 'error.dark'
+        borderColor: 'error.dark',
+        ...responsiveStyles.animations.fadeIn,
       }}
     >
       <Toolbar sx={{ 
-        minHeight: { xs: 48, sm: 56, md: 64 },
-        px: { xs: 1, sm: 2, md: 3 }
+        minHeight: { xs: 56, sm: 64, md: 72 },
+        px: { xs: 1.5, sm: 2, md: 3 },
+        ...responsiveStyles.mobile.safeArea,
       }}>
         <Box sx={{ display: 'flex', alignItems: 'center', flex: 1 }}>
+          {/* Mobile Menu Button */}
+          {isMobile && onToggleSidebar && (
+            <IconButton
+              color="inherit"
+              onClick={onToggleSidebar}
+              sx={{ 
+                mr: 1.5,
+                ...responsiveStyles.mobile.touchTarget,
+                bgcolor: 'rgba(255,255,255,0.1)',
+                '&:hover': { bgcolor: 'rgba(255,255,255,0.2)' }
+              }}
+            >
+              <Menu />
+            </IconButton>
+          )}
+          
           <Typography 
-            variant="h6" 
+            variant="h5" 
             component="div" 
             sx={{ 
               fontWeight: 'bold',
-              fontSize: { xs: '1rem', sm: '1.125rem', md: '1.25rem' }
+              ...responsiveStyles.components.typography.h5,
+              display: 'flex',
+              alignItems: 'center',
+              gap: { xs: 1, sm: 1.5 },
             }}
           >
             3D Model Renderer
@@ -68,9 +98,9 @@ export const Header: React.FC<HeaderProps> = ({ onToggleTheme, isDark }) => {
                 size="small" 
                 color="warning" 
                 sx={{ 
-                  ml: { xs: 1, sm: 2 }, 
-                  fontSize: { xs: '0.5rem', sm: '0.6rem' }, 
+                  fontSize: { xs: '0.5rem', sm: '0.6rem', md: '0.7rem' }, 
                   fontWeight: 'bold',
+                  height: { xs: 20, sm: 24, md: 28 },
                   display: { xs: 'none', sm: 'inline-flex' }
                 }} 
               />
@@ -81,7 +111,7 @@ export const Header: React.FC<HeaderProps> = ({ onToggleTheme, isDark }) => {
         <Box sx={{ 
           display: 'flex', 
           alignItems: 'center', 
-          gap: { xs: 0.5, sm: 1 },
+          gap: { xs: 0.75, sm: 1, md: 1.5 },
           flexWrap: 'wrap'
         }}>
           {/* Admin Mode Indicator */}
@@ -89,12 +119,13 @@ export const Header: React.FC<HeaderProps> = ({ onToggleTheme, isDark }) => {
             <>
               <Chip
                 icon={<AdminPanelSettings />}
-                label="ADMIN MODE"
+                label={isMobile ? "ADMIN" : "ADMIN MODE"}
                 color="warning"
                 size="small"
                 sx={{ 
                   fontWeight: 'bold',
-                  fontSize: { xs: '0.6rem', sm: '0.75rem' },
+                  fontSize: { xs: '0.6rem', sm: '0.7rem', md: '0.8rem' },
+                  height: { xs: 24, sm: 28, md: 32 },
                   display: { xs: 'none', sm: 'inline-flex' }
                 }}
               />
@@ -110,12 +141,13 @@ export const Header: React.FC<HeaderProps> = ({ onToggleTheme, isDark }) => {
             <>
               <Chip
                 icon={<Info />}
-                label="USER MODE"
+                label={isMobile ? "USER" : "USER MODE"}
                 color="info"
                 size="small"
                 sx={{ 
                   fontWeight: 'bold',
-                  fontSize: { xs: '0.6rem', sm: '0.75rem' },
+                  fontSize: { xs: '0.6rem', sm: '0.7rem', md: '0.8rem' },
+                  height: { xs: 24, sm: 28, md: 32 },
                   display: { xs: 'none', sm: 'inline-flex' }
                 }}
               />
@@ -131,11 +163,16 @@ export const Header: React.FC<HeaderProps> = ({ onToggleTheme, isDark }) => {
             onClick={() => setShowGuide(true)}
             color="inherit"
             sx={{ 
+              ...responsiveStyles.mobile.touchTarget,
               bgcolor: 'rgba(255,255,255,0.1)',
-              '&:hover': { bgcolor: 'rgba(255,255,255,0.2)' }
+              '&:hover': { 
+                bgcolor: 'rgba(255,255,255,0.2)',
+                transform: 'scale(1.05)',
+              },
+              transition: 'all 0.2s ease-in-out',
             }}
           >
-            <Help />
+            <Help sx={{ fontSize: { xs: 20, sm: 22, md: 24 } }} />
           </IconButton>
 
           {/* Theme Toggle */}
@@ -143,11 +180,19 @@ export const Header: React.FC<HeaderProps> = ({ onToggleTheme, isDark }) => {
             onClick={onToggleTheme}
             color="inherit"
             sx={{ 
+              ...responsiveStyles.mobile.touchTarget,
               bgcolor: 'rgba(255,255,255,0.1)',
-              '&:hover': { bgcolor: 'rgba(255,255,255,0.2)' }
+              '&:hover': { 
+                bgcolor: 'rgba(255,255,255,0.2)',
+                transform: 'scale(1.05)',
+              },
+              transition: 'all 0.2s ease-in-out',
             }}
           >
-            {isDark ? <Brightness7 /> : <Brightness4 />}
+            {isDark ? 
+              <Brightness7 sx={{ fontSize: { xs: 20, sm: 22, md: 24 } }} /> : 
+              <Brightness4 sx={{ fontSize: { xs: 20, sm: 22, md: 24 } }} />
+            }
           </IconButton>
         </Box>
       </Toolbar>

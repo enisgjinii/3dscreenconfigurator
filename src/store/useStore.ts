@@ -218,7 +218,14 @@ const useStore = create<AppState>((set, get) => {
       const model = activeModels.find((m: { value: string; }) => m.value === modelValue);
       if (model) set({ selectedModel: model });
     },
-    setTexture: (texture) => set({ texture }),
+    setTexture: (texture) => {
+      const currentTexture = get().texture;
+      // Dispose of the old texture to prevent memory leaks
+      if (currentTexture && currentTexture !== texture) {
+        currentTexture.dispose();
+      }
+      set({ texture });
+    },
     setIsLoading: (loading) => set({ isLoading: loading }),
     setDragActive: (active) => set({ dragActive: active }),
     toggleTheme: () => set((state) => ({ isDark: !state.isDark })),
@@ -417,6 +424,11 @@ const useStore = create<AppState>((set, get) => {
     },
 
     handleClearTexture: () => {
+      const { texture } = get();
+      // Properly dispose of the texture to prevent memory leaks
+      if (texture) {
+        texture.dispose();
+      }
       set({
         uploadedImage: null,
         texture: null,

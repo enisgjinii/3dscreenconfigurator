@@ -21,6 +21,8 @@ import {
   Tooltip,
   FormControlLabel,
   Switch,
+  useTheme,
+  useMediaQuery,
 } from '@mui/material';
 import {
   Download,
@@ -35,15 +37,15 @@ import {
   CheckCircle,
   Visibility,
   VisibilityOff,
+  ExpandMore,
+  ExpandLess,
 } from '@mui/icons-material';
 import useStore from '@/store/useStore';
 import { useAdminStore } from '@/store/adminStore';
 import { AdminPanel } from './AdminPanel';
-// Admin login modal removed; admin enters via hidden URL
-// import { UserLogin } from './UserLogin';
-// Register removed
 import { UserExperience } from './UserExperience';
 import { AdminExperience } from './AdminExperience';
+import { responsiveStyles } from '@/utils/responsiveStyles';
 
 import {
   getCanvasPadding,
@@ -51,9 +53,12 @@ import {
   getCanvasElevation,
 } from '@/lib/authUtils';
 import { enqueueSnackbar } from 'notistack';
-// Firebase removed. No Firestore checks.
 
 export const Sidebar: React.FC = () => {
+  const theme = useTheme();
+  const isMobile = useMediaQuery(theme.breakpoints.down('md'));
+  const isTablet = useMediaQuery(theme.breakpoints.between('md', 'lg'));
+  
   const {
     selectedModel,
     setSelectedModel,
@@ -88,6 +93,7 @@ export const Sidebar: React.FC = () => {
     canRedo,
     handleDownload,
     handleImageUpload,
+    handleClearTexture,
     isLoading,
     cameraPresets,
     currentCameraPreset,
@@ -112,7 +118,6 @@ export const Sidebar: React.FC = () => {
     logoutUser,
     createGuestUser,
     initializeData,
-
   } = useAdminStore();
 
   // Initialize data on component mount
@@ -128,22 +133,13 @@ export const Sidebar: React.FC = () => {
   // Ensure selectedModel is valid
   useEffect(() => {
     if (selectableModels.length > 0 && (!selectedModel || !selectableModels.find(m => m.value === selectedModel.value))) {
-      // If no model is selected or selected model is not in selectable models, select the first one
       setSelectedModel(selectableModels[0].value);
     }
   }, [selectableModels, selectedModel, setSelectedModel]);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
-  // Admin login modal removed
-  // const [showUserLogin, setShowUserLogin] = useState(false);
-  // const [showUserRegister, setShowUserRegister] = useState(false);
-  
   const [imageValid, setImageValid] = useState<null | { valid: boolean; actual?: { w: number; h: number } }>(null);
-
-  // Auto-open admin login for hidden admin URL (/admin or ?admin=1)
-  // With no modal, admin reaches panel via hidden URL; login handled inline in Admin Panel.
-
-  
+  const [expandedSections, setExpandedSections] = useState<Set<string>>(new Set(['model', 'upload']));
 
   const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -186,8 +182,7 @@ export const Sidebar: React.FC = () => {
   };
 
   const handleClearImage = () => {
-    setUploadedImage(null);
-    setTexture(null);
+    handleClearTexture();
   };
 
   const handleGuestLogin = () => {
@@ -207,6 +202,18 @@ export const Sidebar: React.FC = () => {
     fileInputRef.current?.click();
   };
 
+  const toggleSection = (section: string) => {
+    const newExpanded = new Set(expandedSections);
+    if (newExpanded.has(section)) {
+      newExpanded.delete(section);
+    } else {
+      newExpanded.add(section);
+    }
+    setExpandedSections(newExpanded);
+  };
+
+  const isSectionExpanded = (section: string) => expandedSections.has(section);
+
   return (
     <>
       <Paper
@@ -216,27 +223,33 @@ export const Sidebar: React.FC = () => {
           height: { xs: '100%', lg: '100vh' },
           overflow: 'auto',
           backgroundColor: getCanvasBackground(isAdminAuthenticated, isUserAuthenticated),
-          p: { xs: 1, sm: 1.5, lg: getCanvasPadding(isAdminAuthenticated, isUserAuthenticated) },
-          borderRadius: { xs: 0, lg: 2 },
+          p: { xs: 1.5, sm: 2, lg: getCanvasPadding(isAdminAuthenticated, isUserAuthenticated) },
+          borderRadius: 0,
           borderTop: { xs: '1px solid', lg: 'none' },
           borderColor: 'divider',
+          ...responsiveStyles.mobile.gestureArea,
+          ...responsiveStyles.mobile.safeArea,
         }}
       >
         {/* Quick Start Header */}
-        <Card sx={{ mb: { xs: 1, sm: 2 } }}>
-          <CardContent sx={{ pb: 1, px: { xs: 1, sm: 2 } }}>
+        <Card sx={{ 
+          mb: responsiveStyles.spacing.md,
+          ...responsiveStyles.components.card,
+          ...responsiveStyles.animations.fadeIn,
+        }}>
+          <CardContent sx={responsiveStyles.components.cardContent}>
             <Typography 
-              variant="subtitle2" 
+              variant="h6" 
               fontWeight="bold" 
               gutterBottom
-              sx={{ fontSize: { xs: '0.875rem', sm: '1rem' } }}
+              sx={responsiveStyles.components.typography.h6}
             >
               3D Texturing
             </Typography>
             <Typography 
-              variant="caption" 
+              variant="body2" 
               color="text.secondary"
-              sx={{ fontSize: { xs: '0.625rem', sm: '0.75rem' } }}
+              sx={responsiveStyles.components.typography.body2}
             >
               Choose a model, upload an image (exact size), then generate.
             </Typography>
@@ -253,110 +266,128 @@ export const Sidebar: React.FC = () => {
         />
 
         {/* Model Selection */}
-        <Card sx={{ mb: { xs: 1, sm: 2 } }}>
-          <CardContent sx={{ pb: 1, px: { xs: 1, sm: 2 } }}>
-            <Typography 
-              variant="subtitle2" 
-              fontWeight="bold" 
-              gutterBottom
-              sx={{ fontSize: { xs: '0.875rem', sm: '1rem' } }}
+        <Card sx={{ 
+          mb: responsiveStyles.spacing.md,
+          ...responsiveStyles.components.card,
+          ...responsiveStyles.animations.slideUp,
+        }}>
+          <CardContent sx={responsiveStyles.components.cardContent}>
+            <Box 
+              sx={{ 
+                display: 'flex', 
+                alignItems: 'center', 
+                justifyContent: 'space-between',
+                cursor: 'pointer',
+                mb: 1,
+              }}
+              onClick={() => toggleSection('model')}
             >
-              Model Selection
-            </Typography>
-            <FormControl fullWidth size="small">
-              <InputLabel sx={{ fontSize: { xs: '0.75rem', sm: '0.875rem' } }}>Model</InputLabel>
-              <Select
-                value={selectedModel?.value || ''}
-                onChange={(e) => setSelectedModel(e.target.value)}
-                label="Model"
-                sx={{ fontSize: { xs: '0.75rem', sm: '0.875rem' } }}
+              <Typography 
+                variant="h6" 
+                fontWeight="bold"
+                sx={responsiveStyles.components.typography.h6}
               >
-                {selectableModels.map((model) => (
-                  <MenuItem key={model.id} value={model.value}>
-                    <Tooltip title={`Requires ${model.requiredDimensions.width}×${model.requiredDimensions.height}px`} placement="right" arrow>
-                      <Box display="flex" alignItems="center" gap={1}>
-                        <Typography 
-                          variant="body2"
-                          sx={{ fontSize: { xs: '0.75rem', sm: '0.875rem' } }}
-                        >
-                          {model.name}
-                        </Typography>
-                        {model.category && (
-                          <Chip 
-                            label={model.category} 
-                            size="small" 
-                            variant="outlined"
-                            sx={{ fontSize: { xs: '0.625rem', sm: '0.75rem' } }}
-                          />
-                        )}
-                      </Box>
-                    </Tooltip>
-                  </MenuItem>
-                ))}
-              </Select>
-            </FormControl>
-            {selectedModel && (
-              <Box mt={1} display="flex" alignItems="center" gap={0.5} flexWrap="wrap">
-                <Tooltip title={`Required image size`} placement="top" arrow>
-                  <Chip 
-                    size="small" 
-                    label={`${selectedModel.requiredDimensions.width}×${selectedModel.requiredDimensions.height}px`}
-                    sx={{ fontSize: { xs: '0.625rem', sm: '0.75rem' } }}
-                  />
-                </Tooltip>
-                {!isAdminAuthenticated && (
-                  <Tooltip title="Users have a fixed camera angle" placement="top" arrow>
+                Model Selection
+              </Typography>
+              {isMobile && (
+                <IconButton size="small">
+                  {isSectionExpanded('model') ? <ExpandLess /> : <ExpandMore />}
+                </IconButton>
+              )}
+            </Box>
+            
+            <Box sx={{ 
+              display: { xs: isSectionExpanded('model') ? 'block' : 'none', md: 'block' },
+              ...responsiveStyles.animations.scaleIn,
+            }}>
+              <FormControl fullWidth size="small" sx={responsiveStyles.components.formControl}>
+                <InputLabel sx={responsiveStyles.components.typography.body2}>Model</InputLabel>
+                <Select
+                  value={selectedModel?.value || ''}
+                  onChange={(e) => setSelectedModel(e.target.value)}
+                  label="Model"
+                  sx={responsiveStyles.components.typography.body2}
+                >
+                  {selectableModels.map((model) => (
+                    <MenuItem key={model.id} value={model.value}>
+                      <Tooltip title={`Requires ${model.requiredDimensions.width}×${model.requiredDimensions.height}px`} placement="right" arrow>
+                        <Box display="flex" alignItems="center" gap={1}>
+                          <Typography 
+                            variant="body2"
+                            sx={responsiveStyles.components.typography.body2}
+                          >
+                            {model.name}
+                          </Typography>
+                          {model.category && (
+                            <Chip 
+                              label={model.category} 
+                              size="small" 
+                              variant="outlined"
+                              sx={responsiveStyles.components.chip}
+                            />
+                          )}
+                        </Box>
+                      </Tooltip>
+                    </MenuItem>
+                  ))}
+                </Select>
+              </FormControl>
+              {selectedModel && (
+                <Box mt={1.5} display="flex" alignItems="center" gap={0.75} flexWrap="wrap">
+                  <Tooltip title={`Required image size`} placement="top" arrow>
                     <Chip 
                       size="small" 
-                      label="Fixed camera" 
-                      variant="outlined"
-                      sx={{ fontSize: { xs: '0.625rem', sm: '0.75rem' } }}
+                      label={`${selectedModel.requiredDimensions.width}×${selectedModel.requiredDimensions.height}px`}
+                      sx={responsiveStyles.components.chip}
                     />
                   </Tooltip>
-                )}
-                {isAdminAuthenticated && (
-                  <Tooltip title="Camera controls enabled" placement="top" arrow>
-                    <Chip 
-                      size="small" 
-                      label="Controls on" 
-                      color="success" 
-                      variant="outlined"
-                      sx={{ fontSize: { xs: '0.625rem', sm: '0.75rem' } }}
-                    />
-                  </Tooltip>
-                )}
-                {settings?.showValidationChipsForUsers !== false && imageValid && (
-                  imageValid.valid ? (
-                    <Tooltip title={`Image matches required size`} placement="top" arrow>
+                  {!isAdminAuthenticated && (
+                    <Tooltip title="Users have a fixed camera angle" placement="top" arrow>
                       <Chip 
                         size="small" 
-                        label="Image OK" 
-                        color="success"
-                        sx={{ fontSize: { xs: '0.625rem', sm: '0.75rem' } }}
+                        label="Fixed camera" 
+                        variant="outlined"
+                        sx={responsiveStyles.components.chip}
                       />
                     </Tooltip>
-                  ) : (
-                    <Tooltip title={`Current: ${imageValid.actual?.w}×${imageValid.actual?.h}px`} placement="top" arrow>
+                  )}
+                  {isAdminAuthenticated && (
+                    <Tooltip title="Camera controls enabled" placement="top" arrow>
                       <Chip 
                         size="small" 
-                        label="Wrong size" 
-                        color="warning"
-                        sx={{ fontSize: { xs: '0.625rem', sm: '0.75rem' } }}
+                        label="Controls on" 
+                        color="success" 
+                        variant="outlined"
+                        sx={responsiveStyles.components.chip}
                       />
                     </Tooltip>
-                  )
-                )}
-              </Box>
-            )}
+                  )}
+                  {settings?.showValidationChipsForUsers !== false && imageValid && (
+                    imageValid.valid ? (
+                      <Tooltip title={`Image matches required size`} placement="top" arrow>
+                        <Chip 
+                          size="small" 
+                          label="Image OK" 
+                          color="success"
+                          sx={responsiveStyles.components.chip}
+                        />
+                      </Tooltip>
+                    ) : (
+                      <Tooltip title={`Current: ${imageValid.actual?.w}×${imageValid.actual?.h}px`} placement="top" arrow>
+                        <Chip 
+                          size="small" 
+                          label="Wrong size" 
+                          color="warning"
+                          sx={responsiveStyles.components.chip}
+                        />
+                      </Tooltip>
+                    )
+                  )}
+                </Box>
+              )}
+            </Box>
           </CardContent>
         </Card>
-
-        
-
-        {/* Debug Info removed per request */}
-
-        {/* Model Meshes removed per request */}
-
 
         {/* Render appropriate experience based on user type */}
         {isAdminAuthenticated ? (
@@ -371,6 +402,9 @@ export const Sidebar: React.FC = () => {
             isUploading={isLoading}
             showControls={showControls}
             onToggleControls={setShowControls}
+            expandedSections={expandedSections}
+            onToggleSection={toggleSection}
+            isSectionExpanded={isSectionExpanded}
           />
         ) : (
           <UserExperience
@@ -387,18 +421,12 @@ export const Sidebar: React.FC = () => {
             isUploading={isLoading}
             showControls={showControls}
             onToggleControls={setShowControls}
+            expandedSections={expandedSections}
+            onToggleSection={toggleSection}
+            isSectionExpanded={isSectionExpanded}
           />
         )}
-
-        
       </Paper>
-
-      {/* Dialogs */}
-      {/* AdminLogin modal removed */}
-
-      {/* User login modal removed */}
-
-      {/* Register modal removed */}
 
       {isAdminPanelOpen && <AdminPanel />}
     </>

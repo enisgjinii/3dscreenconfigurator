@@ -418,7 +418,11 @@ function AppContent() {
         }}>
           {/* Header - Only show for admin users */}
           {shouldShowHeader(isAdminAuthenticated, isUserAuthenticated) && (
-            <Header onToggleTheme={toggleTheme} isDark={isDark} />
+            <Header 
+              onToggleTheme={toggleTheme} 
+              isDark={isDark} 
+              onToggleSidebar={() => setMobileSidebarOpen(!mobileSidebarOpen)}
+            />
           )}
           
           {/* 3D Canvas Area */}
@@ -438,7 +442,7 @@ function AppContent() {
                 height: '100%', 
                 position: 'relative',
                 overflow: 'hidden',
-                borderRadius: isAdminMode ? 2 : 0,
+                borderRadius: 0,
                 border: isAdminMode ? '1px solid' : 'none',
                 borderColor: 'divider'
               }}
@@ -578,7 +582,7 @@ function AppContent() {
                       p: { xs: 0.5, sm: 1 },
                       bgcolor: 'error.main',
                       color: 'white',
-                      borderRadius: 1,
+                      borderRadius: 0,
                       display: 'flex',
                       alignItems: 'center',
                       gap: { xs: 0.5, sm: 1 },
@@ -615,7 +619,7 @@ function AppContent() {
                       p: { xs: 0.5, sm: 1 },
                       bgcolor: 'rgba(0,0,0,0.7)',
                       color: 'white',
-                      borderRadius: 1,
+                      borderRadius: 0,
                       cursor: 'pointer',
                       '&:hover': { bgcolor: 'rgba(0,0,0,0.8)' },
                     }}
@@ -635,7 +639,7 @@ function AppContent() {
                       p: { xs: 0.5, sm: 1 },
                       bgcolor: 'rgba(0,0,0,0.7)',
                       color: 'white',
-                      borderRadius: 1,
+                      borderRadius: 0,
                       cursor: 'pointer',
                       '&:hover': { bgcolor: 'rgba(0,0,0,0.8)' },
                     }}
@@ -770,7 +774,7 @@ function AppContent() {
                       p: { xs: 1, sm: 1.5 },
                       bgcolor: 'success.main',
                       color: 'white',
-                      borderRadius: 2,
+                      borderRadius: 0,
                       display: 'flex',
                       alignItems: 'center',
                       gap: 1,

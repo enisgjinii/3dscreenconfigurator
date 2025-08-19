@@ -6,27 +6,21 @@ import {
   Card,
   CardContent,
   Alert,
-  // Chip,
-  // Avatar,
-  // IconButton,
-  // Menu,
-  // MenuItem,
-  // ListItemIcon,
-  // ListItemText,
+  IconButton,
+  useTheme,
+  useMediaQuery,
 } from '@mui/material';
 import {
   Download,
   CloudUpload,
   Help,
-  // AdminPanelSettings,
-  // Person,
-  // Login,
   Logout,
-  // Settings,
-  // CheckCircle,
+  ExpandMore,
+  ExpandLess,
 } from '@mui/icons-material';
 import { useAdminStore } from '@/store/adminStore';
 import { GuideModal } from './GuideModal';
+import { responsiveStyles } from '@/utils/responsiveStyles';
 
 import { getUserRole, getDisplayName } from '@/lib/authUtils';
 import { enqueueSnackbar } from 'notistack';
@@ -45,6 +39,9 @@ interface UserExperienceProps {
   isUploading: boolean;
   showControls?: boolean;
   onToggleControls?: (show: boolean) => void;
+  expandedSections?: Set<string>;
+  onToggleSection?: (section: string) => void;
+  isSectionExpanded?: (section: string) => boolean;
 }
 
 export const UserExperience: React.FC<UserExperienceProps> = ({
@@ -61,7 +58,13 @@ export const UserExperience: React.FC<UserExperienceProps> = ({
   isUploading,
   showControls,
   onToggleControls,
+  expandedSections = new Set(['upload', 'generate', 'help']),
+  onToggleSection = () => {},
+  isSectionExpanded = () => true,
 }) => {
+  const theme = useTheme();
+  const isMobile = useMediaQuery(theme.breakpoints.down('md'));
+  
   const {
     isAdminAuthenticated,
     isUserAuthenticated,
@@ -69,129 +72,223 @@ export const UserExperience: React.FC<UserExperienceProps> = ({
 
   const [showGuide, setShowGuide] = React.useState(false);
 
-  // const [userMenuAnchor, setUserMenuAnchor] = React.useState<null | HTMLElement>(null);
-
-  // const userRole = getUserRole(isAdminAuthenticated, isUserAuthenticated);
-  // const displayName = getDisplayName(isAdminAuthenticated, isUserAuthenticated);
-
-  // const handleUserMenuOpen = (event: React.MouseEvent<HTMLElement>) => {
-  //   setUserMenuAnchor(event.currentTarget);
-  // };
-
-  // const handleUserMenuClose = () => {
-  //   setUserMenuAnchor(null);
-  // };
-
   return (
     <>
-      {/* User status section removed */}
-
-      
-
       {/* Image Upload Section */}
-      <Card sx={{ mb: { xs: 1, sm: 2 } }}>
-        <CardContent sx={{ pb: 1, px: { xs: 1, sm: 2 } }}>
-          <Typography 
-            variant="subtitle2" 
-            fontWeight="bold" 
-            gutterBottom
-            sx={{ fontSize: { xs: '0.875rem', sm: '1rem' } }}
-          >
-            Upload Image
-          </Typography>
-          <Button
-            fullWidth
-            variant="contained"
-            size="medium"
-            startIcon={<CloudUpload />}
-            onClick={onFileUpload}
-            disabled={isUploading}
+      <Card sx={{ 
+        mb: responsiveStyles.spacing.md,
+        ...responsiveStyles.components.card,
+        ...responsiveStyles.animations.slideUp,
+      }}>
+        <CardContent sx={responsiveStyles.components.cardContent}>
+          <Box 
             sx={{ 
+              display: 'flex', 
+              alignItems: 'center', 
+              justifyContent: 'space-between',
+              cursor: 'pointer',
               mb: 1,
-              minHeight: { xs: 40, sm: 48 },
-              fontSize: { xs: '0.875rem', sm: '1rem' }
             }}
+            onClick={() => onToggleSection('upload')}
           >
-            {texture ? 'Change Image' : 'Upload Image'}
-          </Button>
+            <Typography 
+              variant="h6" 
+              fontWeight="bold"
+              sx={responsiveStyles.components.typography.h6}
+            >
+              Upload Image
+            </Typography>
+            {isMobile && (
+              <IconButton size="small">
+                {isSectionExpanded('upload') ? <ExpandLess /> : <ExpandMore />}
+              </IconButton>
+            )}
+          </Box>
           
-          {texture && (
-            <Alert severity="success" sx={{ mt: 1, fontSize: { xs: '0.75rem', sm: '0.875rem' } }}>
-              File loaded successfully
-            </Alert>
-          )}
-          
-          {texture && (
+          <Box sx={{ 
+            display: { xs: isSectionExpanded('upload') ? 'block' : 'none', md: 'block' },
+            ...responsiveStyles.animations.scaleIn,
+          }}>
             <Button
               fullWidth
-              variant="outlined"
-              size="small"
-              startIcon={<Download />}
-              onClick={onClearImage}
+              variant="contained"
+              size="medium"
+              startIcon={<CloudUpload />}
+              onClick={onFileUpload}
+              disabled={isUploading}
               sx={{ 
-                mt: 1,
-                minHeight: { xs: 32, sm: 36 },
-                fontSize: { xs: '0.75rem', sm: '0.875rem' }
+                mb: 1.5,
+                ...responsiveStyles.components.button,
               }}
             >
-              Clear File
+              {texture ? 'Change Image' : 'Upload Image'}
             </Button>
-          )}
+            
+            {texture && (
+              <Alert 
+                severity="success" 
+                sx={{ 
+                  mb: 1.5,
+                  ...responsiveStyles.components.alert,
+                }}
+              >
+                File loaded successfully
+              </Alert>
+            )}
+            
+            {texture && (
+              <Button
+                fullWidth
+                variant="outlined"
+                size="small"
+                startIcon={<Download />}
+                onClick={onClearImage}
+                sx={{ 
+                  ...responsiveStyles.components.button,
+                  minHeight: { xs: 40, sm: 44 },
+                }}
+              >
+                Clear File
+              </Button>
+            )}
+          </Box>
         </CardContent>
       </Card>
 
       {/* Generate Render Button - For all users */}
-      <Card sx={{ mb: { xs: 1, sm: 2 } }}>
-        <CardContent sx={{ pb: 1, px: { xs: 1, sm: 2 } }}>
-          <Button
-            fullWidth
-            variant="contained"
-            size="large"
-            color="success"
-            startIcon={<Download />}
-            onClick={onExport}
-            disabled={!selectedModel || !texture || isUploading}
+      <Card sx={{ 
+        mb: responsiveStyles.spacing.md,
+        ...responsiveStyles.components.card,
+        ...responsiveStyles.animations.slideUp,
+      }}>
+        <CardContent sx={responsiveStyles.components.cardContent}>
+          <Box 
             sx={{ 
-              py: { xs: 1, sm: 1.5 },
-              fontSize: { xs: '0.875rem', sm: '1rem' },
-              fontWeight: 'bold',
-              minHeight: { xs: 48, sm: 56 }
+              display: 'flex', 
+              alignItems: 'center', 
+              justifyContent: 'space-between',
+              cursor: 'pointer',
+              mb: 1,
             }}
+            onClick={() => onToggleSection('generate')}
           >
-            Generate Render
-          </Button>
+            <Typography 
+              variant="h6" 
+              fontWeight="bold"
+              sx={responsiveStyles.components.typography.h6}
+            >
+              Generate Render
+            </Typography>
+            {isMobile && (
+              <IconButton size="small">
+                {isSectionExpanded('generate') ? <ExpandLess /> : <ExpandMore />}
+              </IconButton>
+            )}
+          </Box>
           
-          {!selectedModel && (
-            <Alert severity="info" sx={{ mt: 1, fontSize: { xs: '0.75rem', sm: '0.875rem' } }}>
-              Please select a model first
-            </Alert>
-          )}
-          
-          {!texture && selectedModel && (
-            <Alert severity="info" sx={{ mt: 1, fontSize: { xs: '0.75rem', sm: '0.875rem' } }}>
-              Please upload an image
-            </Alert>
-          )}
+          <Box sx={{ 
+            display: { xs: isSectionExpanded('generate') ? 'block' : 'none', md: 'block' },
+            ...responsiveStyles.animations.scaleIn,
+          }}>
+            <Button
+              fullWidth
+              variant="contained"
+              size="large"
+              color="success"
+              startIcon={<Download />}
+              onClick={onExport}
+              disabled={!selectedModel || !texture || isUploading}
+              sx={{ 
+                py: { xs: 1.5, sm: 2 },
+                fontSize: { xs: '1rem', sm: '1.125rem' },
+                fontWeight: 'bold',
+                minHeight: { xs: 52, sm: 56, md: 60 },
+                ...responsiveStyles.components.button,
+                '&:hover': {
+                  transform: 'translateY(-2px)',
+                  boxShadow: '0 6px 20px rgba(0,0,0,0.2)',
+                },
+              }}
+            >
+              Generate Render
+            </Button>
+            
+            {!selectedModel && (
+              <Alert 
+                severity="info" 
+                sx={{ 
+                  mt: 1.5,
+                  ...responsiveStyles.components.alert,
+                }}
+              >
+                Please select a model first
+              </Alert>
+            )}
+            
+            {!texture && selectedModel && (
+              <Alert 
+                severity="info" 
+                sx={{ 
+                  mt: 1.5,
+                  ...responsiveStyles.components.alert,
+                }}
+              >
+                Please upload an image
+              </Alert>
+            )}
+          </Box>
         </CardContent>
       </Card>
 
       {/* Help Section */}
-      <Card sx={{ mb: { xs: 1, sm: 2 } }}>
-        <CardContent sx={{ pb: 1, px: { xs: 1, sm: 2 } }}>
-          <Button
-            fullWidth
-            variant="outlined"
-            size="medium"
-            startIcon={<Help />}
-            onClick={() => setShowGuide(true)}
-            color="info"
-            sx={{
-              minHeight: { xs: 40, sm: 48 },
-              fontSize: { xs: '0.875rem', sm: '1rem' }
+      <Card sx={{ 
+        mb: responsiveStyles.spacing.md,
+        ...responsiveStyles.components.card,
+        ...responsiveStyles.animations.slideUp,
+      }}>
+        <CardContent sx={responsiveStyles.components.cardContent}>
+          <Box 
+            sx={{ 
+              display: 'flex', 
+              alignItems: 'center', 
+              justifyContent: 'space-between',
+              cursor: 'pointer',
+              mb: 1,
             }}
+            onClick={() => onToggleSection('help')}
           >
-            How to Use
-          </Button>
+            <Typography 
+              variant="h6" 
+              fontWeight="bold"
+              sx={responsiveStyles.components.typography.h6}
+            >
+              Help & Support
+            </Typography>
+            {isMobile && (
+              <IconButton size="small">
+                {isSectionExpanded('help') ? <ExpandLess /> : <ExpandMore />}
+              </IconButton>
+            )}
+          </Box>
+          
+          <Box sx={{ 
+            display: { xs: isSectionExpanded('help') ? 'block' : 'none', md: 'block' },
+            ...responsiveStyles.animations.scaleIn,
+          }}>
+            <Button
+              fullWidth
+              variant="outlined"
+              size="medium"
+              startIcon={<Help />}
+              onClick={() => setShowGuide(true)}
+              color="info"
+              sx={{
+                ...responsiveStyles.components.button,
+              }}
+            >
+              How to Use
+            </Button>
+          </Box>
         </CardContent>
       </Card>
 
@@ -201,8 +298,6 @@ export const UserExperience: React.FC<UserExperienceProps> = ({
         onClose={() => setShowGuide(false)} 
         isAdmin={false}
       />
-
-      {/* User menu removed */}
     </>
   );
 }; 
