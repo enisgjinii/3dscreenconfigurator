@@ -83,15 +83,15 @@ export const canUseCameraControls = (
 ): boolean => {
   // Admins always have camera controls
   if (isAdminAuthenticated) return true;
-  
-  // Camera controls disabled for 4x3 Banner - static view only
-  if (selectedModel?.value === 'banner-4x3') {
-    return false;
+
+  // Users can now control camera for 4x3 Banner
+  if (selectedModel?.value === 'banner-4x3' && isUserAuthenticated) {
+    return true;
   }
-  
+
   // Users can control camera only for specific models
   return false;
-  
+
   // All other cases: no camera controls for users
   return false;
 };
@@ -137,17 +137,42 @@ export const getCameraConstraints = (
   maxDistance: number;
   enableDamping: boolean;
   dampingFactor: number;
+  maxPolarAngle: number;
+  minPolarAngle: number;
+  enablePan: boolean;
+  enableZoom: boolean;
+  enableRotate: boolean;
 } => {
+  const is4x3Banner = selectedModel?.value === 'banner-4x3';
+  
   if (isAdminAuthenticated) {
     return {
-      minDistance: 1,
-      maxDistance: 20,
+      minDistance: is4x3Banner ? 0.8 : 1,
+      maxDistance: is4x3Banner ? 8 : 20,
       enableDamping: true,
       dampingFactor: 0.05,
+      maxPolarAngle: Math.PI * 0.85,
+      minPolarAngle: Math.PI * 0.15,
+      enablePan: true,
+      enableZoom: true,
+      enableRotate: true,
     };
   }
-  
 
+  // Allow camera controls for 4x3 banner users
+  if (is4x3Banner && isUserAuthenticated) {
+    return {
+      minDistance: 1.2,
+      maxDistance: 6,
+      enableDamping: true,
+      dampingFactor: 0.05,
+      maxPolarAngle: Math.PI * 0.8,
+      minPolarAngle: Math.PI * 0.2,
+      enablePan: true,
+      enableZoom: true,
+      enableRotate: true,
+    };
+  }
   
   // All other cases: fixed camera position - no controls
   return {
@@ -155,6 +180,11 @@ export const getCameraConstraints = (
     maxDistance: 3,
     enableDamping: false,
     dampingFactor: 0.05,
+    maxPolarAngle: Math.PI * 0.8,
+    minPolarAngle: Math.PI * 0.2,
+    enablePan: false,
+    enableZoom: false,
+    enableRotate: false,
   };
 };
 
@@ -170,7 +200,7 @@ export const getUserCameraPosition = (selectedModel?: any): [number, number, num
   }
   
   if (selectedModel?.value === 'banner-4x3') {
-    return [0, 3, 10]; // Move camera back and higher for 4x3 banner
+    return [0.040, 0.150, 1.850]; // Exact coordinates for 4x3 banner
   }
   
   return [0, 1.0, 1.9]; // Default user position - raised from 0.0 to 1.0
@@ -188,7 +218,7 @@ export const getAdminCameraPosition = (selectedModel?: any): [number, number, nu
   }
   
   if (selectedModel?.value === 'banner-4x3') {
-    return [0, 3, 10]; // Move camera back and higher for 4x3 banner
+    return [0.040, 0.150, 1.850]; // Exact coordinates for 4x3 banner
   }
   
   return [0, 2, 5]; // Default admin position - raised from 1 to 2

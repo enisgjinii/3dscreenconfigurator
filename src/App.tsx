@@ -1,6 +1,6 @@
 import React, { useRef, useEffect, useState } from 'react';
 import { ACESFilmicToneMapping, ReinhardToneMapping, SRGBColorSpace, PCFSoftShadowMap } from 'three';
-import { Box, Paper, CssBaseline, ThemeProvider, createTheme, IconButton, Typography, Fab, Zoom } from '@mui/material';
+import { Box, Paper, CssBaseline, ThemeProvider, createTheme, IconButton, Typography, Fab, Zoom, Button } from '@mui/material';
 import { Info, Menu, Close } from '@mui/icons-material';
 import { Canvas, useThree } from '@react-three/fiber';
 import { OrbitControls, ContactShadows } from '@react-three/drei';
@@ -29,7 +29,7 @@ import {
 } from './lib/authUtils';
 
 // Camera adjustment component
-function CameraAdjuster() {
+function CameraAdjuster({ cameraFOVRef }: { cameraFOVRef: React.MutableRefObject<number> }) {
   const { camera, size: viewportSize } = useThree();
   const { modelSize, selectedModel } = useStore();
   const { isAdminAuthenticated } = useAdminStore();
@@ -39,26 +39,49 @@ function CameraAdjuster() {
 
     // Use advanced dynamic camera positioning
     const modelUrl = selectedModel.modelPath;
-    const autoCamera = AdvancedCameraController.getAutoCenteredCamera(modelUrl, modelSize);
-    
+    const autoCamera = AdvancedCameraController.getAutoCenteredCamera(modelUrl, modelSize, isAdminAuthenticated);
+
     // Apply dynamic camera positioning with perfect centering
     const [targetX, targetY, targetZ] = autoCamera.target;
     const [posX, posY, posZ] = autoCamera.position;
-    
+
     // Set camera position and target for perfect centering
     camera.position.set(posX, posY, posZ);
     camera.lookAt(targetX, targetY, targetZ);
-    
+
+    // Set specific rotation for each model to match debug info requirements
+    if (modelUrl.includes('4 x 3 Banner.glb')) {
+      // 4x3 Banner: Rotation: X:-2° Y:1° Z:0°
+      camera.rotation.set(
+        -2 * Math.PI / 180, // X: -2 degrees to radians
+        1 * Math.PI / 180,  // Y: 1 degree to radians
+        0                  // Z: 0 degrees
+      );
+    } else if (modelUrl.includes('Pop-up Banner.glb')) {
+      // Pop-up Banner: Rotation: X:0° Y:0° Z:0°
+      camera.rotation.set(0, 0, 0);
+    } else if (modelUrl.includes('Table.glb')) {
+      // Table: Rotation: X:-12° Y:1° Z:0°
+      camera.rotation.set(
+        -12 * Math.PI / 180, // X: -12 degrees to radians
+        1 * Math.PI / 180,   // Y: 1 degree to radians
+        0                   // Z: 0 degrees
+      );
+    }
+
     // Update camera FOV if needed
     if (camera.fov !== autoCamera.fov) {
       camera.fov = autoCamera.fov;
       camera.updateProjectionMatrix();
     }
-    
+
+    // Update FOV ref for debug display
+    cameraFOVRef.current = camera.fov;
+
     // Ensure camera matrix is updated for perfect centering
     camera.updateMatrixWorld();
     camera.updateMatrix();
-    
+
     console.log('Camera centered for model:', selectedModel.name, {
       position: [posX, posY, posZ],
       target: [targetX, targetY, targetZ],
@@ -151,8 +174,12 @@ function AppContent() {
   const [cameraCoords, setCameraCoords] = useState({
     position: [-0.05, -0.31, 1.84] as [number, number, number],
     rotation: [1, 0, 0] as [number, number, number],
-    target: [0, 0, 0] as [number, number, number]
+    target: [0, 0, 0] as [number, number, number],
+    fov: 45
   });
+
+  // Camera FOV reference for debug display
+  const cameraFOVRef = useRef(45);
 
   // Elevate to admin when accessed via hidden URL (?admin=1 or /admin)
   useEffect(() => {
@@ -161,6 +188,14 @@ function AppContent() {
       useAdminStore.setState({ isAdminAuthenticated: true, isUserAuthenticated: false });
     }
   }, [isAdminAuthenticated]);
+
+  // Auto-authenticate as guest user for non-admin users
+  useEffect(() => {
+    if (!isAdminAuthenticated && !isUserAuthenticated) {
+      // Automatically create guest user for regular users
+      useAdminStore.getState().createGuestUser();
+    }
+  }, [isAdminAuthenticated, isUserAuthenticated]);
   
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const theme = createTheme({
@@ -465,7 +500,7 @@ function AppContent() {
                 }}
                 camera={{ 
                   position: isAdminAuthenticated ? getAdminCameraPosition(selectedModel) : getUserCameraPosition(selectedModel), 
-                  fov: 45,
+                  fov: selectedModel?.value === 'banner-4x3' ? 40 : 45,
                   near: 0.1,
                   far: 1000
                 }}
@@ -478,7 +513,7 @@ function AppContent() {
               >
                 <Suspense fallback={null}>
                   {/* Camera adjustment for optimal framing */}
-                  <CameraAdjuster />
+                  <CameraAdjuster cameraFOVRef={cameraFOVRef} />
                   {/* Force white background for renders */}
                   <color attach="background" args={["#ffffff"]} />
                   
@@ -538,15 +573,16 @@ function AppContent() {
                       panSpeed={window.innerWidth < 768 ? 0.5 : 1}
                       minDistance={0.5}
                       maxDistance={20}
-                      target={selectedModel?.value === 'banner-4x3' ? [0, 0, 0] : (modelSize ? [0, modelSize.y * 0.5, 0] : [0, 0, 0])}
+                      target={selectedModel?.value === 'banner-4x3' ? [0, 0.7, 0] : ['popup-banner', 'table'].includes(selectedModel?.value) ? [0, 0, 0] : (modelSize ? [0, modelSize.y * 0.5, 0] : [0, 0, 0])}
                     />
                   )}
                   
                   {/* Camera Tracker for coordinates */}
                   {showCoordinates && (
-                    <CameraTracker 
+                    <CameraTracker
                       onCameraUpdate={(position, rotation, target) => {
-                        setCameraCoords({ position, rotation, target });
+                        // Use current FOV from ref (updated when camera changes)
+                        setCameraCoords({ position, rotation, target, fov: cameraFOVRef.current });
                       }}
                     />
                   )}
@@ -554,14 +590,33 @@ function AppContent() {
               </Canvas>
               
               {/* Camera Coordinates Debug Display */}
-              <CameraCoordinates 
+              <CameraCoordinates
                 isVisible={showCoordinates}
                 cameraPosition={cameraCoords.position}
                 cameraRotation={cameraCoords.rotation}
                 cameraTarget={cameraCoords.target}
+                cameraFOV={cameraCoords.fov || 45}
+                isAdmin={isAdminAuthenticated}
+                selectedModel={selectedModel}
+                showControls={showControls}
+                modelSize={modelSize?.toArray()}
+                onCameraUpdate={(position, rotation, target) => {
+                  // Update camera position, rotation, and target
+                  if (camera) {
+                    camera.position.set(position[0], position[1], position[2]);
+                    camera.lookAt(target[0], target[1], target[2]);
+                    camera.updateProjectionMatrix();
+
+                    // Update camera FOV ref
+                    cameraFOVRef.current = camera.fov;
+
+                    // Update debug coordinates
+                    setCameraCoords({ position, rotation, target, fov: camera.fov });
+                  }
+                }}
               />
               
-              {/* Coordinates Toggle removed for 4x3 Banner - static view only */}
+
               
               {/* Admin Mode Overlay */}
               {isAdminMode && (
@@ -613,25 +668,7 @@ function AppContent() {
                     </Box>
                   </Paper>
                   
-                  {/* Camera Controls Toggle for Admin */}
-                  <Paper
-                    sx={{
-                      p: { xs: 0.5, sm: 1 },
-                      bgcolor: 'rgba(0,0,0,0.7)',
-                      color: 'white',
-                      borderRadius: 0,
-                      cursor: 'pointer',
-                      '&:hover': { bgcolor: 'rgba(0,0,0,0.8)' },
-                    }}
-                    onClick={() => setShowControls(!showControls)}
-                  >
-                    <Box sx={{ 
-                      fontSize: { xs: '0.6rem', sm: '0.75rem' }, 
-                      textAlign: 'center' 
-                    }}>
-                      {showControls ? 'Hide' : 'Show'} {window.innerWidth < 600 ? '' : 'Controls'}
-                    </Box>
-                  </Paper>
+
                   
                   {/* Coordinates Debug Toggle */}
                   <Paper

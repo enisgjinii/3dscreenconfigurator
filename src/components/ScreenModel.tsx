@@ -2,6 +2,7 @@ import React, { useEffect, useState, useMemo } from 'react';
 import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import useStore from '@/store/useStore';
+import { useAdminStore } from '@/store/adminStore';
 import { AdvancedCameraController } from '@/services/cameraController';
 
 // Advanced centering logic for different model types
@@ -55,6 +56,7 @@ function getCenteringConfig(modelUrl: string, modelSize: THREE.Vector3): Centeri
 function ModelFromUrl({ url }: { url: string }) {
   const gltf: any = useGLTF(url);
   const { texture, imageRotation, imageScale, highlightedMesh, hiddenMeshes, setModelSize } = useStore();
+  const { isAdminAuthenticated } = useAdminStore();
 
   // Compute scene once
   const scene = Array.isArray(gltf) ? gltf[0]?.scene : gltf?.scene;
@@ -80,18 +82,19 @@ function ModelFromUrl({ url }: { url: string }) {
     
     // 2. Apply model-specific adjustments for optimal viewing
     if (url.includes('Table.glb')) {
-      // Table: Center horizontally, ground at Y=0
+      // Table: Ground at Y=0, keep centered
       model.position.y = -originalMin.y;
     } else if (url.includes('4 x 3 Banner.glb')) {
-      // 4x3 Banner: Perfect center positioning for optimal viewing
-      model.position.y = -originalCenter.y; // Center vertically at origin
-      // Move model up a bit for better positioning
-      model.position.y += 0.6; // Move up by 0.6 units
+      // 4x3 Banner: Position higher for users vs admin
+      if (isAdminAuthenticated) {
+        model.position.y += 0.6; // Admin: Move up by 0.6 units
+      } else {
+        model.position.y += 1.2; // User: Move up by 1.2 units
+      }
     } else if (url.includes('Pop-up Banner.glb')) {
-      // Pop-up Banner: Perfect center positioning, move back and up
-      model.position.y = -originalCenter.y; // Center vertically like 4x3 Banner
-      model.position.y += 1.0; // Move model down a little
-      model.position.z -= 0.5; // Move model further back in Z direction
+      // Pop-up Banner: Move up and back
+      model.position.y += 1.0; // Move model up
+      model.position.z -= 0.5; // Move model back in Z direction
     }
 
     // 3. Apply base scaling for consistent size
@@ -217,24 +220,46 @@ function ModelFromUrl({ url }: { url: string }) {
               mat.map.needsUpdate = true;
 
               // Ensure full albedo and no accidental dimming
-              if ('color' in mat) mat.color = new THREE.Color(0xffffff);
+              // Special color handling to reduce brightness for all models
+              if (isTable) {
+                if ('color' in mat) mat.color = new THREE.Color(0x999999); // Darker gray for table
+              } else if (is4x3Banner) {
+                if ('color' in mat) mat.color = new THREE.Color(0xaaaaaa); // Gray for 4x3 banner to reduce brightness
+              } else if (isPopUpBanner) {
+                if ('color' in mat) mat.color = new THREE.Color(0xaaaaaa); // Gray for pop-up banner to reduce brightness
+              } else {
+                if ('color' in mat) mat.color = new THREE.Color(0xcccccc); // Default gray for other models
+              }
               if ('transparent' in mat) mat.transparent = false;
               if ('opacity' in mat) mat.opacity = 1;
 
               if (mat instanceof THREE.MeshStandardMaterial) {
-                mat.metalness = 0.02; // minimal metallic tint
-                mat.roughness = 0.5;  // slightly glossier to boost vibrancy
-                mat.emissive = new THREE.Color(0x000000);
-                mat.emissiveIntensity = 0.0;
-                                  // Ensure texture drives color fully
-                  mat.envMapIntensity = 0.3;
-                  
-                  // Special adjustments for Pop-up Banner to reduce shadowing
-                  if (isPopUpBanner && isCube003) {
-                    mat.roughness = 0.8; 
-                    mat.metalness = 0.1;
-                    mat.envMapIntensity = 0.5;
-                  }
+                // Special handling to reduce brightness for all models
+                if (isTable) {
+                  mat.metalness = 0.0; // no metallic properties
+                  mat.roughness = 0.9; // more matte to reduce shine and brightness
+                  mat.emissive = new THREE.Color(0x000000);
+                  mat.emissiveIntensity = 0.0;
+                  mat.envMapIntensity = 0.05; // further reduced environment reflection
+                } else if (is4x3Banner) {
+                  mat.metalness = 0.0; // no metallic properties for banner
+                  mat.roughness = 0.7; // matte to reduce brightness
+                  mat.emissive = new THREE.Color(0x000000);
+                  mat.emissiveIntensity = 0.0;
+                  mat.envMapIntensity = 0.1; // reduced environment reflection
+                } else if (isPopUpBanner) {
+                  mat.metalness = 0.0; // no metallic properties for banner
+                  mat.roughness = 0.7; // matte to reduce brightness
+                  mat.emissive = new THREE.Color(0x000000);
+                  mat.emissiveIntensity = 0.0;
+                  mat.envMapIntensity = 0.1; // reduced environment reflection
+                } else {
+                  mat.metalness = 0.0; // no metallic properties
+                  mat.roughness = 0.7; // matte to reduce brightness
+                  mat.emissive = new THREE.Color(0x000000);
+                  mat.emissiveIntensity = 0.0;
+                  mat.envMapIntensity = 0.1; // reduced environment reflection
+                }
                   
               }
               mat.needsUpdate = true;
@@ -295,6 +320,32 @@ function ModelFromUrl({ url }: { url: string }) {
             ) {
               mat.map = texture;
               mat.map.flipY = false;
+
+              // Apply brightness-reducing material properties in fallback too
+              if (mat instanceof THREE.MeshStandardMaterial) {
+                if (isTable) {
+                  mat.metalness = 0.0;
+                  mat.roughness = 0.9;
+                  mat.envMapIntensity = 0.05;
+                  mat.color = new THREE.Color(0x999999);
+                } else if (is4x3Banner) {
+                  mat.metalness = 0.0;
+                  mat.roughness = 0.7;
+                  mat.envMapIntensity = 0.1;
+                  mat.color = new THREE.Color(0xaaaaaa);
+                } else if (isPopUpBanner) {
+                  mat.metalness = 0.0;
+                  mat.roughness = 0.7;
+                  mat.envMapIntensity = 0.1;
+                  mat.color = new THREE.Color(0xaaaaaa);
+                } else {
+                  mat.metalness = 0.0;
+                  mat.roughness = 0.7;
+                  mat.envMapIntensity = 0.1;
+                  mat.color = new THREE.Color(0xcccccc);
+                }
+              }
+
               mat.map.needsUpdate = true;
               applied = true;
             }

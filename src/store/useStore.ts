@@ -542,9 +542,9 @@ const useStore = create<AppState>((set, get) => {
       // Admin always has access
       if (adminStore.isAdminAuthenticated) return true;
       
-      // Camera controls disabled for 4x3 Banner - static view only
-      if (modelValue === 'banner-4x3') {
-        return false;
+      // Allow camera controls for 4x3 Banner users
+      if (modelValue === 'banner-4x3' && adminStore.isUserAuthenticated) {
+        return true;
       }
       
       // For users and guests, check model and global settings

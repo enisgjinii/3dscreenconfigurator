@@ -1,3 +1,5 @@
+import * as THREE from 'three';
+
 export interface CameraPreset {
   id: string;
   name: string;
@@ -42,7 +44,7 @@ export class AdvancedCameraController {
     if (modelUrl.includes('4 x 3 Banner.glb')) {
       return {
         distance: 1.84, // Fixed distance for 4x3 Banner
-        height: -0.31, // Fixed height for 4x3 Banner
+        height: -0.21, // Slightly higher height for 4x3 Banner
         fov: 40, // Narrower FOV for better framing
         target: [0, 0, 0] // Target center of the model (which is already centered)
       };
@@ -67,37 +69,51 @@ export class AdvancedCameraController {
   }
 
   // Auto-center camera for optimal model viewing
-  static getAutoCenteredCamera(modelUrl: string, modelSize: THREE.Vector3): CameraPreset {
+  static getAutoCenteredCamera(modelUrl: string, modelSize: THREE.Vector3, isAdmin: boolean = false): CameraPreset {
     const config = this.getDynamicCameraConfig(modelUrl, modelSize);
-    
-    // Special handling for 4x3 Banner with exact coordinates
+
+    // Special handling for 4x3 Banner with exact coordinates (same for admin and users)
     if (modelUrl.includes('4 x 3 Banner.glb')) {
       return {
         id: 'auto-centered',
         name: 'Auto-Centered',
         description: 'Automatically positioned for optimal viewing',
-        position: [-0.05, -0.31, 1.84], // Exact coordinates for 4x3 Banner
+        position: [-0.03, 0.80, 1.86],
+        target: [0, 0.7, 0],
+        fov: 40,
+        transitionDuration: 1000,
+        easing: 'easeInOut'
+      };
+    }
+    
+    // Special handling for Pop-up Banner with exact coordinates
+    if (modelUrl.includes('Pop-up Banner.glb')) {
+      return {
+        id: 'auto-centered',
+        name: 'Auto-Centered',
+        description: 'Automatically positioned for optimal viewing',
+        position: [0.1, 0.99, 2.19],
         target: [0, 0, 0],
         fov: config.fov,
         transitionDuration: 1000,
         easing: 'easeInOut'
       };
     }
-    
-    // Special handling for Pop-up Banner - same positioning as 4x3 Banner
-    if (modelUrl.includes('Pop-up Banner.glb')) {
+
+    // Special handling for Table with exact coordinates
+    if (modelUrl.includes('Table.glb')) {
       return {
         id: 'auto-centered',
         name: 'Auto-Centered',
         description: 'Automatically positioned for optimal viewing',
-        position: [-0.05, -0.31, 1.84], // Same coordinates as 4x3 Banner
-        target: config.target, // Use default target from config
+        position: [0.05, 1.38, 2.76],
+        target: [0, 0, 0],
         fov: config.fov,
         transitionDuration: 1000,
         easing: 'easeInOut'
       };
     }
-    
+
     // Ensure perfect centering by targeting the exact center of the model
     const centerTarget: [number, number, number] = [0, modelSize.y * 0.5, 0];
     
