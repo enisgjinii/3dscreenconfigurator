@@ -492,7 +492,7 @@ function AppContent() {
                  onCreated={({ gl }) => {
                    gl.toneMapping = ReinhardToneMapping;
                    gl.toneMappingExposure = 1.0;
-                  gl.shadowMap.enabled = true;
+                  gl.shadowMap.enabled = !isAdminAuthenticated; // Disable shadows for admin
                   gl.shadowMap.type = PCFSoftShadowMap;
                   // @ts-ignore - property exists at runtime
                   gl.physicallyCorrectLights = true;
