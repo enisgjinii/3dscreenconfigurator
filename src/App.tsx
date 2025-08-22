@@ -172,6 +172,11 @@ function AppContent() {
     fov: 45
   });
 
+  // Animation state
+  const [isAnimating, setIsAnimating] = useState(false);
+  const [animationSpeed, setAnimationSpeed] = useState(1);
+  const [modelRotation, setModelRotation] = useState(0);
+
   // Camera FOV reference for debug display
   const cameraFOVRef = useRef(45);
 
@@ -190,8 +195,44 @@ function AppContent() {
       useAdminStore.getState().createGuestUser();
     }
   }, [isAdminAuthenticated, isUserAuthenticated]);
+
+  // Animation loop
+  useEffect(() => {
+    if (!isAnimating) return;
+
+    const animate = () => {
+      setModelRotation(prev => (prev + (0.01 * animationSpeed)) % (2 * Math.PI));
+    };
+
+    const interval = setInterval(animate, 16); // ~60fps
+    return () => clearInterval(interval);
+  }, [isAnimating, animationSpeed]);
   
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [webGLCanvas, setWebGLCanvas] = useState<HTMLCanvasElement | null>(null);
+  const [isCanvasReady, setIsCanvasReady] = useState(false);
+
+  // Monitor canvas readiness
+  useEffect(() => {
+    if (webGLCanvas && !isCanvasReady) {
+      // Double check canvas is properly initialized
+      const checkCanvasReady = () => {
+        if (webGLCanvas.width > 0 && webGLCanvas.height > 0) {
+          setIsCanvasReady(true);
+          console.log('Canvas is ready for video export');
+        } else {
+          // Canvas not ready yet, try again in a moment
+          setTimeout(checkCanvasReady, 100);
+        }
+      };
+      checkCanvasReady();
+    } else if (!webGLCanvas && isCanvasReady) {
+      // Canvas became unavailable, reset ready state
+      setIsCanvasReady(false);
+      console.log('Canvas became unavailable');
+    }
+  }, [webGLCanvas, isCanvasReady]);
+
   const theme = createTheme({
     palette: {
       mode: 'light', // Default to light theme
@@ -441,7 +482,14 @@ function AppContent() {
           borderColor: { xs: 'var(--sidebar-border)', lg: 'transparent' },
           ...responsiveStyles.mobile.sidebar,
         }}>
-          <Sidebar />
+          <Sidebar
+            isAnimating={isAnimating}
+            setIsAnimating={setIsAnimating}
+            animationSpeed={animationSpeed}
+            setAnimationSpeed={setAnimationSpeed}
+            webGLCanvas={webGLCanvas}
+            isCanvasReady={isCanvasReady}
+          />
         </Box>
         
         {/* Main Content Area - Enhanced mobile layout */}
@@ -482,8 +530,8 @@ function AppContent() {
                 ...responsiveStyles.mobile.gestureArea,
               }}
             >
-              <Canvas 
-                gl={{ 
+              <Canvas
+                gl={{
                    alpha: false,
                   preserveDrawingBuffer: true,
                   toneMapping: ACESFilmicToneMapping,
@@ -497,6 +545,9 @@ function AppContent() {
                   // @ts-ignore - property exists at runtime
                   gl.physicallyCorrectLights = true;
                    gl.setClearColor('#ffffff', 1);
+
+                   // Capture the WebGL canvas for video export
+                   setWebGLCanvas(gl.domElement);
                 }}
                 camera={{ 
                   position: getUserCameraPosition(selectedModel), // Same position for both admin and users
@@ -523,7 +574,7 @@ function AppContent() {
                     color={lighting.ambient.color} 
                   />
                   <directionalLight 
-                    castShadow
+                    castShadow={!isAdminAuthenticated} // Disable shadow casting for admin
                     position={lighting.directional.position} 
                     intensity={lighting.directional.intensity * BRIGHTNESS_BOOST}
                     color={lighting.directional.color}
@@ -553,7 +604,11 @@ function AppContent() {
                   />
                   
                   {/* 3D Model will be rendered here */}
-                  {selectedModel && <ScreenModel />}
+                  {selectedModel && (
+                    <group rotation={[0, modelRotation, 0]}>
+                      <ScreenModel />
+                    </group>
+                  )}
 
                   {/* ContactShadows removed for 4x3 Banner - no floor shadow */}
                   

@@ -27,6 +27,8 @@ import {
   DialogTitle,
   DialogContent,
   DialogActions,
+  LinearProgress,
+  CircularProgress,
 } from '@mui/material';
 import {
   Download,
@@ -45,6 +47,11 @@ import {
   ExpandLess,
   Help,
   Info,
+  PlayArrow,
+  Pause,
+  RotateRight,
+  Videocam,
+  Movie,
 } from '@mui/icons-material';
 import useStore from '@/store/useStore';
 import { useAdminStore } from '@/store/adminStore';
@@ -52,6 +59,7 @@ import { AdminPanel } from './AdminPanel';
 import { UserExperience } from './UserExperience';
 import { AdminExperience } from './AdminExperience';
 import { responsiveStyles } from '../utils/responsiveStyles';
+import { videoExportService } from '../services/videoExport';
 
 import {
   getCanvasPadding,
@@ -278,7 +286,21 @@ const SidebarMenuButton: React.FC<{
 };
 
 // Main Sidebar Component
-export const Sidebar: React.FC = () => {
+export const Sidebar: React.FC<{
+  isAnimating?: boolean;
+  setIsAnimating?: (animating: boolean) => void;
+  animationSpeed?: number;
+  setAnimationSpeed?: (speed: number) => void;
+  webGLCanvas?: HTMLCanvasElement | null;
+  isCanvasReady?: boolean;
+}> = ({
+  isAnimating = false,
+  setIsAnimating = () => {},
+  animationSpeed = 1,
+  setAnimationSpeed = () => {},
+  webGLCanvas = null,
+  isCanvasReady = false
+}) => {
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
 
@@ -433,6 +455,23 @@ export const Sidebar: React.FC = () => {
   const [helpOpen, setHelpOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
 
+  // Video export progress state
+  const [videoExportProgress, setVideoExportProgress] = useState<{
+    isExporting: boolean;
+    percentage: number;
+    status: string;
+  }>({
+    isExporting: false,
+    percentage: 0,
+    status: ''
+  });
+
+  // Video export quality state
+  const [videoQuality, setVideoQuality] = useState<'high' | 'medium' | 'low'>('high');
+  const [videoDuration, setVideoDuration] = useState<number>(10);
+
+
+
   const handleHelpClick = () => {
     setHelpOpen(true);
   };
@@ -447,6 +486,156 @@ export const Sidebar: React.FC = () => {
 
   const handleCloseAbout = () => {
     setAboutOpen(false);
+  };
+
+  // Animation handlers for admin
+  const handleToggleAnimation = () => {
+    setIsAnimating(!isAnimating);
+  };
+
+  const handleSpeedChange = (speed: number) => {
+    setAnimationSpeed(speed);
+  };
+
+  // Video export handlers
+  const handleVideoExport = async (format: 'mp4' | 'webm') => {
+    try {
+      // Check if canvas is ready
+      if (!isCanvasReady) {
+        throw new Error('3D scene is still loading. Please wait a moment for the scene to finish loading before exporting video.');
+      }
+
+      // Get the canvas element
+      const canvas = webGLCanvas;
+      if (!canvas) {
+        throw new Error('WebGL canvas not available. Please wait for the 3D scene to load completely before exporting video.');
+      }
+
+      // Additional check: ensure canvas has proper dimensions
+      if (canvas.width === 0 || canvas.height === 0) {
+        throw new Error('Canvas dimensions are not set. The 3D scene may still be loading. Please try again in a moment.');
+      }
+
+      // Check if animation is running
+      if (!isAnimating) {
+        enqueueSnackbar('Please start the animation first before exporting video.', { 
+          variant: 'warning',
+          autoHideDuration: 3000
+        });
+        return;
+      }
+
+      // Validate canvas first
+      const canvasValidation = videoExportService.validateCanvas(canvas);
+      if (!canvasValidation.isValid) {
+        throw new Error(`Canvas validation failed: ${canvasValidation.error}`);
+      }
+      console.log('Canvas validation passed');
+
+      // Test video export capabilities first
+      console.log('Testing video export capabilities...');
+      const testResult = await videoExportService.testVideoExport(canvas);
+      if (!testResult) {
+        throw new Error('Video export test failed. Your browser may not support video recording.');
+      }
+      console.log('Video export test passed');
+
+      // Get canvas dimensions
+      const rect = canvas.getBoundingClientRect();
+      const width = Math.round(rect.width);
+      const height = Math.round(rect.height);
+
+      console.log('Canvas dimensions for video export:', { width, height, canvasWidth: canvas.width, canvasHeight: canvas.height });
+
+      // Video export options
+      const options = {
+        format,
+        quality: videoQuality,
+        fps: 60,
+        duration: videoDuration, // Use selected duration
+        width,
+        height
+      };
+
+      console.log(`Starting video export as ${format.toUpperCase()}`);
+      enqueueSnackbar(`Starting video export... This may take a few moments.`, { 
+        variant: 'info',
+        autoHideDuration: 2000
+      });
+
+      // Set export progress state
+      setVideoExportProgress({
+        isExporting: true,
+        percentage: 0,
+        status: 'Preparing...'
+      });
+
+      // Small delay to ensure canvas is ready
+      await new Promise(resolve => setTimeout(resolve, 100));
+
+  // Start recording and wait for the final Blob result
+  const blob = await videoExportService.startRecording(canvas, options, (progress) => {
+        console.log(`Video export progress: ${progress.percentage}% - ${progress.status}`);
+        
+        setVideoExportProgress({
+          isExporting: true,
+          percentage: progress.percentage,
+          status: progress.status === 'capturing' ? 'Recording...' : 
+                 progress.status === 'encoding' ? 'Encoding...' : 
+                 progress.status === 'complete' ? 'Complete!' : 
+                 progress.status === 'error' ? 'Error!' : 'Preparing...'
+        });
+        
+        if (progress.status === 'complete') {
+          enqueueSnackbar('Video export completed! Downloading...', { 
+            variant: 'success',
+            autoHideDuration: 2000
+          });
+        } else if (progress.status === 'error') {
+          enqueueSnackbar('Video export failed. Please try again.', { 
+            variant: 'error',
+            autoHideDuration: 4000
+          });
+        }
+  });
+
+  if (blob) {
+              // Generate filename (always WebM for better compatibility)
+      const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+      const filename = `3d-animation-${timestamp}.webm`;
+        
+        // Download the video
+        await videoExportService.downloadVideo(blob, filename);
+        
+        enqueueSnackbar(`Video exported successfully as ${filename} (WebM format)`, { 
+          variant: 'success',
+          autoHideDuration: 4000
+        });
+      } else {
+        throw new Error('No video data recorded');
+      }
+
+      // Reset export progress
+      setVideoExportProgress({
+        isExporting: false,
+        percentage: 0,
+        status: ''
+      });
+
+    } catch (error) {
+      console.error('Video export error:', error);
+      enqueueSnackbar(`Video export failed: ${error instanceof Error ? error.message : 'Unknown error'}`, { 
+        variant: 'error',
+        autoHideDuration: 4000
+      });
+
+      // Reset export progress on error
+      setVideoExportProgress({
+        isExporting: false,
+        percentage: 0,
+        status: ''
+      });
+    }
   };
 
   return (
@@ -643,6 +832,366 @@ export const Sidebar: React.FC = () => {
           </SidebarGroupContent>
         </SidebarGroup>
 
+        {/* Animation Controls - Admin Only */}
+        {isAdminAuthenticated && (
+          <SidebarGroup>
+            <SidebarGroupLabel>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                <PlayArrow sx={{ fontSize: 18 }} />
+                Animation
+              </Box>
+            </SidebarGroupLabel>
+            <SidebarGroupContent>
+              <SidebarMenu>
+                {/* Play/Pause Button */}
+                <SidebarMenuItem>
+                  <Button
+                    fullWidth
+                    variant={isAnimating ? 'outlined' : 'contained'}
+                    startIcon={isAnimating ? <Pause /> : <PlayArrow />}
+                    onClick={handleToggleAnimation}
+                    sx={{
+                      py: 1.5,
+                      px: 2,
+                      borderRadius: 2,
+                      fontWeight: 600,
+                      textTransform: 'none',
+                      fontSize: '0.9rem',
+                      minHeight: 48,
+                      ...(isAnimating && {
+                        borderColor: 'error.main',
+                        color: 'error.main',
+                        '&:hover': {
+                          borderColor: 'error.dark',
+                          bgcolor: 'error.light',
+                          color: 'error.dark',
+                        }
+                      }),
+                      ...(!isAnimating && {
+                        bgcolor: 'success.main',
+                        color: 'white',
+                        '&:hover': {
+                          bgcolor: 'success.dark',
+                          transform: 'translateY(-1px)',
+                          boxShadow: '0 4px 8px rgba(0,0,0,0.2)',
+                        }
+                      }),
+                      transition: 'all 0.2s ease-in-out',
+                    }}
+                  >
+                    {isAnimating ? 'Stop Animation' : 'Start Animation'}
+                  </Button>
+                </SidebarMenuItem>
+                
+                {/* Speed Controls */}
+                <SidebarMenuItem>
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, width: '100%', mb: 1.5 }}>
+                    <RotateRight sx={{ fontSize: 18, color: 'primary.main' }} />
+                    <Typography variant="body2" sx={{ flex: 1, fontWeight: 500 }}>
+                      Animation Speed
+                    </Typography>
+                  </Box>
+                  <Box sx={{ display: 'flex', gap: 0.5 }}>
+                    {[0.5, 1, 2, 3].map((speed) => (
+                      <Button
+                        key={speed}
+                        size="small"
+                        variant={animationSpeed === speed ? 'contained' : 'outlined'}
+                        onClick={() => handleSpeedChange(speed)}
+                        sx={{
+                          flex: 1,
+                          fontSize: '0.75rem',
+                          py: 0.75,
+                          px: 1,
+                          borderRadius: 1.5,
+                          fontWeight: 500,
+                          textTransform: 'none',
+                          minHeight: 32,
+                          ...(animationSpeed === speed && {
+                            bgcolor: 'primary.main',
+                            color: 'white',
+                            '&:hover': {
+                              bgcolor: 'primary.dark',
+                            }
+                          }),
+                          ...(animationSpeed !== speed && {
+                            borderColor: 'var(--sidebar-border)',
+                            color: 'var(--sidebar-foreground)',
+                            '&:hover': {
+                              borderColor: 'primary.main',
+                              bgcolor: 'var(--sidebar-accent)',
+                            }
+                          })
+                        }}
+                      >
+                        {speed}x
+                      </Button>
+                    ))}
+                  </Box>
+                </SidebarMenuItem>
+
+                {/* Animation Status */}
+                <SidebarMenuItem>
+                  <Box sx={{ 
+                    p: 1.5, 
+                    borderRadius: 2, 
+                    bgcolor: isAnimating ? 'success.light' : 'var(--sidebar-accent)', 
+                    border: '1px solid',
+                    borderColor: isAnimating ? 'success.main' : 'var(--sidebar-border)',
+                    mt: 1
+                  }}>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
+                      {isAnimating ? (
+                        <PlayArrow sx={{ fontSize: 16, color: 'success.main' }} />
+                      ) : (
+                        <Pause sx={{ fontSize: 16, color: 'text.secondary' }} />
+                      )}
+                      <Typography variant="caption" sx={{ 
+                        fontWeight: 500, 
+                        color: isAnimating ? 'success.main' : 'text.secondary'
+                      }}>
+                        {isAnimating ? 'Animation Active' : 'Animation Stopped'}
+                      </Typography>
+                    </Box>
+                    <Typography variant="caption" sx={{ 
+                      display: 'block', 
+                      opacity: 0.8, 
+                      fontSize: '0.75rem',
+                      lineHeight: 1.4
+                    }}>
+                      Current Speed: {animationSpeed}x
+                    </Typography>
+                    <Typography variant="caption" sx={{ 
+                      display: 'block', 
+                      opacity: 0.8, 
+                      fontSize: '0.75rem',
+                      lineHeight: 1.4
+                    }}>
+                      Rotation: Y-axis
+                    </Typography>
+                  </Box>
+                </SidebarMenuItem>
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        )}
+
+        {/* Video Export Controls - Admin Only */}
+        {isAdminAuthenticated && (
+          <SidebarGroup>
+            <SidebarGroupLabel>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                <Videocam sx={{ fontSize: 18 }} />
+                Video Export
+              </Box>
+            </SidebarGroupLabel>
+            <SidebarGroupContent>
+              <SidebarMenu>
+                {/* Quality Selection */}
+                <SidebarMenuItem>
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, width: '100%', mb: 1.5 }}>
+                    <Settings sx={{ fontSize: 18, color: 'primary.main' }} />
+                    <Typography variant="body2" sx={{ flex: 1, fontWeight: 500 }}>
+                      Video Quality
+                    </Typography>
+                  </Box>
+                  <Box sx={{ display: 'flex', gap: 0.5, mb: 1.5 }}>
+                    {(['high', 'medium', 'low'] as const).map((quality) => (
+                      <Button
+                        key={quality}
+                        size="small"
+                        variant={videoQuality === quality ? 'contained' : 'outlined'}
+                        onClick={() => setVideoQuality(quality)}
+                        sx={{
+                          flex: 1,
+                          fontSize: '0.75rem',
+                          py: 0.75,
+                          px: 1,
+                          borderRadius: 1.5,
+                          fontWeight: 500,
+                          textTransform: 'none',
+                          minHeight: 32,
+                          ...(videoQuality === quality && {
+                            bgcolor: 'primary.main',
+                            color: 'white',
+                            '&:hover': {
+                              bgcolor: 'primary.dark',
+                            }
+                          }),
+                          ...(videoQuality !== quality && {
+                            borderColor: 'var(--sidebar-border)',
+                            color: 'var(--sidebar-foreground)',
+                            '&:hover': {
+                              borderColor: 'primary.main',
+                              bgcolor: 'var(--sidebar-accent)',
+                            }
+                          })
+                        }}
+                      >
+                        {quality.charAt(0).toUpperCase() + quality.slice(1)}
+                      </Button>
+                    ))}
+                  </Box>
+                </SidebarMenuItem>
+
+                {/* Duration Selection */}
+                <SidebarMenuItem>
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, width: '100%', mb: 1.5 }}>
+                    <PlayArrow sx={{ fontSize: 18, color: 'primary.main' }} />
+                    <Typography variant="body2" sx={{ flex: 1, fontWeight: 500 }}>
+                      Video Duration
+                    </Typography>
+                  </Box>
+                  <Box sx={{ display: 'flex', gap: 0.5 }}>
+                    {[5, 10, 15, 30].map((duration) => (
+                      <Button
+                        key={duration}
+                        size="small"
+                        variant={videoDuration === duration ? 'contained' : 'outlined'}
+                        onClick={() => setVideoDuration(duration)}
+                        sx={{
+                          flex: 1,
+                          fontSize: '0.75rem',
+                          py: 0.75,
+                          px: 1,
+                          borderRadius: 1.5,
+                          fontWeight: 500,
+                          textTransform: 'none',
+                          minHeight: 32,
+                          ...(videoDuration === duration && {
+                            bgcolor: 'primary.main',
+                            color: 'white',
+                            '&:hover': {
+                              bgcolor: 'primary.dark',
+                            }
+                          }),
+                          ...(videoDuration !== duration && {
+                            borderColor: 'var(--sidebar-border)',
+                            color: 'var(--sidebar-foreground)',
+                            '&:hover': {
+                              borderColor: 'primary.main',
+                              bgcolor: 'var(--sidebar-accent)',
+                            }
+                          })
+                        }}
+                      >
+                        {duration}s
+                      </Button>
+                    ))}
+                  </Box>
+                </SidebarMenuItem>
+
+                {/* Export Buttons */}
+                <SidebarMenuItem>
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, width: '100%', mb: 1.5 }}>
+                    <Movie sx={{ fontSize: 18, color: 'primary.main' }} />
+                    <Typography variant="body2" sx={{ flex: 1, fontWeight: 500 }}>
+                      Export Format
+                    </Typography>
+                    {!isCanvasReady && (
+                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                        <CircularProgress size={14} />
+                        <Typography variant="caption" color="text.secondary">
+                          Loading...
+                        </Typography>
+                      </Box>
+                    )}
+                  </Box>
+                  <Box sx={{ display: 'flex', gap: 0.75 }}>
+                    <Button
+                      size="small"
+                      variant="contained"
+                      startIcon={
+                        videoExportProgress.isExporting ? <CircularProgress size={16} /> :
+                        !isCanvasReady ? <CircularProgress size={16} /> :
+                        <Movie />
+                      }
+                      onClick={() => handleVideoExport('webm')}
+                      disabled={!isAnimating || videoExportProgress.isExporting || !isCanvasReady}
+                      title={
+                        !isCanvasReady ? 'Waiting for 3D scene to load...' :
+                        !isAnimating ? 'Start animation first' :
+                        videoExportProgress.isExporting ? 'Recording in progress...' :
+                        'Export video as WebM'
+                      }
+                      sx={{
+                        flex: 1,
+                        fontSize: '0.8rem',
+                        py: 1,
+                        px: 1.5,
+                        borderRadius: 2,
+                        fontWeight: 600,
+                        textTransform: 'none',
+                        minHeight: 40,
+                        bgcolor: 'primary.main',
+                        color: 'white',
+                        '&:hover': {
+                          bgcolor: 'primary.dark',
+                          transform: 'translateY(-1px)',
+                          boxShadow: '0 4px 8px rgba(0,0,0,0.2)',
+                        },
+                        '&:disabled': {
+                          bgcolor: 'var(--sidebar-accent)',
+                          color: 'var(--sidebar-foreground)',
+                          opacity: 0.6,
+                        },
+                        transition: 'all 0.2s ease-in-out',
+                      }}
+                    >
+                      Export Video
+                    </Button>
+                  </Box>
+                </SidebarMenuItem>
+                
+                {/* Info Section */}
+                <SidebarMenuItem>
+                  <Box sx={{ 
+                    p: 1.5, 
+                    borderRadius: 2, 
+                    bgcolor: 'var(--sidebar-accent)', 
+                    border: '1px solid',
+                    borderColor: 'var(--sidebar-border)',
+                    mt: 1
+                  }}>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
+                      <CheckCircle sx={{ fontSize: 16, color: 'success.main' }} />
+                      <Typography variant="caption" sx={{ fontWeight: 500, color: 'success.main' }}>
+                        Export Settings
+                      </Typography>
+                    </Box>
+                    <Typography variant="caption" sx={{ 
+                      display: 'block', 
+                      opacity: 0.8, 
+                      fontSize: '0.75rem',
+                      lineHeight: 1.4
+                    }}>
+                      • {videoQuality.charAt(0).toUpperCase() + videoQuality.slice(1)} Quality
+                    </Typography>
+                    <Typography variant="caption" sx={{ 
+                      display: 'block', 
+                      opacity: 0.8, 
+                      fontSize: '0.75rem',
+                      lineHeight: 1.4
+                    }}>
+                      • 60fps • {videoDuration}s Duration • WebM Format
+                    </Typography>
+                    <Typography variant="caption" sx={{ 
+                      display: 'block', 
+                      opacity: 0.8, 
+                      fontSize: '0.75rem',
+                      lineHeight: 1.4,
+                      mt: 0.5,
+                      fontStyle: 'italic'
+                    }}>
+                      Start animation first, then export
+                    </Typography>
+                  </Box>
+                </SidebarMenuItem>
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        )}
+
         <SidebarGroup>
           <SidebarGroupLabel>Support</SidebarGroupLabel>
           <SidebarGroupContent>
@@ -674,6 +1223,55 @@ export const Sidebar: React.FC = () => {
       />
 
       {isAdminPanelOpen && <AdminPanel />}
+
+      {/* Video Export Progress Dialog */}
+      <Dialog 
+        open={videoExportProgress.isExporting} 
+        maxWidth="sm" 
+        fullWidth
+        sx={{
+          '& .MuiDialog-paper': {
+            margin: { xs: 1, sm: 2 },
+            width: { xs: 'calc(100% - 16px)', sm: 'auto' },
+            maxWidth: { xs: '100%', sm: 400 },
+          },
+        }}
+      >
+        <DialogTitle sx={{ 
+          borderBottom: '1px solid', 
+          borderColor: 'var(--sidebar-border)',
+          fontSize: { xs: '1.125rem', sm: '1.25rem' },
+          p: { xs: 1.5, sm: 2 },
+        }}>
+          Video Export Progress
+        </DialogTitle>
+        <DialogContent sx={{ 
+          p: { xs: 1.5, sm: 2 },
+        }}>
+          <Box sx={{ textAlign: 'center', py: 2 }}>
+            <Typography variant="h6" sx={{ mb: 2 }}>
+              {videoExportProgress.status}
+            </Typography>
+            <Box sx={{ width: '100%', mb: 2 }}>
+              <LinearProgress 
+                variant="determinate" 
+                value={videoExportProgress.percentage} 
+                sx={{ 
+                  height: 8, 
+                  borderRadius: 4,
+                  bgcolor: 'var(--sidebar-accent)',
+                  '& .MuiLinearProgress-bar': {
+                    bgcolor: 'primary.main',
+                  }
+                }}
+              />
+            </Box>
+            <Typography variant="body2" color="text.secondary">
+              {Math.round(videoExportProgress.percentage)}% Complete
+            </Typography>
+          </Box>
+        </DialogContent>
+      </Dialog>
 
       {/* Help Dialog */}
       <Dialog 

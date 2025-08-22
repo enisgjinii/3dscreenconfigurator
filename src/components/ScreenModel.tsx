@@ -144,6 +144,12 @@ function ModelFromUrl({ url }: { url: string }) {
       if (child instanceof THREE.Mesh && child.material) {
         const isHidden = hiddenMeshes.includes(child.name);
         child.visible = !isHidden;
+        
+        // Disable shadows for admin users
+        if (isAdminAuthenticated) {
+          child.castShadow = false;
+          child.receiveShadow = false;
+        }
 
         const isHighlighted = highlightedMesh === child.name;
         const nameLc = child.name.toLowerCase();

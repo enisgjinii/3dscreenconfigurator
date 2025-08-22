@@ -411,15 +411,57 @@ const useStore = create<AppState>((set, get) => {
     },
 
     handleDownload: (canvas) => {
-      if (canvas) {
-        const { exportFormat, exportQuality } = get();
-        const link = document.createElement('a');
-        link.download = `screen-render.${exportFormat.value}`;
-        link.href = canvas.toDataURL(`image/${exportFormat.value}`, exportQuality);
-        link.click();
-        enqueueSnackbar('Render downloaded!', { variant: 'success' });
-      } else {
+      if (!canvas) {
         enqueueSnackbar('Could not find canvas to download.', { variant: 'error' });
+        return;
+      }
+
+      const { exportFormat, exportQuality } = get();
+      const format = exportFormat && exportFormat.value ? exportFormat.value : 'png';
+      const filename = `screen-render.${format}`;
+
+      // Prefer toBlob (async, avoids memory blowups) with a fallback to toDataURL
+      try {
+        if (typeof canvas.toBlob === 'function') {
+          canvas.toBlob((blob) => {
+            if (!blob) {
+              enqueueSnackbar('Failed to create image blob.', { variant: 'error' });
+              return;
+            }
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = filename;
+            // Some browsers require the link to be in the DOM
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+            enqueueSnackbar('Render downloaded!', { variant: 'success' });
+          }, `image/${format}`, exportQuality);
+          return;
+        }
+
+        // Fallback synchronous approach
+        try {
+          const dataUrl = canvas.toDataURL(`image/${format}`, exportQuality);
+          const link = document.createElement('a');
+          link.download = filename;
+          link.href = dataUrl;
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+          enqueueSnackbar('Render downloaded!', { variant: 'success' });
+          return;
+        } catch (err) {
+          console.error('toDataURL failed:', err);
+          enqueueSnackbar('Export failed: unable to serialize canvas. The canvas may be tainted by cross-origin images.', { variant: 'error' });
+          return;
+        }
+      } catch (error) {
+        console.error('handleDownload error:', error);
+        enqueueSnackbar(`Export failed: ${error instanceof Error ? error.message : 'Unknown error'}`, { variant: 'error' });
+        return;
       }
     },
 
