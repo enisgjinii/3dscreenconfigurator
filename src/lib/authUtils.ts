@@ -198,20 +198,8 @@ export const getUserCameraPosition = (selectedModel?: any): [number, number, num
   return [0, 1.0, 1.9]; // Default user position - raised from 0.0 to 1.0
 };
 
-// Admin camera can be positioned anywhere
+// Admin camera uses same positions as users for consistency
 export const getAdminCameraPosition = (selectedModel?: any): [number, number, number] => {
-  // Model-specific camera positions for admin
-  if (selectedModel?.value === 'popup-banner') {
-    return [0, 2.5, 8]; // Move camera back and higher for pop-up banner
-  }
-  
-  if (selectedModel?.value === 'table') {
-    return [0, 5, 20]; // Move camera much further back and higher for table model
-  }
-  
-  if (selectedModel?.value === 'banner-4x3') {
-    return [0.040, 0.150, 1.850]; // Exact coordinates for 4x3 banner
-  }
-  
-  return [0, 2, 5]; // Default admin position - raised from 1 to 2
+  // Use same positioning logic as users
+  return getUserCameraPosition(selectedModel);
 }; 

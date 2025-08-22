@@ -1,14 +1,13 @@
 import React, { useRef, useEffect, useState } from 'react';
 import { ACESFilmicToneMapping, ReinhardToneMapping, SRGBColorSpace, PCFSoftShadowMap } from 'three';
-import { Box, Paper, CssBaseline, ThemeProvider, createTheme, IconButton, Typography, Fab, Zoom, Button } from '@mui/material';
-import { Info, Menu, Close } from '@mui/icons-material';
+import { Box, Paper, CssBaseline, ThemeProvider, createTheme, IconButton, Typography } from '@mui/material';
+import { Info } from '@mui/icons-material';
 import { Canvas, useThree } from '@react-three/fiber';
 import { OrbitControls, ContactShadows } from '@react-three/drei';
 import { CameraCoordinates } from './components/CameraCoordinates';
 import { CameraTracker } from './components/CameraTracker';
 import { Suspense, lazy } from 'react';
 import { Sidebar } from './components/Sidebar';
-import { Header } from './components/Header';
 import { ScreenModel } from './components/ScreenModel';
 import { useResponsive } from './hooks/useResponsive';
 import { useTouchGestures } from './hooks/useTouchGestures';
@@ -18,7 +17,6 @@ import useStore from './store/useStore';
 import { useAdminStore } from './store/adminStore';
 import { AdvancedCameraController } from '@/services/cameraController';
 import {
-  shouldShowHeader,
   canUseCameraControls,
   getCanvasPadding,
   getCanvasBackground,
@@ -26,7 +24,6 @@ import {
   getCameraConstraints,
   getSidebarWidth,
   getUserCameraPosition,
-  getAdminCameraPosition,
 } from './lib/authUtils';
 
 // Camera adjustment component
@@ -104,8 +101,6 @@ function isAdminView() {
 
 function AppContent() {
   const {
-    isDark,
-    toggleTheme,
     isLoading,
     uploadedImage,
     cameraPosition,
@@ -169,8 +164,6 @@ function AppContent() {
     isUserAuthenticated
   } = useAdminStore();
 
-  // Mobile sidebar toggle state
-  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [showCoordinates, setShowCoordinates] = useState(false);
   const [cameraCoords, setCameraCoords] = useState({
     position: [-0.05, -0.31, 1.84] as [number, number, number],
@@ -201,7 +194,7 @@ function AppContent() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const theme = createTheme({
     palette: {
-      mode: isDark ? 'dark' : 'light',
+      mode: 'light', // Default to light theme
       primary: { main: '#1976d2' },
       secondary: { main: '#dc004e' },
     },
@@ -442,7 +435,7 @@ function AppContent() {
           order: { xs: 2, lg: 1 }, // Show sidebar after canvas on mobile/tablet
           flexShrink: 0,
           zIndex: 10,
-          display: { xs: mobileSidebarOpen ? 'block' : 'none', lg: 'block' },
+          display: { xs: 'block', lg: 'block' }, // Always show sidebar
           // Enhanced mobile styling
           borderBottom: { xs: '1px solid', lg: 'none' },
           borderColor: { xs: 'var(--sidebar-border)', lg: 'transparent' },
@@ -461,46 +454,7 @@ function AppContent() {
           // Enhanced mobile support
           ...responsiveStyles.mobile.gestureArea,
         }}>
-          {/* Header - Only show for admin users */}
-          {shouldShowHeader(isAdminAuthenticated, isUserAuthenticated) && (
-            <Header 
-              onToggleTheme={toggleTheme} 
-              isDark={isDark} 
-              onToggleSidebar={() => setMobileSidebarOpen(!mobileSidebarOpen)}
-            />
-          )}
-          
-          {/* Mobile Sidebar Toggle - Only on mobile */}
-          {!isAdminAuthenticated && (
-            <Box sx={{ 
-              display: { xs: 'flex', lg: 'none' }, 
-              justifyContent: 'center', 
-              p: 1,
-              borderBottom: '1px solid',
-              borderColor: 'var(--sidebar-border)',
-              bgcolor: 'var(--sidebar)',
-            }}>
-              <Button
-                variant="outlined"
-                size="small"
-                onClick={() => setMobileSidebarOpen(!mobileSidebarOpen)}
-                sx={{
-                  minWidth: 'auto',
-                  px: 2,
-                  py: 0.5,
-                  fontSize: '0.75rem',
-                  borderColor: 'var(--sidebar-border)',
-                  color: 'var(--sidebar-foreground)',
-                  '&:hover': {
-                    borderColor: 'var(--sidebar-border)',
-                    bgcolor: 'var(--sidebar-accent)',
-                  },
-                }}
-              >
-                {mobileSidebarOpen ? 'Hide Controls' : 'Show Controls'}
-              </Button>
-            </Box>
-          )}
+
           
           {/* 3D Canvas Area - Enhanced mobile experience */}
           <Box sx={{ 
@@ -514,14 +468,14 @@ function AppContent() {
             // Enhanced mobile support
             ...responsiveStyles.mobile.gestureArea,
           }}>
-            <Paper 
-              elevation={getCanvasElevation(isAdminAuthenticated, isUserAuthenticated)} 
-              sx={{ 
-                width: '100%', 
-                height: '100%', 
+            <Paper
+              elevation={getCanvasElevation(isAdminAuthenticated, isUserAuthenticated)}
+              sx={{
+                width: '100%',
+                height: '100%',
                 position: 'relative',
                 overflow: 'hidden',
-                borderRadius: { xs: 0, sm: 0.5, md: 1 }, // Rounded corners on larger screens
+                borderRadius: { xs: 1, sm: 2, md: 3 }, // More rounded corners
                 border: '2px solid',
                 borderColor: 'var(--sidebar-border)',
                 // Enhanced mobile styling
@@ -545,7 +499,7 @@ function AppContent() {
                    gl.setClearColor('#ffffff', 1);
                 }}
                 camera={{ 
-                  position: isAdminAuthenticated ? getAdminCameraPosition(selectedModel) : getUserCameraPosition(selectedModel), 
+                  position: getUserCameraPosition(selectedModel), // Same position for both admin and users
                   fov: selectedModel?.value === 'banner-4x3' ? 40 : 45,
                   near: 0.1,
                   far: 1000
@@ -923,6 +877,17 @@ function AppContent() {
               transform: translateY(-5px);
             }
           }
+
+          @keyframes pulse {
+            0%, 100% {
+              opacity: 1;
+              transform: scale(1);
+            }
+            50% {
+              opacity: 0.8;
+              transform: scale(1.02);
+            }
+          }
           
           @keyframes slideUp {
             from {
@@ -1010,25 +975,7 @@ function AppContent() {
         `}
       </style>
 
-      {/* Mobile Floating Action Button */}
-      {responsive.isMobileOrTablet && (
-        <Zoom in={true}>
-          <Fab
-            color="primary"
-            aria-label="toggle sidebar"
-            sx={{
-              position: 'fixed',
-              bottom: 16,
-              right: 16,
-              zIndex: 1000,
-              display: { xs: 'flex', lg: 'none' },
-            }}
-            onClick={() => setMobileSidebarOpen(!mobileSidebarOpen)}
-          >
-            {mobileSidebarOpen ? <Close /> : <Menu />}
-          </Fab>
-        </Zoom>
-      )}
+
     </ThemeProvider>
   );
 }

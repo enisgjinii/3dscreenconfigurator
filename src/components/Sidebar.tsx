@@ -11,7 +11,6 @@ import {
   Paper,
   IconButton,
   Avatar,
-  Menu,
   ListItemIcon,
   ListItemText,
   Chip,
@@ -282,7 +281,7 @@ const SidebarMenuButton: React.FC<{
 export const Sidebar: React.FC = () => {
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
-  
+
   const {
     selectedModel,
     setSelectedModel,
@@ -352,7 +351,8 @@ export const Sidebar: React.FC = () => {
   }, [models.length, initializeData]);
 
   // Compute selectable models reactively from admin store
-  const selectableModels = (isAdminAuthenticated ? models : models.filter(m => m.visibleToUsers));
+  // Show same models for both admins and users (only visibleToUsers models)
+  const selectableModels = models.filter(m => m.visibleToUsers);
 
   // Ensure selectedModel is valid
   useEffect(() => {
@@ -475,6 +475,8 @@ export const Sidebar: React.FC = () => {
             3D Studio
           </Typography>
         </Box>
+
+
       </SidebarHeader>
 
       <SidebarContent>
@@ -802,6 +804,8 @@ export const Sidebar: React.FC = () => {
           </Button>
         </DialogActions>
       </Dialog>
+
+
     </SidebarContainer>
   );
 }; 
