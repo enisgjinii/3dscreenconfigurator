@@ -12,6 +12,7 @@ import { Header } from './components/Header';
 import { ScreenModel } from './components/ScreenModel';
 import { useResponsive } from './hooks/useResponsive';
 import { useTouchGestures } from './hooks/useTouchGestures';
+import { responsiveStyles } from './utils/responsiveStyles';
 
 import useStore from './store/useStore';
 import { useAdminStore } from './store/adminStore';
@@ -428,28 +429,37 @@ function AppContent() {
         height: '100vh', 
         bgcolor: 'background.default',
         flexDirection: { xs: 'column', lg: 'row' }, // Stack vertically on mobile and tablet
-        overflow: 'hidden'
+        overflow: 'hidden',
+        // Enhanced mobile support
+        ...responsiveStyles.mobile.safeArea,
+        ...responsiveStyles.mobile.gestureArea,
       }}>
-        {/* Sidebar - Enhanced responsive layout */}
-        <Box sx={{ 
-          width: { xs: '100%', lg: getSidebarWidth(isAdminAuthenticated, isUserAuthenticated) },
+        {/* Sidebar - Enhanced mobile responsive */}
+        <Box sx={{
+          width: { xs: '100%', lg: 320 },
           height: { xs: 'auto', lg: '100vh' },
           maxHeight: { xs: '40vh', sm: '45vh', md: '50vh', lg: '100vh' },
           order: { xs: 2, lg: 1 }, // Show sidebar after canvas on mobile/tablet
           flexShrink: 0,
           zIndex: 10,
-          display: { xs: mobileSidebarOpen ? 'block' : 'none', lg: 'block' }
+          display: { xs: mobileSidebarOpen ? 'block' : 'none', lg: 'block' },
+          // Enhanced mobile styling
+          borderBottom: { xs: '1px solid', lg: 'none' },
+          borderColor: { xs: 'var(--sidebar-border)', lg: 'transparent' },
+          ...responsiveStyles.mobile.sidebar,
         }}>
           <Sidebar />
         </Box>
         
-        {/* Main Content Area */}
+        {/* Main Content Area - Enhanced mobile layout */}
         <Box sx={{ 
           flex: 1, 
           display: 'flex', 
           flexDirection: 'column',
           order: { xs: 1, lg: 2 }, // Show canvas first on mobile/tablet
-          minHeight: 0 // Allow flex shrinking
+          minHeight: 0, // Allow flex shrinking
+          // Enhanced mobile support
+          ...responsiveStyles.mobile.gestureArea,
         }}>
           {/* Header - Only show for admin users */}
           {shouldShowHeader(isAdminAuthenticated, isUserAuthenticated) && (
@@ -460,15 +470,49 @@ function AppContent() {
             />
           )}
           
-          {/* 3D Canvas Area */}
+          {/* Mobile Sidebar Toggle - Only on mobile */}
+          {!isAdminAuthenticated && (
+            <Box sx={{ 
+              display: { xs: 'flex', lg: 'none' }, 
+              justifyContent: 'center', 
+              p: 1,
+              borderBottom: '1px solid',
+              borderColor: 'var(--sidebar-border)',
+              bgcolor: 'var(--sidebar)',
+            }}>
+              <Button
+                variant="outlined"
+                size="small"
+                onClick={() => setMobileSidebarOpen(!mobileSidebarOpen)}
+                sx={{
+                  minWidth: 'auto',
+                  px: 2,
+                  py: 0.5,
+                  fontSize: '0.75rem',
+                  borderColor: 'var(--sidebar-border)',
+                  color: 'var(--sidebar-foreground)',
+                  '&:hover': {
+                    borderColor: 'var(--sidebar-border)',
+                    bgcolor: 'var(--sidebar-accent)',
+                  },
+                }}
+              >
+                {mobileSidebarOpen ? 'Hide Controls' : 'Show Controls'}
+              </Button>
+            </Box>
+          )}
+          
+          {/* 3D Canvas Area - Enhanced mobile experience */}
           <Box sx={{ 
             flex: 1, 
-            p: { xs: 0.5, sm: 1, md: getCanvasPadding(isAdminAuthenticated, isUserAuthenticated) }, 
+            p: { xs: 0.25, sm: 0.5, md: getCanvasPadding(isAdminAuthenticated, isUserAuthenticated) }, 
             position: 'relative',
             bgcolor: getCanvasBackground(isAdminAuthenticated, isUserAuthenticated),
-            minHeight: { xs: '60vh', sm: '55vh', md: 'auto' }, // Ensure minimum height on mobile
+            minHeight: { xs: '50vh', sm: '45vh', md: 'auto' }, // Better mobile height
             display: 'flex',
-            flexDirection: 'column'
+            flexDirection: 'column',
+            // Enhanced mobile support
+            ...responsiveStyles.mobile.gestureArea,
           }}>
             <Paper 
               elevation={getCanvasElevation(isAdminAuthenticated, isUserAuthenticated)} 
@@ -477,9 +521,11 @@ function AppContent() {
                 height: '100%', 
                 position: 'relative',
                 overflow: 'hidden',
-                borderRadius: 0,
-                border: isAdminMode ? '1px solid' : 'none',
-                borderColor: 'divider'
+                borderRadius: { xs: 0, sm: 0.5, md: 1 }, // Rounded corners on larger screens
+                border: '2px solid',
+                borderColor: 'var(--sidebar-border)',
+                // Enhanced mobile styling
+                ...responsiveStyles.mobile.gestureArea,
               }}
             >
               <Canvas 

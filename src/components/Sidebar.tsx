@@ -23,6 +23,11 @@ import {
   Switch,
   useTheme,
   useMediaQuery,
+  Collapse,
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogActions,
 } from '@mui/material';
 import {
   Download,
@@ -39,13 +44,15 @@ import {
   VisibilityOff,
   ExpandMore,
   ExpandLess,
+  Help,
+  Info,
 } from '@mui/icons-material';
 import useStore from '@/store/useStore';
 import { useAdminStore } from '@/store/adminStore';
 import { AdminPanel } from './AdminPanel';
 import { UserExperience } from './UserExperience';
 import { AdminExperience } from './AdminExperience';
-import { responsiveStyles } from '@/utils/responsiveStyles';
+import { responsiveStyles } from '../utils/responsiveStyles';
 
 import {
   getCanvasPadding,
@@ -54,10 +61,227 @@ import {
 } from '@/lib/authUtils';
 import { enqueueSnackbar } from 'notistack';
 
+// Sidebar Container
+const SidebarContainer: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const theme = useTheme();
+  const isMobile = useMediaQuery(theme.breakpoints.down('md'));
+  
+  return (
+    <Paper
+      elevation={0}
+      sx={{
+        width: { xs: '100%', lg: 320 },
+        height: { xs: '100%', lg: '100vh' },
+        overflow: 'hidden',
+        backgroundColor: 'var(--sidebar)',
+        borderRight: '1px solid',
+        borderColor: 'var(--sidebar-border)',
+        borderRadius: 0,
+        display: 'flex',
+        flexDirection: 'column',
+        // Enhanced mobile support
+        ...responsiveStyles.mobile.safeArea,
+        ...responsiveStyles.mobile.sidebar,
+        // Mobile-specific enhancements
+        ...(isMobile && {
+          maxHeight: '40vh',
+          overflowY: 'auto',
+          scrollSnapType: 'y mandatory',
+          '& > *': {
+            scrollSnapAlign: 'start',
+          },
+        }),
+      }}
+    >
+      {children}
+    </Paper>
+  );
+};
+
+// Sidebar Header
+const SidebarHeader: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const theme = useTheme();
+  const isMobile = useMediaQuery(theme.breakpoints.down('md'));
+  
+  return (
+    <Box
+      sx={{
+        p: { xs: 1.5, sm: 2 },
+        borderBottom: '1px solid',
+        borderColor: 'var(--sidebar-border)',
+        minHeight: { xs: 56, sm: 64 },
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        // Mobile-specific enhancements
+        ...(isMobile && {
+          position: 'sticky',
+          top: 0,
+          zIndex: 1,
+          bgcolor: 'var(--sidebar)',
+        }),
+      }}
+    >
+      {children}
+    </Box>
+  );
+};
+
+// Sidebar Content
+const SidebarContent: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const theme = useTheme();
+  const isMobile = useMediaQuery(theme.breakpoints.down('md'));
+  
+  return (
+    <Box
+      sx={{
+        flex: 1,
+        overflow: 'auto',
+        p: { xs: 1.5, sm: 2 },
+        // Enhanced mobile support
+        ...responsiveStyles.mobile.sidebar,
+        // Mobile-specific enhancements
+        ...(isMobile && {
+          scrollSnapType: 'y mandatory',
+          '& > *': {
+            scrollSnapAlign: 'start',
+            mb: 2,
+          },
+        }),
+      }}
+    >
+      {children}
+    </Box>
+  );
+};
+
+// Sidebar Group
+const SidebarGroup: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  return (
+    <Box sx={{ mb: 3 }}>
+      {children}
+    </Box>
+  );
+};
+
+// Sidebar Group Label
+const SidebarGroupLabel: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  return (
+    <Typography
+      variant="overline"
+      sx={{
+        color: 'var(--sidebar-foreground)',
+        fontSize: '0.75rem',
+        fontWeight: 600,
+        textTransform: 'uppercase',
+        letterSpacing: '0.1em',
+        mb: 1.5,
+        display: 'block',
+      }}
+    >
+      {children}
+    </Typography>
+  );
+};
+
+// Sidebar Group Content
+const SidebarGroupContent: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  return (
+    <Box sx={{ space: 1 }}>
+      {children}
+    </Box>
+  );
+};
+
+// Sidebar Menu
+const SidebarMenu: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  return (
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
+      {children}
+    </Box>
+  );
+};
+
+// Sidebar Menu Item
+const SidebarMenuItem: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  return (
+    <Box>
+      {children}
+    </Box>
+  );
+};
+
+// Sidebar Menu Button
+const SidebarMenuButton: React.FC<{
+  children: React.ReactNode;
+  active?: boolean;
+  onClick?: () => void;
+  asChild?: boolean;
+}> = ({ children, active = false, onClick, asChild = false }) => {
+  const theme = useTheme();
+  const isMobile = useMediaQuery(theme.breakpoints.down('md'));
+  
+  const buttonSx = {
+    width: '100%',
+    minHeight: { xs: 48, sm: 40 }, // Larger touch target on mobile
+    px: { xs: 1.5, sm: 2 },
+    py: { xs: 1.25, sm: 1 },
+    borderRadius: 1,
+    border: '1px solid',
+    borderColor: active ? 'var(--sidebar-border)' : 'transparent',
+    backgroundColor: active ? 'var(--sidebar-accent)' : 'transparent',
+    color: active ? 'var(--sidebar-accent-foreground)' : 'var(--sidebar-foreground)',
+    display: 'flex',
+    alignItems: 'center',
+    gap: { xs: 1.5, sm: 2 },
+    justifyContent: 'flex-start',
+    cursor: 'pointer',
+    transition: 'all 0.2s ease-in-out',
+    textDecoration: 'none',
+    fontSize: { xs: '0.9375rem', sm: '0.875rem' },
+    fontWeight: active ? 600 : 400,
+    // Enhanced mobile touch targets
+    ...(isMobile && {
+      touchAction: 'manipulation',
+      WebkitTapHighlightColor: 'transparent',
+      '&:active': {
+        transform: 'scale(0.98)',
+      },
+    }),
+    '&:hover': {
+      backgroundColor: 'var(--sidebar-accent)',
+      color: 'var(--sidebar-accent-foreground)',
+      borderColor: 'var(--sidebar-border)',
+    },
+    '&:active': {
+      backgroundColor: 'var(--sidebar-primary)',
+      color: 'var(--sidebar-primary-foreground)',
+    },
+  };
+
+  if (asChild) {
+    return (
+      <Box component="a" sx={buttonSx} onClick={onClick}>
+        {children}
+      </Box>
+    );
+  }
+
+  return (
+    <Button
+      variant="text"
+      sx={buttonSx}
+      onClick={onClick}
+    >
+      {children}
+    </Button>
+  );
+};
+
+// Main Sidebar Component
 export const Sidebar: React.FC = () => {
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
-  const isTablet = useMediaQuery(theme.breakpoints.between('md', 'lg'));
   
   const {
     selectedModel,
@@ -139,17 +363,10 @@ export const Sidebar: React.FC = () => {
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [imageValid, setImageValid] = useState<null | { valid: boolean; actual?: { w: number; h: number } }>(null);
-  const [expandedSections, setExpandedSections] = useState<Set<string>>(new Set(['model', 'upload']));
 
   const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
-    console.log('File upload triggered:', file);
     if (file) {
-      console.log('File details:', {
-        name: file.name,
-        type: file.type,
-        size: file.size
-      });
       if (file.type.startsWith('image/')) {
         handleImageUpload(file);
       } else {
@@ -164,15 +381,24 @@ export const Sidebar: React.FC = () => {
       setImageValid(null);
       return;
     }
-    const img = new Image();
+    const img = new window.Image();
     img.onload = () => {
       const req = selectedModel.requiredDimensions;
       const valid = img.width === req.width && img.height === req.height;
       setImageValid({ valid, actual: { w: img.width, h: img.height } });
+      
+      // Automatically remove image if dimensions don't match
+      if (!valid) {
+        handleClearTexture();
+        enqueueSnackbar(`Image removed: Required ${req.width}×${req.height}px, got ${img.width}×${img.height}px`, { 
+          variant: 'warning',
+          autoHideDuration: 4000
+        });
+      }
     };
     img.onerror = () => setImageValid(null);
     img.src = uploadedImage;
-  }, [uploadedImage, selectedModel]);
+  }, [uploadedImage, selectedModel, handleClearTexture]);
 
   const handleExport = () => {
     const canvas = document.querySelector('canvas');
@@ -183,6 +409,7 @@ export const Sidebar: React.FC = () => {
 
   const handleClearImage = () => {
     handleClearTexture();
+    setUploadedImage(null);
   };
 
   const handleGuestLogin = () => {
@@ -202,266 +429,379 @@ export const Sidebar: React.FC = () => {
     fileInputRef.current?.click();
   };
 
-  const toggleSection = (section: string) => {
-    const newExpanded = new Set(expandedSections);
-    if (newExpanded.has(section)) {
-      newExpanded.delete(section);
-    } else {
-      newExpanded.add(section);
-    }
-    setExpandedSections(newExpanded);
+  // Help and About dialog states
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [aboutOpen, setAboutOpen] = useState(false);
+
+  const handleHelpClick = () => {
+    setHelpOpen(true);
   };
 
-  const isSectionExpanded = (section: string) => expandedSections.has(section);
+  const handleAboutClick = () => {
+    setAboutOpen(true);
+  };
+
+  const handleCloseHelp = () => {
+    setHelpOpen(false);
+  };
+
+  const handleCloseAbout = () => {
+    setAboutOpen(false);
+  };
 
   return (
-    <>
-      <Paper
-        elevation={getCanvasElevation(isAdminAuthenticated, isUserAuthenticated)}
-        sx={{
-          width: { xs: '100%', lg: 320 },
-          height: { xs: '100%', lg: '100vh' },
-          overflow: 'auto',
-          backgroundColor: getCanvasBackground(isAdminAuthenticated, isUserAuthenticated),
-          p: { xs: 1.5, sm: 2, lg: getCanvasPadding(isAdminAuthenticated, isUserAuthenticated) },
-          borderRadius: 0,
-          borderTop: { xs: '1px solid', lg: 'none' },
-          borderColor: 'divider',
-          ...responsiveStyles.mobile.gestureArea,
-          ...responsiveStyles.mobile.safeArea,
-          ...responsiveStyles.mobile.sidebar,
-        }}
-      >
-        {/* Quick Start Header */}
-        <Card sx={{ 
-          mb: responsiveStyles.spacing.md,
-          ...responsiveStyles.components.card,
-          ...responsiveStyles.animations.fadeIn,
-          bgcolor: 'grey.50',
-          border: '1px solid',
-          borderColor: 'grey.200',
-        }}>
-          <CardContent sx={responsiveStyles.components.cardContent}>
-            <Typography 
-              variant="h6" 
-              fontWeight="600" 
-              gutterBottom
-              sx={{ ...responsiveStyles.components.typography.h6, mb: 1 }}
-            >
-              3D Texturing Studio
-            </Typography>
-            <Typography 
-              variant="body2" 
-              sx={{ 
-                color: 'grey.600', 
-                fontSize: '0.875rem',
-                lineHeight: 1.5,
-              }}
-            >
-              Transform your images into stunning 3D renders. Follow the steps below to get started.
-            </Typography>
-          </CardContent>
-        </Card>
-        
-        {/* Hidden file input */}
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept="image/*"
-          onChange={handleFileUpload}
-          style={{ display: 'none' }}
-        />
+    <SidebarContainer>
+      <SidebarHeader>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+          <Box
+            sx={{
+              width: 32,
+              height: 32,
+              borderRadius: 1,
+              backgroundColor: 'primary.main',
+              border: '1px solid',
+              borderColor: 'primary.dark',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              color: 'primary.contrastText',
+              fontSize: '1.25rem',
+              fontWeight: 600,
+            }}
+          >
+            3D
+          </Box>
+          <Typography variant="h6" fontWeight={600}>
+            3D Studio
+          </Typography>
+        </Box>
+      </SidebarHeader>
 
-        {/* Model Selection */}
-        <Card sx={{ 
-          mb: responsiveStyles.spacing.md,
-          ...responsiveStyles.components.card,
-          ...responsiveStyles.animations.slideUp,
-          border: '1px solid',
-          borderColor: selectedModel ? 'black' : 'grey.200',
-          bgcolor: selectedModel ? 'grey.50' : 'white',
-        }}>
-          <CardContent sx={responsiveStyles.components.cardContent}>
-            <Box 
-              sx={{ 
-                display: 'flex', 
-                alignItems: 'center', 
-                justifyContent: 'space-between',
-                cursor: 'pointer',
-                mb: 1.5,
-              }}
-              onClick={() => toggleSection('model')}
-            >
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+      <SidebarContent>
+        {/* Model Selection Section */}
+        <SidebarGroup>
+          <SidebarGroupLabel>Model</SidebarGroupLabel>
+          <SidebarGroupContent>
+            <FormControl fullWidth size="small" sx={{ mb: 2 }}>
+              <InputLabel>Choose Model</InputLabel>
+              <Select
+                value={selectedModel?.value || ''}
+                onChange={(e) => setSelectedModel(e.target.value)}
+                label="Choose Model"
+                sx={{
+                  // Enhanced mobile styling
+                  fontSize: { xs: '0.875rem', sm: '0.8125rem' },
+                  '& .MuiOutlinedInput-root': {
+                    border: '1px solid',
+                    borderColor: 'var(--sidebar-border)',
+                    minHeight: { xs: 48, sm: 40 }, // Larger touch target on mobile
+                    '&:hover': {
+                      borderColor: 'var(--sidebar-border)',
+                    },
+                    '&.Mui-focused': {
+                      borderColor: 'primary.main',
+                    },
+                  },
+                  '& .MuiSelect-select': {
+                    fontSize: { xs: '0.875rem', sm: '0.8125rem' },
+                    padding: { xs: '12px 14px', sm: '10px 12px' },
+                  },
+                }}
+              >
+                {selectableModels.map((model) => (
+                  <MenuItem key={model.id} value={model.value}>
+                    <Box display="flex" alignItems="center" gap={1}>
+                      <Typography variant="body2">
+                        {model.name}
+                      </Typography>
+                      {model.category && (
+                        <Chip 
+                          label={model.category} 
+                          size="small" 
+                          variant="outlined"
+                        />
+                      )}
+                    </Box>
+                  </MenuItem>
+                ))}
+              </Select>
+            </FormControl>
+            {selectedModel && (
+              <Box display="flex" alignItems="center" gap={0.75} flexWrap="wrap" mb={2}>
+                <Chip 
+                  size="small" 
+                  label={`${selectedModel.requiredDimensions.width}×${selectedModel.requiredDimensions.height}px`}
+                  sx={{ 
+                    bgcolor: 'black',
+                    color: 'white',
+                    borderColor: 'black',
+                    border: '1px solid',
+                  }}
+                />
+                {!isAdminAuthenticated && (
+                  <Chip 
+                    size="small" 
+                    label="Fixed camera" 
+                    variant="outlined"
+                    sx={{
+                      border: '1px solid',
+                      borderColor: 'var(--sidebar-border)',
+                    }}
+                  />
+                )}
+              </Box>
+            )}
+          </SidebarGroupContent>
+        </SidebarGroup>
+
+        {/* File Upload Section */}
+        <SidebarGroup>
+          <SidebarGroupLabel>Upload</SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              <SidebarMenuItem>
+                <SidebarMenuButton onClick={handleFileUploadClick}>
+                  <CloudUpload sx={{ fontSize: 20 }} />
+                  <span>Upload Image</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              {uploadedImage && (
+                <SidebarMenuItem>
+                  <SidebarMenuButton onClick={handleClearImage}>
+                    <Delete sx={{ fontSize: 20 }} />
+                    <span>Remove Image</span>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              )}
+            </SidebarMenu>
+            {isLoading && (
+              <Box sx={{ mt: 1 }}>
+                <Typography variant="caption" color="text.secondary">
+                  Processing image...
+                </Typography>
+              </Box>
+            )}
+            
+            {/* Image Preview */}
+            {uploadedImage && !isLoading && (
+              <Box sx={{ mt: 2 }}>
+                <Typography variant="caption" color="text.secondary" sx={{ mb: 1, display: 'block' }}>
+                  Preview:
+                </Typography>
                 <Box
                   sx={{
-                    width: 24,
-                    height: 24,
-                    borderRadius: '50%',
+                    width: '100%',
+                    height: { xs: 100, sm: 120 }, // Smaller on mobile
+                    borderRadius: 1,
+                    overflow: 'hidden',
+                    border: '2px solid',
+                    borderColor: 'var(--sidebar-border)',
+                    backgroundColor: 'var(--sidebar-accent)',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    bgcolor: selectedModel ? 'black' : 'grey.200',
-                    color: selectedModel ? 'white' : 'grey.600',
-                    fontSize: '0.75rem',
-                    fontWeight: '600',
+                    // Enhanced mobile styling
+                    ...responsiveStyles.mobile.gestureArea,
                   }}
                 >
-                  {selectedModel ? <CheckCircle sx={{ fontSize: 16 }} /> : '1'}
+                  <img
+                    src={uploadedImage}
+                    alt="Uploaded preview"
+                    style={{
+                      maxWidth: '100%',
+                      maxHeight: '100%',
+                      objectFit: 'contain',
+                    }}
+                  />
                 </Box>
-                <Typography 
-                  variant="h6" 
-                  fontWeight="600"
-                  sx={responsiveStyles.components.typography.h6}
-                >
-                  Model Selection
-                </Typography>
               </Box>
-              {isMobile && (
-                <IconButton size="small">
-                  {isSectionExpanded('model') ? <ExpandLess /> : <ExpandMore />}
-                </IconButton>
-              )}
-            </Box>
-            
-            <Box sx={{ 
-              display: { xs: isSectionExpanded('model') ? 'block' : 'none', md: 'block' },
-              ...responsiveStyles.animations.scaleIn,
-            }}>
-              <FormControl fullWidth size="small" sx={responsiveStyles.components.formControl}>
-                <InputLabel sx={responsiveStyles.components.typography.body2}>Choose Model</InputLabel>
-                <Select
-                  value={selectedModel?.value || ''}
-                  onChange={(e) => setSelectedModel(e.target.value)}
-                  label="Choose Model"
-                  sx={responsiveStyles.components.typography.body2}
-                >
-                  {selectableModels.map((model) => (
-                    <MenuItem key={model.id} value={model.value}>
-                      <Tooltip title={`Requires ${model.requiredDimensions.width}×${model.requiredDimensions.height}px`} placement="right" arrow>
-                        <Box display="flex" alignItems="center" gap={1}>
-                          <Typography 
-                            variant="body2"
-                            sx={responsiveStyles.components.typography.body2}
-                          >
-                            {model.name}
-                          </Typography>
-                          {model.category && (
-                            <Chip 
-                              label={model.category} 
-                              size="small" 
-                              variant="outlined"
-                              sx={responsiveStyles.components.chip}
-                            />
-                          )}
-                        </Box>
-                      </Tooltip>
-                    </MenuItem>
-                  ))}
-                </Select>
-              </FormControl>
-              {selectedModel && (
-                <Box mt={1.5} display="flex" alignItems="center" gap={0.75} flexWrap="wrap">
-                  <Tooltip title={`Required image size`} placement="top" arrow>
-                    <Chip 
-                      size="small" 
-                      label={`${selectedModel.requiredDimensions.width}×${selectedModel.requiredDimensions.height}px`}
-                      sx={{ 
-                        ...responsiveStyles.components.chip,
-                        bgcolor: 'black',
-                        color: 'white',
-                        borderColor: 'black',
-                      }}
-                    />
-                  </Tooltip>
-                  {!isAdminAuthenticated && (
-                    <Tooltip title="Users have a fixed camera angle" placement="top" arrow>
-                      <Chip 
-                        size="small" 
-                        label="Fixed camera" 
-                        variant="outlined"
-                        sx={responsiveStyles.components.chip}
-                      />
-                    </Tooltip>
-                  )}
-                  {isAdminAuthenticated && (
-                    <Tooltip title="Camera controls enabled" placement="top" arrow>
-                      <Chip 
-                        size="small" 
-                        label="Controls on" 
-                        color="success" 
-                        variant="outlined"
-                        sx={responsiveStyles.components.chip}
-                      />
-                    </Tooltip>
-                  )}
-                  {settings?.showValidationChipsForUsers !== false && imageValid && (
-                    imageValid.valid ? (
-                      <Tooltip title={`Image matches required size`} placement="top" arrow>
-                        <Chip 
-                          size="small" 
-                          label="Image OK" 
-                          color="success"
-                          sx={responsiveStyles.components.chip}
-                        />
-                      </Tooltip>
-                    ) : (
-                      <Tooltip title={`Current: ${imageValid.actual?.w}×${imageValid.actual?.h}px`} placement="top" arrow>
-                        <Chip 
-                          size="small" 
-                          label="Wrong size" 
-                          color="warning"
-                          sx={responsiveStyles.components.chip}
-                        />
-                      </Tooltip>
-                    )
-                  )}
-                </Box>
-              )}
-            </Box>
-          </CardContent>
-        </Card>
+            )}
+          </SidebarGroupContent>
+        </SidebarGroup>
 
-        {/* Render appropriate experience based on user type */}
-        {isAdminAuthenticated ? (
-          <AdminExperience
-            onFileUpload={handleFileUploadClick}
-            onExport={handleExport}
-            onClearImage={handleClearImage}
-            onOpenAdminPanel={openAdminPanel}
-            onLogout={handleLogout}
-            selectedModel={selectedModel}
-            texture={texture}
-            isUploading={isLoading}
-            showControls={showControls}
-            onToggleControls={setShowControls}
-            expandedSections={expandedSections}
-            onToggleSection={toggleSection}
-            isSectionExpanded={isSectionExpanded}
-          />
-        ) : (
-          <UserExperience
-            onFileUpload={handleFileUploadClick}
-            onExport={handleExport}
-            onClearImage={handleClearImage}
-            onAdminLogin={() => openAdminPanel()}
-            onUserLogin={() => { /* removed */ }}
-            onUserRegister={() => { /* removed */ }}
-            onLogout={handleLogout}
-            onGuestLogin={handleGuestLogin}
-            selectedModel={selectedModel}
-            texture={texture}
-            isUploading={isLoading}
-            showControls={showControls}
-            onToggleControls={setShowControls}
-            expandedSections={expandedSections}
-            onToggleSection={toggleSection}
-            isSectionExpanded={isSectionExpanded}
-          />
-        )}
-      </Paper>
+        <SidebarGroup>
+          <SidebarGroupLabel>Tools</SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              {isAdminAuthenticated && (
+                <SidebarMenuItem>
+                  <SidebarMenuButton onClick={openAdminPanel}>
+                    <AdminPanelSettings sx={{ fontSize: 20 }} />
+                    <span>Admin Panel</span>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              )}
+              <SidebarMenuItem>
+                <SidebarMenuButton onClick={handleExport}>
+                  <Download sx={{ fontSize: 20 }} />
+                  <span>Export</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+
+        <SidebarGroup>
+          <SidebarGroupLabel>Support</SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              <SidebarMenuItem>
+                <SidebarMenuButton onClick={handleHelpClick}>
+                  <Help sx={{ fontSize: 20 }} />
+                  <span>Help</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton onClick={handleAboutClick}>
+                  <Info sx={{ fontSize: 20 }} />
+                  <span>About</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+      </SidebarContent>
+
+      {/* Hidden file input */}
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/*"
+        onChange={handleFileUpload}
+        style={{ display: 'none' }}
+      />
 
       {isAdminPanelOpen && <AdminPanel />}
-    </>
+
+      {/* Help Dialog */}
+      <Dialog 
+        open={helpOpen} 
+        onClose={handleCloseHelp} 
+        maxWidth="sm" 
+        fullWidth
+        sx={{
+          // Enhanced mobile styling
+          '& .MuiDialog-paper': {
+            margin: { xs: 1, sm: 2 },
+            width: { xs: 'calc(100% - 16px)', sm: 'auto' },
+            maxWidth: { xs: '100%', sm: 600 },
+          },
+        }}
+      >
+        <DialogTitle sx={{ 
+          borderBottom: '1px solid', 
+          borderColor: 'var(--sidebar-border)',
+          fontSize: { xs: '1.125rem', sm: '1.25rem' },
+          p: { xs: 1.5, sm: 2 },
+        }}>
+          Help
+        </DialogTitle>
+        <DialogContent sx={{ 
+          border: '1px solid', 
+          borderColor: 'var(--sidebar-border)', 
+          borderRadius: 1, 
+          m: { xs: 0.5, sm: 1 },
+          p: { xs: 1.5, sm: 2 },
+          fontSize: { xs: '0.875rem', sm: '1rem' },
+        }}>
+          <Typography>
+            This is a 3D Studio application. Use the controls on the right to manipulate the 3D model.
+            You can upload images to use as textures or backgrounds.
+          </Typography>
+          <Typography sx={{ mt: 2 }}>
+            Key Features:
+            <ul>
+              <li>3D Model Selection</li>
+              <li>Image Upload and Texture/Background</li>
+              <li>Camera Controls</li>
+              <li>Lighting and Material Settings</li>
+              <li>Export Options</li>
+            </ul>
+          </Typography>
+        </DialogContent>
+        <DialogActions sx={{ 
+          borderTop: '1px solid', 
+          borderColor: 'var(--sidebar-border)', 
+          p: { xs: 1.5, sm: 2 },
+        }}>
+          <Button 
+            onClick={handleCloseHelp} 
+            color="primary" 
+            variant="outlined" 
+            sx={{ 
+              border: '1px solid', 
+              borderColor: 'primary.main',
+              minHeight: { xs: 40, sm: 36 },
+              fontSize: { xs: '0.875rem', sm: '0.8125rem' },
+            }}
+          >
+            Close
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* About Dialog */}
+      <Dialog 
+        open={aboutOpen} 
+        onClose={handleCloseAbout} 
+        maxWidth="sm" 
+        fullWidth
+        sx={{
+          // Enhanced mobile styling
+          '& .MuiDialog-paper': {
+            margin: { xs: 1, sm: 2 },
+            width: { xs: 'calc(100% - 16px)', sm: 'auto' },
+            maxWidth: { xs: '100%', sm: 600 },
+          },
+        }}
+      >
+        <DialogTitle sx={{ 
+          borderBottom: '1px solid', 
+          borderColor: 'var(--sidebar-border)',
+          fontSize: { xs: '1.125rem', sm: '1.25rem' },
+          p: { xs: 1.5, sm: 2 },
+        }}>
+          About
+        </DialogTitle>
+        <DialogContent sx={{ 
+          border: '1px solid', 
+          borderColor: 'var(--sidebar-border)', 
+          borderRadius: 1, 
+          m: { xs: 0.5, sm: 1 },
+          p: { xs: 1.5, sm: 2 },
+          fontSize: { xs: '0.875rem', sm: '1rem' },
+        }}>
+          <Typography variant="h6">3D Studio</Typography>
+          <Typography sx={{ mt: 1 }}>Version 1.0.0</Typography>
+          <Typography sx={{ mt: 2 }}>
+            This application is a web-based 3D modeling and rendering tool.
+            It allows users to select 3D models, upload images, and manipulate
+            them in a 3D space.
+          </Typography>
+          <Typography sx={{ mt: 2 }}>
+            Built with React, Three.js, and Material-UI.
+          </Typography>
+        </DialogContent>
+        <DialogActions sx={{ 
+          borderTop: '1px solid', 
+          borderColor: 'var(--sidebar-border)', 
+          p: { xs: 1.5, sm: 2 },
+        }}>
+          <Button 
+            onClick={handleCloseAbout} 
+            color="primary" 
+            variant="outlined" 
+            sx={{ 
+              border: '1px solid', 
+              borderColor: 'primary.main',
+              minHeight: { xs: 40, sm: 36 },
+              fontSize: { xs: '0.875rem', sm: '0.8125rem' },
+            }}
+          >
+            Close
+          </Button>
+        </DialogActions>
+      </Dialog>
+    </SidebarContainer>
   );
 }; 

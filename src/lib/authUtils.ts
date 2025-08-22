@@ -84,15 +84,7 @@ export const canUseCameraControls = (
   // Admins always have camera controls
   if (isAdminAuthenticated) return true;
 
-  // Users can now control camera for 4x3 Banner
-  if (selectedModel?.value === 'banner-4x3' && isUserAuthenticated) {
-    return true;
-  }
-
-  // Users can control camera only for specific models
-  return false;
-
-  // All other cases: no camera controls for users
+  // Users cannot control camera for any models - fixed camera angle for users
   return false;
 };
 

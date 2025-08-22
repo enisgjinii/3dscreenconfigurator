@@ -87,9 +87,11 @@ function ModelFromUrl({ url }: { url: string }) {
     } else if (url.includes('4 x 3 Banner.glb')) {
       // 4x3 Banner: Position higher for users vs admin
       if (isAdminAuthenticated) {
-        model.position.y += 0.6; // Admin: Move up by 0.6 units
+        model.position.y += 0.7; // Admin: Move up by 0.7 units (reduced from 0.8)
+        model.position.x -= 0.1; // Admin: Move slightly to the left (reduced from 0.2)
       } else {
-        model.position.y += 1.2; // User: Move up by 1.2 units
+        model.position.y += 1.3; // User: Move up by 1.3 units (reduced from 1.4)
+        model.position.x -= 0.1; // User: Move slightly to the left (reduced from 0.2)
       }
     } else if (url.includes('Pop-up Banner.glb')) {
       // Pop-up Banner: Move up and back
@@ -191,6 +193,38 @@ function ModelFromUrl({ url }: { url: string }) {
           child.material.forEach((m) => applyHighlight(m, isHighlighted));
         } else {
           applyHighlight(child.material, isHighlighted);
+        }
+
+        // Set ALL materials to white color, regardless of texture application
+        const setWhiteColor = (mat: any) => {
+          if (
+            mat instanceof THREE.MeshStandardMaterial ||
+            mat instanceof THREE.MeshBasicMaterial ||
+            mat instanceof THREE.MeshLambertMaterial ||
+            mat instanceof THREE.MeshPhongMaterial
+          ) {
+            // Set white color for all materials
+            if ('color' in mat) mat.color = new THREE.Color(0xffffff);
+            if ('transparent' in mat) mat.transparent = false;
+            if ('opacity' in mat) mat.opacity = 1;
+
+            // Set consistent material properties for MeshStandardMaterial
+            if (mat instanceof THREE.MeshStandardMaterial) {
+              mat.metalness = 0.0;
+              mat.roughness = 0.7;
+              mat.emissive = new THREE.Color(0x000000);
+              mat.emissiveIntensity = 0.0;
+              mat.envMapIntensity = 0.1;
+            }
+            mat.needsUpdate = true;
+          }
+        };
+
+        // Apply white color to all materials
+        if (Array.isArray(child.material)) {
+          child.material.forEach(setWhiteColor);
+        } else {
+          setWhiteColor(child.material);
         }
 
         if (texture && shouldApplyTexture) {

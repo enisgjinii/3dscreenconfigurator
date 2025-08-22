@@ -244,6 +244,8 @@ export const responsiveStyles = {
     gestureArea: {
       touchAction: 'manipulation',
       WebkitOverflowScrolling: 'touch',
+      WebkitTapHighlightColor: 'transparent',
+      userSelect: 'none',
     },
     sidebar: {
       maxHeight: { xs: '45vh', sm: '50vh', md: '55vh', lg: '100vh' },
@@ -263,6 +265,57 @@ export const responsiveStyles = {
           background: 'rgba(0,0,0,0.5)',
         },
       },
+    },
+    // Enhanced mobile components
+    button: {
+      minHeight: 48,
+      minWidth: 48,
+      fontSize: '0.875rem',
+      fontWeight: 500,
+      borderRadius: 1,
+      padding: '12px 16px',
+      touchAction: 'manipulation',
+      WebkitTapHighlightColor: 'transparent',
+      '&:active': {
+        transform: 'scale(0.98)',
+      },
+    },
+    input: {
+      minHeight: 48,
+      fontSize: '0.875rem',
+      padding: '12px 14px',
+      borderRadius: 1,
+      border: '1px solid',
+      borderColor: 'var(--sidebar-border)',
+      '&:focus': {
+        borderColor: 'primary.main',
+        outline: 'none',
+      },
+    },
+    card: {
+      borderRadius: 1,
+      border: '1px solid',
+      borderColor: 'var(--sidebar-border)',
+      padding: { xs: 1.5, sm: 2 },
+      marginBottom: 1,
+    },
+    // Mobile navigation
+    navigation: {
+      position: 'sticky',
+      top: 0,
+      zIndex: 10,
+      backgroundColor: 'var(--sidebar)',
+      borderBottom: '1px solid',
+      borderColor: 'var(--sidebar-border)',
+      padding: { xs: 1, sm: 1.5 },
+    },
+    // Mobile canvas
+    canvas: {
+      minHeight: { xs: '50vh', sm: '45vh' },
+      borderRadius: { xs: 0, sm: 1 },
+      overflow: 'hidden',
+      touchAction: 'manipulation',
+      WebkitOverflowScrolling: 'touch',
     },
   },
 
