@@ -220,47 +220,18 @@ function ModelFromUrl({ url }: { url: string }) {
               mat.map.needsUpdate = true;
 
               // Ensure full albedo and no accidental dimming
-              // Special color handling to reduce brightness for all models
-              if (isTable) {
-                if ('color' in mat) mat.color = new THREE.Color(0x999999); // Darker gray for table
-              } else if (is4x3Banner) {
-                if ('color' in mat) mat.color = new THREE.Color(0xaaaaaa); // Gray for 4x3 banner to reduce brightness
-              } else if (isPopUpBanner) {
-                if ('color' in mat) mat.color = new THREE.Color(0xaaaaaa); // Gray for pop-up banner to reduce brightness
-              } else {
-                if ('color' in mat) mat.color = new THREE.Color(0xcccccc); // Default gray for other models
-              }
+              // Set all models to white color by default
+              if ('color' in mat) mat.color = new THREE.Color(0xffffff); // White for all models
               if ('transparent' in mat) mat.transparent = false;
               if ('opacity' in mat) mat.opacity = 1;
 
               if (mat instanceof THREE.MeshStandardMaterial) {
-                // Special handling to reduce brightness for all models
-                if (isTable) {
-                  mat.metalness = 0.0; // no metallic properties
-                  mat.roughness = 0.9; // more matte to reduce shine and brightness
-                  mat.emissive = new THREE.Color(0x000000);
-                  mat.emissiveIntensity = 0.0;
-                  mat.envMapIntensity = 0.05; // further reduced environment reflection
-                } else if (is4x3Banner) {
-                  mat.metalness = 0.0; // no metallic properties for banner
-                  mat.roughness = 0.7; // matte to reduce brightness
-                  mat.emissive = new THREE.Color(0x000000);
-                  mat.emissiveIntensity = 0.0;
-                  mat.envMapIntensity = 0.1; // reduced environment reflection
-                } else if (isPopUpBanner) {
-                  mat.metalness = 0.0; // no metallic properties for banner
-                  mat.roughness = 0.7; // matte to reduce brightness
-                  mat.emissive = new THREE.Color(0x000000);
-                  mat.emissiveIntensity = 0.0;
-                  mat.envMapIntensity = 0.1; // reduced environment reflection
-                } else {
-                  mat.metalness = 0.0; // no metallic properties
-                  mat.roughness = 0.7; // matte to reduce brightness
-                  mat.emissive = new THREE.Color(0x000000);
-                  mat.emissiveIntensity = 0.0;
-                  mat.envMapIntensity = 0.1; // reduced environment reflection
-                }
-                  
+                // Set all models to white with consistent material properties
+                mat.metalness = 0.0; // no metallic properties
+                mat.roughness = 0.7; // matte finish
+                mat.emissive = new THREE.Color(0x000000);
+                mat.emissiveIntensity = 0.0;
+                mat.envMapIntensity = 0.1; // reduced environment reflection
               }
               mat.needsUpdate = true;
               appliedCount += 1;
@@ -321,29 +292,12 @@ function ModelFromUrl({ url }: { url: string }) {
               mat.map = texture;
               mat.map.flipY = false;
 
-              // Apply brightness-reducing material properties in fallback too
+              // Apply white color to all models in fallback too
               if (mat instanceof THREE.MeshStandardMaterial) {
-                if (isTable) {
-                  mat.metalness = 0.0;
-                  mat.roughness = 0.9;
-                  mat.envMapIntensity = 0.05;
-                  mat.color = new THREE.Color(0x999999);
-                } else if (is4x3Banner) {
-                  mat.metalness = 0.0;
-                  mat.roughness = 0.7;
-                  mat.envMapIntensity = 0.1;
-                  mat.color = new THREE.Color(0xaaaaaa);
-                } else if (isPopUpBanner) {
-                  mat.metalness = 0.0;
-                  mat.roughness = 0.7;
-                  mat.envMapIntensity = 0.1;
-                  mat.color = new THREE.Color(0xaaaaaa);
-                } else {
-                  mat.metalness = 0.0;
-                  mat.roughness = 0.7;
-                  mat.envMapIntensity = 0.1;
-                  mat.color = new THREE.Color(0xcccccc);
-                }
+                mat.metalness = 0.0;
+                mat.roughness = 0.7;
+                mat.envMapIntensity = 0.1;
+                mat.color = new THREE.Color(0xffffff); // White for all models
               }
 
               mat.map.needsUpdate = true;
@@ -372,7 +326,7 @@ function ModelFromUrl({ url }: { url: string }) {
     return (
       <mesh>
         <boxGeometry args={[1, 1, 1]} />
-        <meshStandardMaterial color="orange" />
+        <meshStandardMaterial color="white" />
       </mesh>
     );
   }
@@ -382,7 +336,7 @@ function ModelFromUrl({ url }: { url: string }) {
   ) : (
     <mesh>
       <boxGeometry args={[1, 1, 1]} />
-      <meshStandardMaterial color="orange" />
+      <meshStandardMaterial color="white" />
     </mesh>
   );
 }
@@ -465,7 +419,7 @@ export function ScreenModel() {
     return (
       <mesh>
         <boxGeometry args={[1, 1, 1]} />
-        <meshStandardMaterial color="purple" />
+        <meshStandardMaterial color="white" />
       </mesh>
     );
   }
@@ -475,7 +429,7 @@ export function ScreenModel() {
     return (
       <mesh>
         <boxGeometry args={[1, 1, 1]} />
-        <meshStandardMaterial map={texture} />
+        <meshStandardMaterial map={texture} color="white" />
       </mesh>
     );
   }
@@ -487,7 +441,7 @@ export function ScreenModel() {
       return (
         <mesh>
           <boxGeometry args={[1, 1, 1]} />
-          <meshStandardMaterial color="yellow" />
+          <meshStandardMaterial color="white" />
         </mesh>
       );
     }

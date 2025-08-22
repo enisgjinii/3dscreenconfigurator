@@ -9,6 +9,9 @@ import {
   IconButton,
   useTheme,
   useMediaQuery,
+  LinearProgress,
+  Chip,
+  Divider,
 } from '@mui/material';
 import {
   Download,
@@ -17,6 +20,10 @@ import {
   Logout,
   ExpandMore,
   ExpandLess,
+  CheckCircle,
+  Warning,
+  Info,
+  PlayArrow,
 } from '@mui/icons-material';
 import { useAdminStore } from '@/store/adminStore';
 import { GuideModal } from './GuideModal';
@@ -30,8 +37,8 @@ interface UserExperienceProps {
   onExport: () => void;
   onClearImage: () => void;
   onAdminLogin: () => void;
-  onUserLogin: () => void; // unused
-  onUserRegister: () => void; // removed
+  onUserLogin: () => void;
+  onUserRegister: () => void;
   onLogout: () => void;
   onGuestLogin: () => void;
   selectedModel: any;
@@ -72,13 +79,82 @@ export const UserExperience: React.FC<UserExperienceProps> = ({
 
   const [showGuide, setShowGuide] = React.useState(false);
 
+  // Determine workflow status
+  const hasModel = !!selectedModel;
+  const hasImage = !!texture;
+  const canGenerate = hasModel && hasImage && !isUploading;
+  const workflowStep = hasModel ? (hasImage ? 3 : 2) : 1;
+
   return (
     <>
+      {/* Workflow Progress Indicator */}
+      <Card sx={{ 
+        ...responsiveStyles.components.card,
+        ...responsiveStyles.animations.fadeIn,
+        bgcolor: 'grey.50',
+        border: '1px solid',
+        borderColor: 'grey.200',
+      }}>
+        <CardContent sx={{ ...responsiveStyles.components.cardContent, pb: 0.75 }}>
+          <Typography 
+            variant="h6" 
+            fontWeight="600"
+            sx={{ ...responsiveStyles.components.typography.h6, mb: 0.75 }}
+          >
+            Quick Setup
+          </Typography>
+          
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mb: 1.5 }}>
+            {[1, 2, 3].map((step) => (
+              <React.Fragment key={step}>
+                <Box
+                  sx={{
+                    width: 28,
+                    height: 28,
+                    borderRadius: '50%',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    bgcolor: step <= workflowStep ? 'black' : 'grey.200',
+                    color: step <= workflowStep ? 'white' : 'grey.600',
+                    fontWeight: '600',
+                    fontSize: '0.8125rem',
+                    transition: 'all 0.2s ease',
+                    border: step <= workflowStep ? 'none' : '1px solid',
+                    borderColor: 'grey.300',
+                  }}
+                >
+                  {step < workflowStep ? <CheckCircle sx={{ fontSize: 16 }} /> : step}
+                </Box>
+                {step < 3 && (
+                  <Box
+                    sx={{
+                      flex: 1,
+                      height: 1,
+                      bgcolor: step < workflowStep ? 'black' : 'grey.200',
+                      transition: 'all 0.2s ease',
+                    }}
+                  />
+                )}
+              </React.Fragment>
+            ))}
+          </Box>
+          
+          <Typography variant="body2" sx={{ color: 'grey.600', fontSize: '0.8125rem' }}>
+            {workflowStep === 1 && 'Select a model to get started'}
+            {workflowStep === 2 && 'Upload an image to continue'}
+            {workflowStep === 3 && 'Ready to generate your render!'}
+          </Typography>
+        </CardContent>
+      </Card>
+
       {/* Image Upload Section */}
       <Card sx={{ 
-        mb: responsiveStyles.spacing.md,
         ...responsiveStyles.components.card,
         ...responsiveStyles.animations.slideUp,
+        border: '1px solid',
+        borderColor: hasImage ? 'black' : 'grey.200',
+        bgcolor: hasImage ? 'grey.50' : 'white',
       }}>
         <CardContent sx={responsiveStyles.components.cardContent}>
           <Box 
@@ -91,13 +167,31 @@ export const UserExperience: React.FC<UserExperienceProps> = ({
             }}
             onClick={() => onToggleSection('upload')}
           >
-            <Typography 
-              variant="h6" 
-              fontWeight="bold"
-              sx={responsiveStyles.components.typography.h6}
-            >
-              Upload Image
-            </Typography>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+              <Box
+                sx={{
+                  width: 20,
+                  height: 20,
+                  borderRadius: '50%',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  bgcolor: hasImage ? 'black' : 'grey.200',
+                  color: hasImage ? 'white' : 'grey.600',
+                  fontSize: '0.6875rem',
+                  fontWeight: '600',
+                }}
+              >
+                {hasImage ? <CheckCircle sx={{ fontSize: 14 }} /> : '2'}
+              </Box>
+              <Typography 
+                variant="h6" 
+                fontWeight="600"
+                sx={responsiveStyles.components.typography.h6}
+              >
+                Upload Image
+              </Typography>
+            </Box>
             {isMobile && (
               <IconButton size="small">
                 {isSectionExpanded('upload') ? <ExpandLess /> : <ExpandMore />}
@@ -109,57 +203,93 @@ export const UserExperience: React.FC<UserExperienceProps> = ({
             display: { xs: isSectionExpanded('upload') ? 'block' : 'none', md: 'block' },
             ...responsiveStyles.animations.scaleIn,
           }}>
+            {isUploading && (
+              <Box sx={{ mb: 1.5 }}>
+                <LinearProgress 
+                  sx={{ 
+                    height: 2, 
+                    bgcolor: 'grey.200',
+                    '& .MuiLinearProgress-bar': {
+                      bgcolor: 'black',
+                    }
+                  }} 
+                />
+                <Typography variant="caption" sx={{ mt: 0.5, display: 'block', textAlign: 'center', color: 'grey.600' }}>
+                  Processing image...
+                </Typography>
+              </Box>
+            )}
+            
             <Button
               fullWidth
-              variant="contained"
+              variant={hasImage ? "outlined" : "contained"}
               size="medium"
               startIcon={<CloudUpload />}
               onClick={onFileUpload}
               disabled={isUploading}
               sx={{ 
-                mb: 1.5,
                 ...responsiveStyles.components.button,
+                bgcolor: hasImage ? 'transparent' : 'black',
+                borderColor: hasImage ? 'black' : 'transparent',
+                color: hasImage ? 'black' : 'white',
+                '&:hover': {
+                  bgcolor: hasImage ? 'grey.50' : 'grey.800',
+                  borderColor: hasImage ? 'black' : 'transparent',
+                },
               }}
             >
-              {texture ? 'Change Image' : 'Upload Image'}
+              {hasImage ? 'Change Image' : 'Upload Image'}
             </Button>
             
-            {texture && (
+            {hasImage && (
               <Alert 
                 severity="success" 
+                icon={<CheckCircle />}
                 sx={{ 
-                  mb: 1.5,
                   ...responsiveStyles.components.alert,
+                  borderRadius: 0.75,
+                  bgcolor: 'grey.50',
+                  border: '1px solid',
+                  borderColor: 'grey.200',
+                  '& .MuiAlert-icon': {
+                    color: 'black',
+                  },
                 }}
               >
-                File loaded successfully
+                <Typography variant="body2" fontWeight="500">
+                  Image uploaded successfully
+                </Typography>
               </Alert>
             )}
             
-            {texture && (
+            {hasImage && (
               <Button
                 fullWidth
-                variant="outlined"
+                variant="text"
                 size="small"
-                startIcon={<Download />}
                 onClick={onClearImage}
                 sx={{ 
                   ...responsiveStyles.components.button,
-                  minHeight: { xs: 40, sm: 44 },
+                  color: 'grey.600',
+                  '&:hover': {
+                    bgcolor: 'grey.100',
+                  },
                 }}
               >
-                Clear File
+                Remove Image
               </Button>
             )}
           </Box>
         </CardContent>
       </Card>
 
-      {/* Generate Render Button - For all users */}
+      {/* Generate Render Button */}
       <Card sx={{ 
-        mb: responsiveStyles.spacing.md,
         ...responsiveStyles.components.card,
         ...responsiveStyles.animations.slideUp,
+        border: '1px solid',
+        borderColor: canGenerate ? 'black' : 'grey.200',
+        bgcolor: canGenerate ? 'black' : 'white',
       }}>
         <CardContent sx={responsiveStyles.components.cardContent}>
           <Box 
@@ -172,15 +302,36 @@ export const UserExperience: React.FC<UserExperienceProps> = ({
             }}
             onClick={() => onToggleSection('generate')}
           >
-            <Typography 
-              variant="h6" 
-              fontWeight="bold"
-              sx={responsiveStyles.components.typography.h6}
-            >
-              Generate Render
-            </Typography>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+              <Box
+                sx={{
+                  width: 20,
+                  height: 20,
+                  borderRadius: '50%',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  bgcolor: canGenerate ? 'white' : 'grey.200',
+                  color: canGenerate ? 'black' : 'grey.600',
+                  fontSize: '0.6875rem',
+                  fontWeight: '600',
+                }}
+              >
+                {canGenerate ? <PlayArrow sx={{ fontSize: 14 }} /> : '3'}
+              </Box>
+              <Typography 
+                variant="h6" 
+                fontWeight="600"
+                sx={{ 
+                  ...responsiveStyles.components.typography.h6,
+                  color: canGenerate ? 'white' : 'text.primary',
+                }}
+              >
+                Generate Render
+              </Typography>
+            </Box>
             {isMobile && (
-              <IconButton size="small">
+              <IconButton size="small" sx={{ color: canGenerate ? 'white' : 'inherit' }}>
                 {isSectionExpanded('generate') ? <ExpandLess /> : <ExpandMore />}
               </IconButton>
             )}
@@ -194,46 +345,67 @@ export const UserExperience: React.FC<UserExperienceProps> = ({
               fullWidth
               variant="contained"
               size="large"
-              color="success"
               startIcon={<Download />}
               onClick={onExport}
-              disabled={!selectedModel || !texture || isUploading}
+              disabled={!canGenerate}
               sx={{ 
-                py: { xs: 1.5, sm: 2 },
-                fontSize: { xs: '1rem', sm: '1.125rem' },
-                fontWeight: 'bold',
-                minHeight: { xs: 52, sm: 56, md: 60 },
                 ...responsiveStyles.components.button,
+                bgcolor: canGenerate ? 'white' : 'grey.200',
+                color: canGenerate ? 'black' : 'grey.500',
                 '&:hover': {
-                  transform: 'translateY(-2px)',
-                  boxShadow: '0 6px 20px rgba(0,0,0,0.2)',
+                  bgcolor: canGenerate ? 'grey.100' : 'grey.200',
+                  transform: canGenerate ? 'translateY(-1px)' : 'none',
+                  boxShadow: canGenerate ? '0 4px 12px rgba(0,0,0,0.15)' : 'none',
                 },
+                '&:disabled': {
+                  bgcolor: 'grey.200',
+                  color: 'grey.500',
+                },
+                py: { xs: 1.5, sm: 2 },
               }}
             >
-              Generate Render
+              {canGenerate ? 'Generate Render' : 'Complete Setup First'}
             </Button>
             
-            {!selectedModel && (
+            {!hasModel && (
               <Alert 
                 severity="info" 
+                icon={<Info />}
                 sx={{ 
-                  mt: 1.5,
                   ...responsiveStyles.components.alert,
+                  borderRadius: 0.75,
+                  bgcolor: 'grey.50',
+                  border: '1px solid',
+                  borderColor: 'grey.200',
+                  '& .MuiAlert-icon': {
+                    color: 'black',
+                  },
                 }}
               >
-                Please select a model first
+                <Typography variant="body2">
+                  Please select a model first
+                </Typography>
               </Alert>
             )}
             
-            {!texture && selectedModel && (
+            {!hasImage && hasModel && (
               <Alert 
-                severity="info" 
+                severity="warning" 
+                icon={<Warning />}
                 sx={{ 
-                  mt: 1.5,
                   ...responsiveStyles.components.alert,
+                  borderRadius: 0.75,
+                  bgcolor: 'grey.50',
+                  border: '1px solid',
+                  borderColor: 'grey.200',
+                  '& .MuiAlert-icon': {
+                    color: 'black',
+                  },
                 }}
               >
-                Please upload an image
+                <Typography variant="body2">
+                  Please upload an image to continue
+                </Typography>
               </Alert>
             )}
           </Box>
@@ -242,9 +414,10 @@ export const UserExperience: React.FC<UserExperienceProps> = ({
 
       {/* Help Section */}
       <Card sx={{ 
-        mb: responsiveStyles.spacing.md,
         ...responsiveStyles.components.card,
         ...responsiveStyles.animations.slideUp,
+        border: '1px solid',
+        borderColor: 'grey.200',
       }}>
         <CardContent sx={responsiveStyles.components.cardContent}>
           <Box 
@@ -257,13 +430,31 @@ export const UserExperience: React.FC<UserExperienceProps> = ({
             }}
             onClick={() => onToggleSection('help')}
           >
-            <Typography 
-              variant="h6" 
-              fontWeight="bold"
-              sx={responsiveStyles.components.typography.h6}
-            >
-              Help & Support
-            </Typography>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+              <Box
+                sx={{
+                  width: 20,
+                  height: 20,
+                  borderRadius: '50%',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  bgcolor: 'black',
+                  color: 'white',
+                  fontSize: '0.6875rem',
+                  fontWeight: '600',
+                }}
+              >
+                <Help sx={{ fontSize: 14 }} />
+              </Box>
+              <Typography 
+                variant="h6" 
+                fontWeight="600"
+                sx={responsiveStyles.components.typography.h6}
+              >
+                Help & Support
+              </Typography>
+            </Box>
             {isMobile && (
               <IconButton size="small">
                 {isSectionExpanded('help') ? <ExpandLess /> : <ExpandMore />}
@@ -281,13 +472,44 @@ export const UserExperience: React.FC<UserExperienceProps> = ({
               size="medium"
               startIcon={<Help />}
               onClick={() => setShowGuide(true)}
-              color="info"
               sx={{
                 ...responsiveStyles.components.button,
+                borderColor: 'black',
+                color: 'black',
+                '&:hover': {
+                  bgcolor: 'grey.50',
+                  borderColor: 'black',
+                },
               }}
             >
               How to Use
             </Button>
+            
+            <Divider sx={{ my: 1.5 }} />
+            
+            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
+              <Typography variant="body2" color="text.secondary" sx={{ fontSize: '0.8125rem', fontWeight: '500' }}>
+                Quick Tips:
+              </Typography>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+                <Box sx={{ width: 3, height: 3, borderRadius: '50%', bgcolor: 'black' }} />
+                <Typography variant="caption" color="text.secondary">
+                  Use exact image dimensions for best results
+                </Typography>
+              </Box>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+                <Box sx={{ width: 3, height: 3, borderRadius: '50%', bgcolor: 'black' }} />
+                <Typography variant="caption" color="text.secondary">
+                  Supported formats: JPG, PNG, WebP
+                </Typography>
+              </Box>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+                <Box sx={{ width: 3, height: 3, borderRadius: '50%', bgcolor: 'black' }} />
+                <Typography variant="caption" color="text.secondary">
+                  Maximum file size: 10MB
+                </Typography>
+              </Box>
+            </Box>
           </Box>
         </CardContent>
       </Card>

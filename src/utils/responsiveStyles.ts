@@ -39,97 +39,131 @@ export const responsiveStyles = {
   // Component styles
   components: {
     card: {
-      mb: { xs: 1.5, sm: 2, md: 2.5 },
-      borderRadius: 0,
-      boxShadow: { xs: '0 2px 8px rgba(0,0,0,0.08)', sm: '0 4px 12px rgba(0,0,0,0.1)', md: '0 6px 20px rgba(0,0,0,0.12)' },
+      mb: { xs: 1, sm: 1.25, md: 1.5 },
+      borderRadius: { xs: 0.375, sm: 0.5, md: 0.75 },
+      boxShadow: { xs: '0 1px 2px rgba(0,0,0,0.05)', sm: '0 1px 4px rgba(0,0,0,0.08)', md: '0 2px 6px rgba(0,0,0,0.1)' },
       transition: 'all 0.2s ease-in-out',
+      border: '1px solid',
+      borderColor: 'grey.200',
       '&:hover': {
-        boxShadow: { xs: '0 4px 12px rgba(0,0,0,0.12)', sm: '0 6px 20px rgba(0,0,0,0.15)', md: '0 8px 25px rgba(0,0,0,0.18)' },
+        boxShadow: { xs: '0 2px 4px rgba(0,0,0,0.08)', sm: '0 3px 8px rgba(0,0,0,0.12)', md: '0 4px 12px rgba(0,0,0,0.15)' },
         transform: 'translateY(-1px)',
       },
     },
     cardContent: {
-      pb: { xs: 1.5, sm: 2 },
-      px: { xs: 1.5, sm: 2, md: 2.5 },
-      pt: { xs: 1.5, sm: 2 },
+      pb: { xs: 1, sm: 1.25 },
+      px: { xs: 1.25, sm: 1.5, md: 1.75 },
+      pt: { xs: 1, sm: 1.25 },
     },
     button: {
-      minHeight: { xs: 44, sm: 48, md: 52 },
-      fontSize: { xs: '0.875rem', sm: '0.9375rem', md: '1rem' },
-      borderRadius: 0,
+      minHeight: { xs: 36, sm: 40, md: 44 },
+      fontSize: { xs: '0.8125rem', sm: '0.875rem', md: '0.9375rem' },
+      borderRadius: { xs: 0.375, sm: 0.5, md: 0.75 },
       textTransform: 'none',
-      fontWeight: 600,
-      padding: { xs: '10px 16px', sm: '12px 20px', md: '14px 24px' },
+      fontWeight: 500,
+      padding: { xs: '8px 12px', sm: '10px 16px', md: '12px 20px' },
       transition: 'all 0.2s ease-in-out',
+      border: '1px solid',
+      borderColor: 'grey.200',
       '&:hover': {
         transform: 'translateY(-1px)',
-        boxShadow: '0 4px 12px rgba(0,0,0,0.15)',
+        boxShadow: '0 2px 6px rgba(0,0,0,0.1)',
       },
       '&:active': {
         transform: 'translateY(0)',
       },
+      '&:disabled': {
+        transform: 'none',
+        boxShadow: 'none',
+        borderColor: 'grey.200',
+      },
     },
     typography: {
-      h1: { fontSize: { xs: '1.75rem', sm: '2.25rem', md: '2.75rem', lg: '3rem' }, fontWeight: 700 },
-      h2: { fontSize: { xs: '1.5rem', sm: '1.75rem', md: '2.25rem', lg: '2.5rem' }, fontWeight: 600 },
-      h3: { fontSize: { xs: '1.25rem', sm: '1.5rem', md: '1.75rem', lg: '2rem' }, fontWeight: 600 },
-      h4: { fontSize: { xs: '1.125rem', sm: '1.25rem', md: '1.5rem', lg: '1.75rem' }, fontWeight: 500 },
-      h5: { fontSize: { xs: '1rem', sm: '1.125rem', md: '1.25rem', lg: '1.5rem' }, fontWeight: 500 },
-      h6: { fontSize: { xs: '0.875rem', sm: '1rem', md: '1.125rem', lg: '1.25rem' }, fontWeight: 500 },
-      body1: { fontSize: { xs: '0.9375rem', sm: '1rem', md: '1.0625rem' }, lineHeight: 1.6 },
-      body2: { fontSize: { xs: '0.8125rem', sm: '0.875rem', md: '0.9375rem' }, lineHeight: 1.5 },
-      caption: { fontSize: { xs: '0.6875rem', sm: '0.75rem', md: '0.8125rem' }, lineHeight: 1.4 },
-      subtitle1: { fontSize: { xs: '1rem', sm: '1.0625rem', md: '1.125rem' }, fontWeight: 500 },
-      subtitle2: { fontSize: { xs: '0.875rem', sm: '0.9375rem', md: '1rem' }, fontWeight: 500 },
+      h1: { fontSize: { xs: '1.5rem', sm: '2rem', md: '2.5rem', lg: '2.75rem' }, fontWeight: 700 },
+      h2: { fontSize: { xs: '1.25rem', sm: '1.5rem', md: '2rem', lg: '2.25rem' }, fontWeight: 600 },
+      h3: { fontSize: { xs: '1.125rem', sm: '1.25rem', md: '1.5rem', lg: '1.75rem' }, fontWeight: 600 },
+      h4: { fontSize: { xs: '1rem', sm: '1.125rem', md: '1.25rem', lg: '1.5rem' }, fontWeight: 500 },
+      h5: { fontSize: { xs: '0.875rem', sm: '1rem', md: '1.125rem', lg: '1.25rem' }, fontWeight: 500 },
+      h6: { fontSize: { xs: '0.8125rem', sm: '0.875rem', md: '1rem', lg: '1.125rem' }, fontWeight: 600 },
+      body1: { fontSize: { xs: '0.875rem', sm: '0.9375rem', md: '1rem' }, lineHeight: 1.5 },
+      body2: { fontSize: { xs: '0.75rem', sm: '0.8125rem', md: '0.875rem' }, lineHeight: 1.4 },
+      caption: { fontSize: { xs: '0.625rem', sm: '0.6875rem', md: '0.75rem' }, lineHeight: 1.3 },
+      subtitle1: { fontSize: { xs: '0.9375rem', sm: '1rem', md: '1.0625rem' }, fontWeight: 500 },
+      subtitle2: { fontSize: { xs: '0.8125rem', sm: '0.875rem', md: '0.9375rem' }, fontWeight: 500 },
     },
     chip: {
-      fontSize: { xs: '0.6875rem', sm: '0.75rem', md: '0.8125rem' },
-      height: { xs: 24, sm: 28, md: 32 },
-      borderRadius: 0,
-      padding: { xs: '4px 8px', sm: '6px 12px', md: '8px 16px' },
+      fontSize: { xs: '0.625rem', sm: '0.6875rem', md: '0.75rem' },
+      height: { xs: 20, sm: 24, md: 28 },
+      borderRadius: { xs: 0.25, sm: 0.375, md: 0.5 },
+      padding: { xs: '2px 6px', sm: '4px 8px', md: '6px 12px' },
       fontWeight: 500,
       transition: 'all 0.2s ease-in-out',
+      border: '1px solid',
+      borderColor: 'grey.200',
       '&:hover': {
-        transform: 'scale(1.05)',
+        transform: 'scale(1.02)',
       },
     },
     formControl: {
-      fontSize: { xs: '0.875rem', sm: '0.9375rem', md: '1rem' },
+      fontSize: { xs: '0.8125rem', sm: '0.875rem', md: '0.9375rem' },
       '& .MuiInputLabel-root': {
-        fontSize: { xs: '0.875rem', sm: '0.9375rem', md: '1rem' },
+        fontSize: { xs: '0.8125rem', sm: '0.875rem', md: '0.9375rem' },
+        fontWeight: 500,
+        color: 'grey.600',
       },
       '& .MuiSelect-select': {
-        fontSize: { xs: '0.875rem', sm: '0.9375rem', md: '1rem' },
-        padding: { xs: '12px 14px', sm: '14px 16px', md: '16px 18px' },
+        fontSize: { xs: '0.8125rem', sm: '0.875rem', md: '0.9375rem' },
+        padding: { xs: '10px 12px', sm: '12px 14px', md: '14px 16px' },
+        fontWeight: 500,
+      },
+      '& .MuiOutlinedInput-root': {
+        borderRadius: { xs: 0.375, sm: 0.5, md: 0.75 },
+        borderColor: 'grey.200',
+        '&:hover': {
+          borderColor: 'grey.300',
+        },
+        '&.Mui-focused': {
+          borderColor: 'black',
+        },
       },
     },
     alert: {
-      fontSize: { xs: '0.8125rem', sm: '0.875rem', md: '0.9375rem' },
-      borderRadius: 0,
-      padding: { xs: '12px 16px', sm: '16px 20px' },
+      fontSize: { xs: '0.75rem', sm: '0.8125rem', md: '0.875rem' },
+      borderRadius: { xs: 0.375, sm: 0.5, md: 0.75 },
+      padding: { xs: '8px 12px', sm: '12px 16px' },
+      border: '1px solid',
+      borderColor: 'grey.200',
+      '& .MuiAlert-icon': {
+        fontSize: { xs: '1rem', sm: '1.125rem', md: '1.25rem' },
+      },
     },
     slider: {
       '& .MuiSlider-thumb': {
-        width: { xs: 20, sm: 24, md: 28 },
-        height: { xs: 20, sm: 24, md: 28 },
-        marginTop: { xs: -10, sm: -12, md: -14 },
+        width: { xs: 16, sm: 20, md: 24 },
+        height: { xs: 16, sm: 20, md: 24 },
+        marginTop: { xs: -8, sm: -10, md: -12 },
+        border: '2px solid',
+        borderColor: 'white',
+        boxShadow: '0 1px 3px rgba(0,0,0,0.1)',
       },
       '& .MuiSlider-track': {
-        height: { xs: 4, sm: 6, md: 8 },
+        height: { xs: 3, sm: 4, md: 6 },
+        bgcolor: 'black',
       },
       '& .MuiSlider-rail': {
-        height: { xs: 4, sm: 6, md: 8 },
+        height: { xs: 3, sm: 4, md: 6 },
+        bgcolor: 'grey.200',
       },
     },
   },
 
   // Spacing utilities
   spacing: {
-    xs: { xs: 0.75, sm: 1, md: 1.25 },
-    sm: { xs: 1.25, sm: 1.5, md: 2 },
-    md: { xs: 2, sm: 2.5, md: 3 },
-    lg: { xs: 3, sm: 4, md: 5 },
-    xl: { xs: 4, sm: 5, md: 6 },
+    xs: { xs: 0.5, sm: 0.75, md: 1 },
+    sm: { xs: 0.75, sm: 1, md: 1.25 },
+    md: { xs: 1.25, sm: 1.5, md: 2 },
+    lg: { xs: 2, sm: 2.5, md: 3 },
+    xl: { xs: 2.5, sm: 3, md: 4 },
   },
 
   // Breakpoint-specific styles
@@ -191,8 +225,8 @@ export const responsiveStyles = {
   // Mobile-specific optimizations
   mobile: {
     touchTarget: {
-      minHeight: 44,
-      minWidth: 44,
+      minHeight: 48,
+      minWidth: 48,
       padding: '12px 16px',
     },
     safeArea: {
@@ -210,6 +244,25 @@ export const responsiveStyles = {
     gestureArea: {
       touchAction: 'manipulation',
       WebkitOverflowScrolling: 'touch',
+    },
+    sidebar: {
+      maxHeight: { xs: '45vh', sm: '50vh', md: '55vh', lg: '100vh' },
+      overflowY: 'auto',
+      scrollbarWidth: 'thin',
+      '&::-webkit-scrollbar': {
+        width: '6px',
+      },
+      '&::-webkit-scrollbar-track': {
+        background: 'rgba(0,0,0,0.1)',
+        borderRadius: '3px',
+      },
+      '&::-webkit-scrollbar-thumb': {
+        background: 'rgba(0,0,0,0.3)',
+        borderRadius: '3px',
+        '&:hover': {
+          background: 'rgba(0,0,0,0.5)',
+        },
+      },
     },
   },
 

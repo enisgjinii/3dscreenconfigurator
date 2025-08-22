@@ -229,6 +229,7 @@ export const Sidebar: React.FC = () => {
           borderColor: 'divider',
           ...responsiveStyles.mobile.gestureArea,
           ...responsiveStyles.mobile.safeArea,
+          ...responsiveStyles.mobile.sidebar,
         }}
       >
         {/* Quick Start Header */}
@@ -236,22 +237,28 @@ export const Sidebar: React.FC = () => {
           mb: responsiveStyles.spacing.md,
           ...responsiveStyles.components.card,
           ...responsiveStyles.animations.fadeIn,
+          bgcolor: 'grey.50',
+          border: '1px solid',
+          borderColor: 'grey.200',
         }}>
           <CardContent sx={responsiveStyles.components.cardContent}>
             <Typography 
               variant="h6" 
-              fontWeight="bold" 
+              fontWeight="600" 
               gutterBottom
-              sx={responsiveStyles.components.typography.h6}
+              sx={{ ...responsiveStyles.components.typography.h6, mb: 1 }}
             >
-              3D Texturing
+              3D Texturing Studio
             </Typography>
             <Typography 
               variant="body2" 
-              color="text.secondary"
-              sx={responsiveStyles.components.typography.body2}
+              sx={{ 
+                color: 'grey.600', 
+                fontSize: '0.875rem',
+                lineHeight: 1.5,
+              }}
             >
-              Choose a model, upload an image (exact size), then generate.
+              Transform your images into stunning 3D renders. Follow the steps below to get started.
             </Typography>
           </CardContent>
         </Card>
@@ -270,6 +277,9 @@ export const Sidebar: React.FC = () => {
           mb: responsiveStyles.spacing.md,
           ...responsiveStyles.components.card,
           ...responsiveStyles.animations.slideUp,
+          border: '1px solid',
+          borderColor: selectedModel ? 'black' : 'grey.200',
+          bgcolor: selectedModel ? 'grey.50' : 'white',
         }}>
           <CardContent sx={responsiveStyles.components.cardContent}>
             <Box 
@@ -278,17 +288,35 @@ export const Sidebar: React.FC = () => {
                 alignItems: 'center', 
                 justifyContent: 'space-between',
                 cursor: 'pointer',
-                mb: 1,
+                mb: 1.5,
               }}
               onClick={() => toggleSection('model')}
             >
-              <Typography 
-                variant="h6" 
-                fontWeight="bold"
-                sx={responsiveStyles.components.typography.h6}
-              >
-                Model Selection
-              </Typography>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                <Box
+                  sx={{
+                    width: 24,
+                    height: 24,
+                    borderRadius: '50%',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    bgcolor: selectedModel ? 'black' : 'grey.200',
+                    color: selectedModel ? 'white' : 'grey.600',
+                    fontSize: '0.75rem',
+                    fontWeight: '600',
+                  }}
+                >
+                  {selectedModel ? <CheckCircle sx={{ fontSize: 16 }} /> : '1'}
+                </Box>
+                <Typography 
+                  variant="h6" 
+                  fontWeight="600"
+                  sx={responsiveStyles.components.typography.h6}
+                >
+                  Model Selection
+                </Typography>
+              </Box>
               {isMobile && (
                 <IconButton size="small">
                   {isSectionExpanded('model') ? <ExpandLess /> : <ExpandMore />}
@@ -301,11 +329,11 @@ export const Sidebar: React.FC = () => {
               ...responsiveStyles.animations.scaleIn,
             }}>
               <FormControl fullWidth size="small" sx={responsiveStyles.components.formControl}>
-                <InputLabel sx={responsiveStyles.components.typography.body2}>Model</InputLabel>
+                <InputLabel sx={responsiveStyles.components.typography.body2}>Choose Model</InputLabel>
                 <Select
                   value={selectedModel?.value || ''}
                   onChange={(e) => setSelectedModel(e.target.value)}
-                  label="Model"
+                  label="Choose Model"
                   sx={responsiveStyles.components.typography.body2}
                 >
                   {selectableModels.map((model) => (
@@ -338,7 +366,12 @@ export const Sidebar: React.FC = () => {
                     <Chip 
                       size="small" 
                       label={`${selectedModel.requiredDimensions.width}×${selectedModel.requiredDimensions.height}px`}
-                      sx={responsiveStyles.components.chip}
+                      sx={{ 
+                        ...responsiveStyles.components.chip,
+                        bgcolor: 'black',
+                        color: 'white',
+                        borderColor: 'black',
+                      }}
                     />
                   </Tooltip>
                   {!isAdminAuthenticated && (
