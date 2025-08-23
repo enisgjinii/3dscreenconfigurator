@@ -451,7 +451,7 @@ function AppContent() {
   };
 
   const lighting = getLightingSetup();
-  const BRIGHTNESS_BOOST = 1.0;
+  const BRIGHTNESS_BOOST = 0.5;
   const AMBIENT_SCALE = 0.30; // keep ambient low to avoid wash-out
 
   return (

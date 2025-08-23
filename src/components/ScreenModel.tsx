@@ -201,16 +201,26 @@ function ModelFromUrl({ url }: { url: string }) {
           applyHighlight(child.material, isHighlighted);
         }
 
-        // Set ALL materials to white color, regardless of texture application
-        const setWhiteColor = (mat: any) => {
+        // Set material colors based on model type and user/admin status
+        const setMaterialColor = (mat: any) => {
           if (
             mat instanceof THREE.MeshStandardMaterial ||
             mat instanceof THREE.MeshBasicMaterial ||
             mat instanceof THREE.MeshLambertMaterial ||
             mat instanceof THREE.MeshPhongMaterial
           ) {
-            // Set white color for all materials
-            if ('color' in mat) mat.color = new THREE.Color(0xffffff);
+            // Determine color based on model type and mesh
+            let materialColor = 0xffffff; // Default white
+            
+            if (isTable) {
+              // For table model: make non-texture meshes black for users
+              if (!isAdminAuthenticated && !isCube002) {
+                materialColor = 0x000000; // Black for non-texture meshes (users only)
+              }
+            }
+            
+            // Set the determined color
+            if ('color' in mat) mat.color = new THREE.Color(materialColor);
             if ('transparent' in mat) mat.transparent = false;
             if ('opacity' in mat) mat.opacity = 1;
 
@@ -226,11 +236,11 @@ function ModelFromUrl({ url }: { url: string }) {
           }
         };
 
-        // Apply white color to all materials
+        // Apply color to all materials
         if (Array.isArray(child.material)) {
-          child.material.forEach(setWhiteColor);
+          child.material.forEach(setMaterialColor);
         } else {
-          setWhiteColor(child.material);
+          setMaterialColor(child.material);
         }
 
         if (texture && shouldApplyTexture) {
@@ -260,8 +270,12 @@ function ModelFromUrl({ url }: { url: string }) {
               mat.map.needsUpdate = true;
 
               // Ensure full albedo and no accidental dimming
-              // Set all models to white color by default
-              if ('color' in mat) mat.color = new THREE.Color(0xffffff); // White for all models
+              // Set appropriate color based on model type and user status
+              let materialColor = 0xffffff; // Default white
+              if (isTable && !isAdminAuthenticated && child.name !== 'Cube002' && child.name !== 'Cube.002') {
+                materialColor = 0x000000; // Black for non-texture table meshes (users only)
+              }
+              if ('color' in mat) mat.color = new THREE.Color(materialColor);
               if ('transparent' in mat) mat.transparent = false;
               if ('opacity' in mat) mat.opacity = 1;
 
@@ -332,12 +346,18 @@ function ModelFromUrl({ url }: { url: string }) {
               mat.map = texture;
               mat.map.flipY = false;
 
-              // Apply white color to all models in fallback too
+              // Apply appropriate color based on model type and user status
               if (mat instanceof THREE.MeshStandardMaterial) {
                 mat.metalness = 0.0;
                 mat.roughness = 0.7;
                 mat.envMapIntensity = 0.1;
-                mat.color = new THREE.Color(0xffffff); // White for all models
+                
+                // Determine color for fallback application
+                let materialColor = 0xffffff; // Default white
+                if (isTable && !isAdminAuthenticated && child.name !== 'Cube002' && child.name !== 'Cube.002') {
+                  materialColor = 0x000000; // Black for non-texture table meshes (users only)
+                }
+                mat.color = new THREE.Color(materialColor);
               }
 
               mat.map.needsUpdate = true;
