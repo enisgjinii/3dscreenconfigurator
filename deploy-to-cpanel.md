@@ -2,8 +2,8 @@
 
 ## Files to Upload
 
-### Option 1: Root Domain Deployment
-Upload all contents from the `dist` folder directly to your `public_html` directory:
+### Subdirectory Deployment (Recommended)
+Create a folder named `3d` in your `public_html` directory and upload all contents from the `dist` folder there:
 - index.html
 - assets/ (folder)
 - models/ (folder)
@@ -12,28 +12,29 @@ Upload all contents from the `dist` folder directly to your `public_html` direct
 - manifest.json
 - robots.txt
 
-### Option 2: Subdirectory Deployment
-Create a folder in `public_html` (e.g., `app`) and upload all `dist` contents there.
+### Root Domain Deployment (Alternative)
+If you want the app at your root domain, you'll need to modify the vite.config.ts to use `base: '/'` instead of `base: '/3d/'` and rebuild.
 
 ## Required .htaccess File
-Upload the `.htaccess` file to your `public_html` directory (or subdirectory if using Option 2).
+Upload the `.htaccess` file to your `public_html` directory.
 
 ## File Structure After Upload
 ```
 public_html/
 ├── .htaccess
-├── index.html
-├── assets/
-│   ├── index-*.css
-│   ├── index-*.js
-│   └── vendor-*.js
-├── models/
-│   ├── 4 x 3 Banner.glb
-│   ├── Pop-up Banner.glb
-│   └── Table.glb
-├── favicon.ico
-├── manifest.json
-└── robots.txt
+└── 3d/
+    ├── index.html
+    ├── assets/
+    │   ├── index-*.css
+    │   ├── index-*.js
+    │   └── vendor-*.js
+    ├── models/
+    │   ├── 4 x 3 Banner.glb
+    │   ├── Pop-up Banner.glb
+    │   └── Table.glb
+    ├── favicon.ico
+    ├── manifest.json
+    └── robots.txt
 ```
 
 ## Important Notes
@@ -44,6 +45,6 @@ public_html/
 
 ## Testing
 After upload, test these URLs:
-- Main app: yourdomain.com
-- Admin access: yourdomain.com?admin=1
-- Direct admin: yourdomain.com/admin
+- Main app: yourdomain.com/3d/
+- Admin access: yourdomain.com/3d/?admin=1
+- Direct admin: yourdomain.com/3d/admin
