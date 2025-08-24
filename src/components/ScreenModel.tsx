@@ -163,13 +163,14 @@ function ModelFromUrl({ url }: { url: string }) {
         // Special handling for different models
         const isPlane001 = child.name === 'Plane001' || child.name === 'Plane.001';
         const isMaterial001 = child.name === 'Material001' || child.name === 'Material.001';
-                  const isCube002 = child.name === 'Cube002' || child.name === 'Cube.002';
-          const isCube003 = child.name === 'Cube003' || child.name === 'Cube.003';
+        const isCube002 = child.name === 'Cube002' || child.name === 'Cube.002';
+        const isCube003 = child.name === 'Cube003' || child.name === 'Cube.003';
+        const isCurvedPlane = child.name === 'Curved_Plane';
         
         let shouldApplyTexture = !isExcludedByName;
         
-        if (is4x3Banner && isPlane001) {
-          shouldApplyTexture = true; // 4x3 Banner: apply to Plane.001
+        if (is4x3Banner && isCurvedPlane) {
+          shouldApplyTexture = true; // 4x3 Banner: apply to Curved_Plane
         } else if (isPopUpBanner) {
           shouldApplyTexture = isCube003; // Pop-up Banner: apply only to Cube003
         } else if (isTable) {
@@ -178,7 +179,7 @@ function ModelFromUrl({ url }: { url: string }) {
         
         // Debug logging for model meshes
         if (is4x3Banner) {
-          console.log(`4x3 Banner Mesh: ${child.name}, shouldApplyTexture: ${shouldApplyTexture}, isPlane001: ${isPlane001}`);
+          console.log(`4x3 Banner Mesh: ${child.name}, shouldApplyTexture: ${shouldApplyTexture}, isCurvedPlane: ${isCurvedPlane}`);
         }
         if (isPopUpBanner) {
           console.log(`Pop-up Banner Mesh: ${child.name}, shouldApplyTexture: ${shouldApplyTexture}, isMaterial001: ${isMaterial001}`);
@@ -232,6 +233,15 @@ function ModelFromUrl({ url }: { url: string }) {
               mat.emissiveIntensity = 0.0;
               mat.envMapIntensity = 0.1;
             }
+            
+            // Remove any existing texture maps to clear default textures
+            if ('map' in mat) mat.map = null;
+            if ('normalMap' in mat) mat.normalMap = null;
+            if ('roughnessMap' in mat) mat.roughnessMap = null;
+            if ('metalnessMap' in mat) mat.metalnessMap = null;
+            if ('emissiveMap' in mat) mat.emissiveMap = null;
+            if ('aoMap' in mat) mat.aoMap = null;
+            
             mat.needsUpdate = true;
           }
         };
@@ -259,6 +269,15 @@ function ModelFromUrl({ url }: { url: string }) {
               mat instanceof THREE.MeshLambertMaterial ||
               mat instanceof THREE.MeshPhongMaterial
             ) {
+              // Clear any existing texture maps first
+              if ('map' in mat) mat.map = null;
+              if ('normalMap' in mat) mat.normalMap = null;
+              if ('roughnessMap' in mat) mat.roughnessMap = null;
+              if ('metalnessMap' in mat) mat.metalnessMap = null;
+              if ('emissiveMap' in mat) mat.emissiveMap = null;
+              if ('aoMap' in mat) mat.aoMap = null;
+              
+              // Apply the new texture
               mat.map = texture;
               mat.map.rotation = imageRotation * (Math.PI / 180);
               mat.map.flipY = false;
@@ -329,7 +348,7 @@ function ModelFromUrl({ url }: { url: string }) {
           if (isPopUpBanner) {
             shouldApplyTexture = child.name === 'Material.001'; // Pop-up Banner: only Material.001
           } else if (is4x3Banner) {
-            shouldApplyTexture = child.name === 'Plane001' || child.name === 'Plane.001'; // 4x3 Banner: only Plane001
+            shouldApplyTexture = child.name === 'Curved_Plane'; // 4x3 Banner: only Curved_Plane
           } else if (isTable) {
             shouldApplyTexture = child.name === 'Cube002' || child.name === 'Cube.002'; // Table: only Cube002
           }
@@ -343,6 +362,15 @@ function ModelFromUrl({ url }: { url: string }) {
               mat instanceof THREE.MeshLambertMaterial ||
               mat instanceof THREE.MeshPhongMaterial
             ) {
+              // Clear any existing texture maps first
+              if ('map' in mat) mat.map = null;
+              if ('normalMap' in mat) mat.normalMap = null;
+              if ('roughnessMap' in mat) mat.roughnessMap = null;
+              if ('metalnessMap' in mat) mat.metalnessMap = null;
+              if ('emissiveMap' in mat) mat.emissiveMap = null;
+              if ('aoMap' in mat) mat.aoMap = null;
+              
+              // Apply the new texture
               mat.map = texture;
               mat.map.flipY = false;
 
