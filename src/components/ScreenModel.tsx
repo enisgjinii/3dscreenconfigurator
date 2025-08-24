@@ -546,6 +546,6 @@ export function ScreenModel() {
 }
 
 // Preload the models to avoid loading delays
-useGLTF.preload('/models/Table.glb');
-useGLTF.preload('/models/4 x 3 Banner.glb');
-useGLTF.preload('/models/Pop-up Banner.glb'); 
+  useGLTF.preload('/3d/models/Table.glb');
+  useGLTF.preload('/3d/models/4 x 3 Banner.glb');
+  useGLTF.preload('/3d/models/Pop-up Banner.glb'); 
