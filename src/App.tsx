@@ -67,14 +67,14 @@ function CameraAdjuster({ cameraFOVRef }: { cameraFOVRef: React.MutableRefObject
       );
     }
 
-    // Update camera FOV if needed
-    if (camera.fov !== autoCamera.fov) {
+    // Update camera FOV if needed (only for PerspectiveCamera)
+    if ('fov' in camera && camera.fov !== autoCamera.fov) {
       camera.fov = autoCamera.fov;
       camera.updateProjectionMatrix();
     }
 
     // Update FOV ref for debug display
-    cameraFOVRef.current = camera.fov;
+    cameraFOVRef.current = 'fov' in camera ? camera.fov : 45;
 
     // Ensure camera matrix is updated for perfect centering
     camera.updateMatrixWorld();
@@ -248,74 +248,74 @@ function AppContent() {
         xl: 1920,
       },
     },
-    typography: {
-      fontFamily: [
-        'Inter',
-        '-apple-system',
-        'BlinkMacSystemFont',
-        '"Segoe UI"',
-        'Roboto',
-        'Helvetica',
-        'Arial',
-        'sans-serif'
-      ].join(','),
-      h1: {
-        fontFamily: 'Inter, sans-serif',
-        fontWeight: 700,
-        fontSize: { xs: '1.5rem', sm: '2rem', md: '2.5rem' },
+          typography: {
+        fontFamily: [
+          'Inter',
+          '-apple-system',
+          'BlinkMacSystemFont',
+          '"Segoe UI"',
+          'Roboto',
+          'Helvetica',
+          'Arial',
+          'sans-serif'
+        ].join(','),
+        h1: {
+          fontFamily: 'Inter, sans-serif',
+          fontWeight: 700,
+          fontSize: '1.5rem',
+        },
+        h2: {
+          fontFamily: 'Inter, sans-serif',
+          fontWeight: 600,
+          fontSize: '1.25rem',
+        },
+        h3: {
+          fontFamily: 'Inter, sans-serif',
+          fontWeight: 600,
+          fontSize: '1.125rem',
+        },
+        h4: {
+          fontFamily: 'Inter, sans-serif',
+          fontWeight: 500,
+          fontSize: '1rem',
+        },
+        h5: {
+          fontFamily: 'Inter, sans-serif',
+          fontWeight: 500,
+          fontSize: '0.875rem',
+        },
+        h6: {
+          fontFamily: 'Inter, sans-serif',
+          fontWeight: 500,
+          fontSize: '0.75rem',
+        },
+        body1: {
+          fontFamily: 'Inter, sans-serif',
+          fontWeight: 400,
+          fontSize: '0.875rem',
+        },
+        body2: {
+          fontFamily: 'Inter, sans-serif',
+          fontWeight: 400,
+          fontSize: '0.75rem',
+        },
+        button: {
+          fontFamily: 'Inter, sans-serif',
+          fontWeight: 500,
+          textTransform: 'none',
+          fontSize: '0.75rem',
+        },
+        caption: {
+          fontFamily: 'Inter, sans-serif',
+          fontWeight: 400,
+          fontSize: '0.625rem',
+        },
+        overline: {
+          fontFamily: 'Inter, sans-serif',
+          fontWeight: 500,
+          fontSize: '0.625rem',
+        },
       },
-      h2: {
-        fontFamily: 'Inter, sans-serif',
-        fontWeight: 600,
-        fontSize: { xs: '1.25rem', sm: '1.5rem', md: '2rem' },
-      },
-      h3: {
-        fontFamily: 'Inter, sans-serif',
-        fontWeight: 600,
-        fontSize: { xs: '1.125rem', sm: '1.25rem', md: '1.5rem' },
-      },
-      h4: {
-        fontFamily: 'Inter, sans-serif',
-        fontWeight: 500,
-        fontSize: { xs: '1rem', sm: '1.125rem', md: '1.25rem' },
-      },
-      h5: {
-        fontFamily: 'Inter, sans-serif',
-        fontWeight: 500,
-        fontSize: { xs: '0.875rem', sm: '1rem', md: '1.125rem' },
-      },
-      h6: {
-        fontFamily: 'Inter, sans-serif',
-        fontWeight: 500,
-        fontSize: { xs: '0.75rem', sm: '0.875rem', md: '1rem' },
-      },
-      body1: {
-        fontFamily: 'Inter, sans-serif',
-        fontWeight: 400,
-        fontSize: { xs: '0.875rem', sm: '1rem' },
-      },
-      body2: {
-        fontFamily: 'Inter, sans-serif',
-        fontWeight: 400,
-        fontSize: { xs: '0.75rem', sm: '0.875rem' },
-      },
-      button: {
-        fontFamily: 'Inter, sans-serif',
-        fontWeight: 500,
-        textTransform: 'none',
-        fontSize: { xs: '0.75rem', sm: '0.875rem' },
-      },
-      caption: {
-        fontFamily: 'Inter, sans-serif',
-        fontWeight: 400,
-        fontSize: { xs: '0.625rem', sm: '0.75rem' },
-      },
-      overline: {
-        fontFamily: 'Inter, sans-serif',
-        fontWeight: 500,
-        fontSize: { xs: '0.625rem', sm: '0.75rem' },
-      },
-    },
     components: {
       MuiCssBaseline: {
         styleOverrides: {
@@ -333,17 +333,17 @@ function AppContent() {
           },
         },
       },
-      MuiButton: {
-        styleOverrides: {
-          root: {
-            borderRadius: 8,
-            textTransform: 'none',
-            fontWeight: 500,
-            minHeight: { xs: 36, sm: 40 },
-            padding: { xs: '6px 12px', sm: '8px 16px' },
+              MuiButton: {
+          styleOverrides: {
+            root: {
+              borderRadius: 8,
+              textTransform: 'none',
+              fontWeight: 500,
+              minHeight: 36,
+              padding: '6px 12px',
+            },
           },
         },
-      },
       MuiCard: {
         styleOverrides: {
           root: {
@@ -615,9 +615,6 @@ function AppContent() {
                   {/* Camera controls - Only for admins and table stand users */}
                   {showCameraControls && (
                     <OrbitControls
-                      enablePan={true}
-                      enableZoom={true}
-                      enableRotate={true}
                       {...getCameraConstraints(isAdminAuthenticated, isUserAuthenticated, selectedModel)}
                       maxPolarAngle={Math.PI * 0.8}
                       minPolarAngle={Math.PI * 0.2}
@@ -657,17 +654,8 @@ function AppContent() {
                 modelSize={modelSize?.toArray()}
                 onCameraUpdate={(position, rotation, target) => {
                   // Update camera position, rotation, and target
-                  if (camera) {
-                    camera.position.set(position[0], position[1], position[2]);
-                    camera.lookAt(target[0], target[1], target[2]);
-                    camera.updateProjectionMatrix();
-
-                    // Update camera FOV ref
-                    cameraFOVRef.current = camera.fov;
-
-                    // Update debug coordinates
-                    setCameraCoords({ position, rotation, target, fov: camera.fov });
-                  }
+                  // Note: Camera updates are handled by the CameraAdjuster component
+                  setCameraCoords({ position, rotation, target, fov: cameraFOVRef.current });
                 }}
               />
               
