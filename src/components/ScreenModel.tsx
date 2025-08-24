@@ -214,9 +214,9 @@ function ModelFromUrl({ url }: { url: string }) {
             let materialColor = 0xffffff; // Default white
             
             if (isTable) {
-              // For table model: make non-texture meshes black for users
-              if (!isAdminAuthenticated && !isCube002) {
-                materialColor = 0x000000; // Black for non-texture meshes (users only)
+              // For table model: make non-texture meshes black for both users and admins
+              if (!isCube002) {
+                materialColor = 0x000000; // Black for non-texture meshes (both users and admins)
               }
             }
             
@@ -299,8 +299,8 @@ function ModelFromUrl({ url }: { url: string }) {
               // Ensure full albedo and no accidental dimming
               // Set appropriate color based on model type and user status
               let materialColor = 0xffffff; // Default white
-              if (isTable && !isAdminAuthenticated && child.name !== 'Cube002' && child.name !== 'Cube.002') {
-                materialColor = 0x000000; // Black for non-texture table meshes (users only)
+              if (isTable && child.name !== 'Cube002' && child.name !== 'Cube.002') {
+                materialColor = 0x000000; // Black for non-texture table meshes (both users and admins)
               }
               if ('color' in mat) mat.color = new THREE.Color(materialColor);
               if ('transparent' in mat) mat.transparent = false;
@@ -390,8 +390,8 @@ function ModelFromUrl({ url }: { url: string }) {
                 
                 // Determine color for fallback application
                 let materialColor = 0xffffff; // Default white
-                if (isTable && !isAdminAuthenticated && child.name !== 'Cube002' && child.name !== 'Cube.002') {
-                  materialColor = 0x000000; // Black for non-texture table meshes (users only)
+                if (isTable && child.name !== 'Cube002' && child.name !== 'Cube.002') {
+                  materialColor = 0x000000; // Black for non-texture table meshes (both users and admins)
                 }
                 mat.color = new THREE.Color(materialColor);
               }
