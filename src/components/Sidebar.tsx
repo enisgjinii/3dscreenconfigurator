@@ -412,10 +412,6 @@ export const Sidebar: React.FC<{
       // Automatically remove image if dimensions don't match
       if (!valid) {
         handleClearTexture();
-        enqueueSnackbar(`Image removed: Required ${req.width}×${req.height}px, got ${img.width}×${img.height}px`, { 
-          variant: 'warning',
-          autoHideDuration: 4000
-        });
       }
     };
     img.onerror = () => setImageValid(null);

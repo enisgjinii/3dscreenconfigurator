@@ -220,6 +220,14 @@ function ModelFromUrl({ url }: { url: string }) {
               }
             }
             
+            // For 4x3 Banner: make specific cylinder meshes black
+            if (is4x3Banner) {
+              const cylinderMeshes = ['Cylinder', 'Cylinder001', 'Cylinder002'];
+              if (cylinderMeshes.includes(child.name)) {
+                materialColor = 0x000000; // Black for cylinder meshes
+              }
+            }
+            
             // Set the determined color
             if ('color' in mat) mat.color = new THREE.Color(materialColor);
             if ('transparent' in mat) mat.transparent = false;

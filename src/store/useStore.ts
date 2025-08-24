@@ -491,7 +491,6 @@ const useStore = create<AppState>((set, get) => {
         contrast: 1,
         saturation: 1,
       });
-      enqueueSnackbar('Image cleared.', { variant: 'info' });
     },
 
     // Advanced Actions
