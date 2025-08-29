@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test Admin Popup</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            line-height: 1.6;
+        }
+        .test-link {
+            display: inline-block;
+            background: #1976d2;
+            color: white;
+            padding: 12px 24px;
+            text-decoration: none;
+            border-radius: 4px;
+            margin: 10px 0;
+        }
+        .test-link:hover {
+            background: #1565c0;
+        }
+        .code {
+            background: #f5f5f5;
+            padding: 10px;
+            border-radius: 4px;
+            font-family: monospace;
+            margin: 10px 0;
+        }
+        .success {
+            background: #e8f5e8;
+            border: 1px solid #4caf50;
+            color: #2e7d32;
+            padding: 15px;
+            border-radius: 4px;
+            margin: 20px 0;
+        }
+    </style>
+</head>
+<body>
+    <h1>Test Admin Welcome Popup</h1>
+
+    <div class="success">
+        ✅ <strong>Admin Welcome Popup is Ready!</strong><br>
+        The popup should appear immediately when you visit the admin URL.
+    </div>
+
+    <h2>Test Links:</h2>
+
+    <p><strong>Main Application:</strong></p>
+    <a href="http://localhost:5173/3d/" class="test-link">Regular User Access</a>
+
+    <p><strong>Admin Access (with popup):</strong></p>
+    <a href="http://localhost:5173/3d/?admin=1" class="test-link" target="_blank">Admin Access (?admin=1)</a>
+
+    <h2>What to Expect:</h2>
+    <ol>
+        <li>When you click "Admin Access (?admin=1)", a beautiful popup should appear immediately</li>
+        <li>The popup will show:
+            <ul>
+                <li>Welcome message with admin icon</li>
+                <li>Default password: <span class="code">123456</span></li>
+                <li>List of admin capabilities</li>
+                <li>Continue/Cancel buttons (now in a proper form)</li>
+            </ul>
+        </li>
+        <li>The popup is now a proper HTML form - you can submit it by:
+            <ul>
+                <li>Clicking "Continue to Admin" button</li>
+                <li>Pressing Enter key anywhere in the form</li>
+                <li>Clicking "Cancel" to close without continuing</li>
+            </ul>
+        </li>
+        <li>If the popup doesn't appear, check the browser console for debugging messages</li>
+    </ol>
+
+    <h2>Debugging:</h2>
+    <p>Open your browser's developer console (F12) and look for messages like:</p>
+    <div class="code">
+    Checking admin view: { search: "?admin=1", adminParam: "1", ... }<br>
+    Admin URL detected via query parameter<br>
+    Admin URL detected, showing welcome popup<br>
+    <br>
+    // When you interact with the popup:<br>
+    Form submitted - continuing to admin<br>
+    // or<br>
+    Cancel button clicked<br>
+    // or<br>
+    Admin welcome continue clicked<br>
+    Admin welcome close clicked
+    </div>
+
+    <p>If you don't see these messages, there might be an issue with the URL detection or popup logic.</p>
+
+    <h2>Troubleshooting:</h2>
+    <ul>
+        <li>Make sure the development server is running on port 5173</li>
+        <li>Try opening the link in a new tab/window</li>
+        <li>Check that there are no JavaScript errors in the console</li>
+        <li>Verify the AdminWelcomePopup component is properly imported</li>
+    </ul>
+</body>
+</html>

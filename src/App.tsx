@@ -96,13 +96,22 @@ function isAdminView() {
   if (typeof window === 'undefined') return false;
   // Hidden admin URL: either use query ?admin=1 or path /admin
   const params = new URLSearchParams(window.location.search);
-  if (params.get('admin') === '1') return true;
-  return window.location.pathname.toLowerCase().startsWith('/admin');
+  const adminParam = params.get('admin');
+  const isAdminPath = window.location.pathname.toLowerCase().startsWith('/admin');
+
+  if (adminParam === '1') {
+    return true;
+  }
+  if (isAdminPath) {
+    return true;
+  }
+  return false;
 }
 
 function AppContent() {
   // Admin welcome popup state
   const [showAdminWelcome, setShowAdminWelcome] = useState(false);
+  const [hasShownAdminPopup, setHasShownAdminPopup] = useState(false);
 
   const {
     isLoading,
@@ -186,18 +195,12 @@ function AppContent() {
 
   // Show admin welcome popup immediately when visiting with admin=1
   useEffect(() => {
-    if (isAdminView() && !isAdminAuthenticated && !showAdminWelcome) {
+    if (isAdminView() && !showAdminWelcome && !hasShownAdminPopup) {
+      console.log('Admin URL detected, showing welcome popup (first time only)');
       setShowAdminWelcome(true);
+      setHasShownAdminPopup(true);
     }
-  }, [isAdminAuthenticated, showAdminWelcome]);
-
-  // Elevate to admin when accessed via hidden URL (?admin=1 or /admin)
-  useEffect(() => {
-    if (isAdminView() && !isAdminAuthenticated) {
-      // Only auto-elevate on admin URL if we are in the same tab/session
-      useAdminStore.setState({ isAdminAuthenticated: true, isUserAuthenticated: false });
-    }
-  }, [isAdminAuthenticated]);
+  }, [showAdminWelcome, hasShownAdminPopup]);
 
   // Auto-authenticate as guest user for non-admin users
   useEffect(() => {
@@ -209,17 +212,20 @@ function AppContent() {
 
   // Admin welcome popup handlers
   const handleAdminWelcomeContinue = () => {
+    console.log('Admin welcome continue clicked');
     setShowAdminWelcome(false);
     // The admin authentication is already handled by the useEffect above
   };
 
   const handleAdminWelcomeClose = () => {
+    console.log('Admin welcome close clicked');
     setShowAdminWelcome(false);
     // Optionally redirect to regular user mode or show a message
     if (isAdminAuthenticated) {
-      // If already authenticated, just close the popup
+      console.log('Already authenticated, just closing popup');
       return;
     }
+    console.log('Not authenticated, showing message');
     // If not authenticated, could redirect or show message
     import('notistack').then(({ enqueueSnackbar }) => {
       enqueueSnackbar('Admin access requires authentication', {

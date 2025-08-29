@@ -23,6 +23,17 @@ export const AdminWelcomePopup: React.FC<AdminWelcomePopupProps> = ({
   onClose,
   onContinue,
 }) => {
+  const handleFormSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    console.log('Form submitted - continuing to admin');
+    onContinue();
+  };
+
+  const handleCancel = () => {
+    console.log('Cancel button clicked');
+    onClose();
+  };
+
   return (
     <Dialog
       open={open}
@@ -72,27 +83,28 @@ export const AdminWelcomePopup: React.FC<AdminWelcomePopupProps> = ({
         </Typography>
       </DialogTitle>
 
-      <DialogContent sx={{ p: 3 }}>
-        <Box sx={{ mb: 3 }}>
-          <Alert
-            severity="info"
-            icon={<Info />}
-            sx={{
-              bgcolor: 'info.light',
-              color: 'info.dark',
-              '& .MuiAlert-icon': {
-                color: 'info.main',
-              },
-            }}
-          >
-            <Typography variant="subtitle2" fontWeight="bold" gutterBottom>
-              First-Time Setup Required
-            </Typography>
-            <Typography variant="body2">
-              This is your first time accessing the admin panel. You'll need to authenticate to continue.
-            </Typography>
-          </Alert>
-        </Box>
+      <form onSubmit={handleFormSubmit}>
+        <DialogContent sx={{ p: 3 }}>
+          <Box sx={{ mb: 3 }}>
+            <Alert
+              severity="info"
+              icon={<Info />}
+              sx={{
+                bgcolor: 'info.light',
+                color: 'info.dark',
+                '& .MuiAlert-icon': {
+                  color: 'info.main',
+                },
+              }}
+            >
+              <Typography variant="subtitle2" fontWeight="bold" gutterBottom>
+                First-Time Setup Required
+              </Typography>
+              <Typography variant="body2">
+                This is your first time accessing the admin panel. You'll need to authenticate to continue.
+              </Typography>
+            </Alert>
+          </Box>
 
         <Box sx={{ mb: 3 }}>
           <Typography variant="h6" gutterBottom color="error.main">
@@ -183,42 +195,44 @@ export const AdminWelcomePopup: React.FC<AdminWelcomePopupProps> = ({
           </Box>
         </Box>
 
-        <Alert severity="warning">
-          <Typography variant="subtitle2" fontWeight="bold" gutterBottom>
-            Security Reminder
-          </Typography>
-          <Typography variant="body2">
-            Always change the default password after your first login. The admin panel provides full system access and should be secured appropriately.
-          </Typography>
-        </Alert>
-      </DialogContent>
+          <Alert severity="warning">
+            <Typography variant="subtitle2" fontWeight="bold" gutterBottom>
+              Security Reminder
+            </Typography>
+            <Typography variant="body2">
+              Always change the default password after your first login. The admin panel provides full system access and should be secured appropriately.
+            </Typography>
+          </Alert>
+        </DialogContent>
 
-      <DialogActions sx={{ p: 3, pt: 0, gap: 1 }}>
-        <Button
-          onClick={onClose}
-          variant="outlined"
-          color="inherit"
-          sx={{ minWidth: 100 }}
-        >
-          Cancel
-        </Button>
+        <DialogActions sx={{ p: 3, pt: 0, gap: 1 }}>
+          <Button
+            type="button"
+            onClick={handleCancel}
+            variant="outlined"
+            color="inherit"
+            sx={{ minWidth: 100 }}
+          >
+            Cancel
+          </Button>
 
-        <Button
-          onClick={onContinue}
-          variant="contained"
-          color="error"
-          startIcon={<AdminPanelSettings />}
-          sx={{
-            minWidth: 120,
-            bgcolor: 'error.main',
-            '&:hover': {
-              bgcolor: 'error.dark',
-            },
-          }}
-        >
-          Continue to Admin
-        </Button>
-      </DialogActions>
+          <Button
+            type="submit"
+            variant="contained"
+            color="error"
+            startIcon={<AdminPanelSettings />}
+            sx={{
+              minWidth: 120,
+              bgcolor: 'error.main',
+              '&:hover': {
+                bgcolor: 'error.dark',
+              },
+            }}
+          >
+            Continue to Admin
+          </Button>
+        </DialogActions>
+      </form>
     </Dialog>
   );
 };
