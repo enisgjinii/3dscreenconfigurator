@@ -1,0 +1,386 @@
+---
+globs: *.ts,*.tsx
+description: State management patterns using Zustand
+---
+# State Management Guide
+
+## 🏪 Zustand Store Architecture
+
+This application uses Zustand for global state management with persistence and middleware support. The main store is located at [src/store/adminStore.ts](mdc:src/store/adminStore.ts).
+
+## 📋 Store Structure
+
+### Main State Interface
+```typescript
+interface AdminState {
+  // Authentication
+  isAdminAuthenticated: boolean;
+  isUserAuthenticated: boolean;
+  currentUser: null;
+  currentSession: SessionData | null;
+
+  // Data
+  models: ModelData[];
+  settings: AppSettings | null;
+
+  // UI State
+  activeTab: 'models' | 'settings' | 'profile';
+  previewAsUser: boolean;
+  isLoading: boolean;
+  isAdminPanelOpen: boolean;
+
+  // Actions
+  login: (password: string) => Promise<boolean>;
+  logout: () => void;
+  // ... more actions
+}
+```
+
+### Store Creation Pattern
+```typescript
+export const useAdminStore = create<AdminState>()(
+  persist(
+    (set, get) => ({
+      // Initial state
+      isAdminAuthenticated: false,
+      models: [],
+      settings: null,
+
+      // Actions
+      actionName: (params) => {
+        // Action implementation
+        set({ stateProperty: newValue });
+      },
+
+      // Async actions
+      asyncAction: async (params) => {
+        set({ isLoading: true });
+        try {
+          const result = await someAsyncOperation(params);
+          set({
+            data: result,
+            isLoading: false
+          });
+          return result;
+        } catch (error) {
+          set({ isLoading: false, error });
+          throw error;
+        }
+      }
+    }),
+    {
+      name: 'admin-storage',
+      storage: createJSONStorage(() => sessionStorage),
+      partialize: (state) => ({
+        // Selective persistence
+        isAdminAuthenticated: state.isAdminAuthenticated,
+        currentSession: state.currentSession,
+      })
+    }
+  )
+);
+```
+
+## 🔧 State Management Patterns
+
+### Authentication State
+```typescript
+// Login action
+login: async (password: string) => {
+  set({ isLoading: true });
+
+  try {
+    const settings = database.getSettings();
+    const isValid = password === settings.adminPassword;
+
+    if (!isValid) {
+      set({ isLoading: false });
+      return false;
+    }
+
+    const session = database.createSession(undefined, true);
+    set({
+      isAdminAuthenticated: true,
+      currentSession: session,
+      isLoading: false
+    });
+    return true;
+  } catch (error) {
+    set({ isLoading: false });
+    return false;
+  }
+},
+
+// Logout action
+logout: () => {
+  const { currentSession } = get();
+  if (currentSession) {
+    database.deleteSession(currentSession.id);
+  }
+
+  set({
+    isAdminAuthenticated: false,
+    currentSession: null,
+    isAdminPanelOpen: false,
+  });
+},
+```
+
+### Data Management
+```typescript
+// Add model with error handling
+addModel: async (model) => {
+  try {
+    database.addModel(model);
+    await get().refreshData(); // Sync with database
+  } catch (error) {
+    console.error('Error adding model:', error);
+    throw error;
+  }
+},
+
+// Update model
+updateModel: async (id, updates) => {
+  try {
+    database.updateModel(id, updates);
+    await get().refreshData();
+  } catch (error) {
+    console.error('Error updating model:', error);
+    throw error;
+  }
+},
+
+// Refresh data from database
+refreshData: async () => {
+  try {
+    const models = database.getModels();
+    const settings = database.getSettings();
+    set({ models, settings });
+  } catch (error) {
+    console.error('Error refreshing data:', error);
+  }
+},
+```
+
+### UI State Management
+```typescript
+// Tab management
+setActiveTab: (tab) => set({ activeTab: tab }),
+
+// Panel visibility
+openAdminPanel: () => set({ isAdminPanelOpen: true }),
+closeAdminPanel: () => set({ isAdminPanelOpen: false }),
+
+// Preview mode
+setPreviewAsUser: (preview) => set({ previewAsUser: preview }),
+```
+
+## 💾 Persistence Strategy
+
+### Selective Persistence
+```typescript
+persist(
+  // Store definition
+  (set, get) => ({ /* store */ }),
+  {
+    name: 'admin-storage',
+    // Use sessionStorage for admin auth (per-tab isolation)
+    storage: createJSONStorage(() => sessionStorage),
+    // Only persist essential authentication data
+    partialize: (state) => ({
+      isAdminAuthenticated: state.isAdminAuthenticated,
+      currentSession: state.currentSession,
+      // Exclude sensitive or UI-only state
+    })
+  }
+)
+```
+
+### Storage Types
+- **sessionStorage**: Admin authentication (resets on tab close)
+- **localStorage**: Database data (persists across sessions)
+
+## 🔄 Async Operations
+
+### Loading States
+```typescript
+// Pattern for async operations
+asyncOperation: async (params) => {
+  set({ isLoading: true, error: null });
+
+  try {
+    const result = await someAsyncOperation(params);
+    set({
+      data: result,
+      isLoading: false,
+      error: null
+    });
+    return result;
+  } catch (error) {
+    set({
+      isLoading: false,
+      error: error.message
+    });
+    throw error;
+  }
+}
+```
+
+### Error Handling
+```typescript
+// Centralized error handling
+const handleError = (error, context) => {
+  console.error(`${context}:`, error);
+  set({ error: error.message, isLoading: false });
+
+  // Show user-friendly message
+  enqueueSnackbar(
+    error.message || 'An error occurred',
+    { variant: 'error' }
+  );
+};
+```
+
+## 🎯 Component Integration
+
+### Store Hook Usage
+```typescript
+// Destructure needed values and actions
+const {
+  isAdminAuthenticated,
+  models,
+  settings,
+  isLoading,
+  login,
+  logout,
+  addModel,
+  updateModel
+} = useAdminStore();
+```
+
+### Selective Subscriptions
+```typescript
+// Subscribe to specific state changes
+const isAuthenticated = useAdminStore(state => state.isAdminAuthenticated);
+const models = useAdminStore(state => state.models);
+
+// Only re-render when these specific values change
+```
+
+### Action Dispatch
+```typescript
+const handleLogin = async () => {
+  const success = await login(password);
+  if (success) {
+    // Handle success
+    enqueueSnackbar('Login successful!', { variant: 'success' });
+  } else {
+    // Handle failure
+    enqueueSnackbar('Invalid password', { variant: 'error' });
+  }
+};
+```
+
+## 🚀 Advanced Patterns
+
+### Computed Values
+```typescript
+// Derived state
+const useStoreWithComputed = () => {
+  const store = useAdminStore();
+
+  return {
+    ...store,
+    // Computed properties
+    hasModels: store.models.length > 0,
+    visibleModels: store.models.filter(m => m.visibleToUsers),
+    isFirstTimeUser: store.settings?.firstTimeSetup
+  };
+};
+```
+
+### Middleware Usage
+```typescript
+// Logging middleware
+const logMiddleware = (config) => (set, get, api) =>
+  config(
+    (...args) => {
+      console.log('State before:', get());
+      set(...args);
+      console.log('State after:', get());
+    },
+    get,
+    api
+  );
+
+// DevTools integration
+import { devtools } from 'zustand/middleware';
+
+// Usage
+create(logMiddleware(devtools(storeDefinition)))
+```
+
+### Store Composition
+```typescript
+// Multiple stores for different domains
+export const useUserStore = create(/* user state */);
+export const useModelStore = create(/* model state */);
+export const useSettingsStore = create(/* settings state */);
+
+// Combine in components
+const UserComponent = () => {
+  const user = useUserStore();
+  const models = useModelStore();
+
+  // Component logic
+};
+```
+
+## 🔧 Best Practices
+
+### Store Organization
+- Group related state and actions together
+- Use descriptive action names
+- Keep actions focused on single responsibilities
+- Document complex state transitions
+
+### Performance Optimization
+- Use selective subscriptions when possible
+- Avoid storing large objects in state
+- Use immer for complex state updates
+- Debounce frequent updates
+
+### Testing Patterns
+```typescript
+// Test store actions
+describe('adminStore', () => {
+  it('should login successfully', async () => {
+    const { login } = useAdminStore.getState();
+    const result = await login('123456');
+    expect(result).toBe(true);
+  });
+
+  it('should handle login failure', async () => {
+    const { login } = useAdminStore.getState();
+    const result = await login('wrongpassword');
+    expect(result).toBe(false);
+  });
+});
+```
+
+### Error Boundaries
+```typescript
+// Store error handling
+const useStoreWithErrorHandling = () => {
+  const store = useAdminStore();
+
+  useEffect(() => {
+    if (store.error) {
+      // Handle store errors
+      console.error('Store error:', store.error);
+    }
+  }, [store.error]);
+
+  return store;
+};
+```

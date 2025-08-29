@@ -44,6 +44,12 @@ export interface AppSettings {
   sessionTimeout: number;
   showValidationChipsForUsers: boolean;
   updatedAt: string;
+  // Admin profile information
+  adminName: string;
+  adminEmail: string;
+  adminPhone: string;
+  adminCompany: string;
+  firstTimeSetup: boolean;
 }
 
 export interface UserData {
@@ -139,10 +145,16 @@ class BrowserDatabase {
         defaultLightingPreset: 'studio',
         defaultExportFormat: 'png',
         defaultExportQuality: 0.9,
-        adminPassword: 'admin123',
+        adminPassword: '123456',
         sessionTimeout: 3600000, // 1 hour
         showValidationChipsForUsers: true,
         updatedAt: now,
+        // Admin profile defaults
+        adminName: '',
+        adminEmail: '',
+        adminPhone: '',
+        adminCompany: '',
+        firstTimeSetup: true,
       },
       users: [],
       sessions: [],

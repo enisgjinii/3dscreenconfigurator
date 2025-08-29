@@ -1,0 +1,67 @@
+---
+alwaysApply: true
+description: Project structure and organization guide
+---
+# 3D Screen Configurator Project Structure
+
+## 📁 Main Directories
+
+### `/src/components/`
+- **Admin Components**: AdminLogin, AdminPanel, AdminExperience
+- **User Components**: UserExperience, UserRegister
+- **Core Components**: ScreenModel, Sidebar, Header
+- **Utility Components**: CameraControls, GestureIndicator, ErrorBoundary
+
+### `/src/store/`
+- **adminStore.ts**: Global admin state management (Zustand)
+- **useStore.ts**: Legacy user state management
+
+### `/src/lib/`
+- **database.ts**: Local database implementation using localStorage
+- **authUtils.ts**: Authentication utilities
+- **constants.ts**: Application constants
+- **utils.ts**: General utility functions
+
+### `/src/services/`
+- **cameraController.ts**: Camera manipulation logic
+- **imageProcessor.ts**: Image processing functionality
+- **validationService.ts**: Input validation
+- **videoExport.ts**: Video recording and export
+
+### `/src/hooks/`
+- **useResponsive.ts**: Responsive design utilities
+- **useTouchGestures.ts**: Touch gesture handling
+
+## 🔧 Key Files
+
+### Entry Points
+- **[src/index.tsx](mdc:src/index.tsx)**: Main application entry point
+- **[src/App.tsx](mdc:src/App.tsx)**: Root application component
+
+### Configuration
+- **[vite.config.ts](mdc:vite.config.ts)**: Vite build configuration
+- **[tsconfig.json](mdc:tsconfig.json)**: TypeScript configuration
+- **[package.json](mdc:package.json)**: Dependencies and scripts
+
+## 🏗️ Architecture Patterns
+
+### State Management
+- Use Zustand stores in `/src/store/`
+- Admin state in `adminStore.ts`
+- Persist authentication state in sessionStorage
+
+### Database
+- Local browser database using localStorage
+- Schema defined in `database.ts`
+- Models, settings, and users stored locally
+
+### Authentication
+- Simple password-based authentication
+- Default password: "123456"
+- Admin profile management with additional fields
+
+## 🚀 Getting Started
+1. Main entry: [src/index.tsx](mdc:src/index.tsx)
+2. App component: [src/App.tsx](mdc:src/App.tsx)
+3. Admin panel: [src/components/AdminPanel.tsx](mdc:src/components/AdminPanel.tsx)
+4. Database: [src/lib/database.ts](mdc:src/lib/database.ts)

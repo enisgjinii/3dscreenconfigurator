@@ -1,0 +1,327 @@
+---
+globs: *.tsx
+description: React component patterns and structure
+---
+# Component Patterns Guide
+
+## 🧩 Component Architecture
+
+This application follows React functional component patterns with TypeScript, using Material-UI for styling and Zustand for state management.
+
+## 📋 Component Types
+
+### Admin Components
+- **[src/components/AdminPanel.tsx](mdc:src/components/AdminPanel.tsx)**: Main admin interface with tabs
+- **[src/components/AdminLogin.tsx](mdc:src/components/AdminLogin.tsx)**: Authentication form
+- **[src/components/AdminExperience.tsx](mdc:src/components/AdminExperience.tsx)**: Admin view wrapper
+
+### User Components
+- **[src/components/UserExperience.tsx](mdc:src/components/UserExperience.tsx)**: Main user interface
+- **[src/components/UserRegister.tsx](mdc:src/components/UserRegister.tsx)**: User registration
+
+### Core Components
+- **[src/components/ScreenModel.tsx](mdc:src/components/ScreenModel.tsx)**: 3D model viewer
+- **[src/components/Sidebar.tsx](mdc:src/components/Sidebar.tsx)**: Model selection panel
+- **[src/components/Header.tsx](mdc:src/components/Header.tsx)**: Application header
+
+### Utility Components
+- **[src/components/CameraControls.tsx](mdc:src/components/CameraControls.tsx)**: Camera manipulation
+- **[src/components/GestureIndicator.tsx](mdc:src/components/GestureIndicator.tsx)**: Touch gesture hints
+- **[src/components/ErrorBoundary.tsx](mdc:src/components/ErrorBoundary.tsx)**: Error handling
+
+## 🔧 Component Patterns
+
+### Functional Component Template
+```typescript
+import React, { useState, useEffect } from 'react';
+import { /* MUI components */ } from '@mui/material';
+import { useAdminStore } from '@/store/adminStore';
+
+interface ComponentProps {
+  // Define props interface
+  open?: boolean;
+  onClose?: () => void;
+}
+
+export const ComponentName: React.FC<ComponentProps> = ({
+  // Destructure props
+}) => {
+  // State hooks
+  const [state, setState] = useState(initialValue);
+
+  // Store hooks
+  const { storeValue, storeAction } = useAdminStore();
+
+  // Effects
+  useEffect(() => {
+    // Component logic
+  }, [dependencies]);
+
+  // Event handlers
+  const handleAction = () => {
+    // Handle action
+  };
+
+  // Render
+  return (
+    <Container>
+      {/* JSX content */}
+    </Container>
+  );
+};
+```
+
+### State Management Pattern
+```typescript
+// Admin store integration
+const {
+  isAdminAuthenticated,
+  models,
+  settings,
+  addModel,
+  updateModel,
+  deleteModel
+} = useAdminStore();
+```
+
+### Form Component Pattern
+```typescript
+const [formData, setFormData] = useState({
+  field1: '',
+  field2: '',
+  field3: false
+});
+
+const handleInputChange = (field: string) => (event: React.ChangeEvent<HTMLInputElement>) => {
+  setFormData(prev => ({
+    ...prev,
+    [field]: event.target.value
+  }));
+};
+
+const handleSubmit = async (e: React.FormEvent) => {
+  e.preventDefault();
+  try {
+    await submitAction(formData);
+    // Success handling
+  } catch (error) {
+    // Error handling
+  }
+};
+```
+
+## 🎨 Material-UI Patterns
+
+### Dialog Components
+```typescript
+<Dialog
+  open={open}
+  onClose={onClose}
+  maxWidth="md"
+  fullWidth
+>
+  <DialogTitle>
+    <Box display="flex" alignItems="center" justifyContent="space-between">
+      <Typography variant="h6">Title</Typography>
+      <IconButton onClick={onClose}>
+        <Close />
+      </IconButton>
+    </Box>
+  </DialogTitle>
+
+  <DialogContent>
+    {/* Content */}
+  </DialogContent>
+
+  <DialogActions>
+    <Button onClick={onClose}>Cancel</Button>
+    <Button variant="contained">Submit</Button>
+  </DialogActions>
+</Dialog>
+```
+
+### Tab Navigation
+```typescript
+<Box sx={{ borderBottom: 1, borderColor: 'divider', mb: 3 }}>
+  <Tabs value={activeTab} onChange={(_, newValue) => setActiveTab(newValue)}>
+    <Tab label="Tab 1" value="tab1" />
+    <Tab label="Tab 2" value="tab2" />
+    <Tab label="Tab 3" value="tab3" />
+  </Tabs>
+</Box>
+
+{activeTab === 'tab1' && (
+  <div>Tab 1 Content</div>
+)}
+```
+
+### Form Layout
+```typescript
+<Box display="flex" flexDirection="column" gap={2}>
+  <TextField
+    label="Field Label"
+    value={value}
+    onChange={handleChange}
+    size="small"
+    fullWidth
+  />
+
+  <Box display="flex" gap={2}>
+    <TextField label="Field 1" size="small" />
+    <TextField label="Field 2" size="small" />
+  </Box>
+</Box>
+```
+
+## 🔄 Loading States
+
+### Loading Button Pattern
+```typescript
+<Button
+  variant="contained"
+  onClick={handleSubmit}
+  disabled={isLoading}
+  startIcon={isLoading ? <CircularProgress size={20} /> : <Save />}
+>
+  {isLoading ? 'Saving...' : 'Save'}
+</Button>
+```
+
+### Loading Component
+```typescript
+{isLoading ? (
+  <Box display="flex" justifyContent="center" p={4}>
+    <CircularProgress />
+  </Box>
+) : (
+  <ComponentContent />
+)}
+```
+
+## 🚨 Error Handling
+
+### Error Boundary Pattern
+```typescript
+class ErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false };
+  }
+
+  static getDerivedStateFromError(error) {
+    return { hasError: true };
+  }
+
+  componentDidCatch(error, errorInfo) {
+    console.error('Error caught by boundary:', error, errorInfo);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return <ErrorFallback />;
+    }
+    return this.props.children;
+  }
+}
+```
+
+### Inline Error Handling
+```typescript
+{error && (
+  <Alert severity="error" sx={{ mb: 2 }}>
+    {error}
+  </Alert>
+)}
+```
+
+## 📱 Responsive Design
+
+### Responsive Container
+```typescript
+<Container maxWidth="lg">
+  <Grid container spacing={3}>
+    <Grid item xs={12} md={8}>
+      <MainContent />
+    </Grid>
+    <Grid item xs={12} md={4}>
+      <Sidebar />
+    </Grid>
+  </Grid>
+</Container>
+```
+
+### Mobile-First Approach
+```typescript
+<Box
+  sx={{
+    display: { xs: 'block', md: 'flex' },
+    gap: 2
+  }}
+>
+  {/* Content */}
+</Box>
+```
+
+## 🔧 Custom Hooks
+
+### Data Fetching Hook
+```typescript
+const useModelData = () => {
+  const [data, setData] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchData = async () => {
+      try {
+        const models = database.getModels();
+        setData(models);
+      } catch (error) {
+        console.error('Error fetching models:', error);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchData();
+  }, []);
+
+  return { data, loading };
+};
+```
+
+## 🎯 Best Practices
+
+### Component Organization
+- One component per file
+- Clear separation of concerns
+- Consistent naming conventions
+- Proper TypeScript typing
+
+### Performance Optimization
+- Use React.memo for expensive components
+- Avoid unnecessary re-renders
+- Optimize event handlers with useCallback
+- Lazy load heavy components
+
+### Accessibility
+- Proper ARIA labels
+- Keyboard navigation support
+- Screen reader compatibility
+- Focus management
+
+### Testing Patterns
+```typescript
+// Component test structure
+describe('ComponentName', () => {
+  it('renders correctly', () => {
+    render(<ComponentName />);
+    expect(screen.getByText('Expected Text')).toBeInTheDocument();
+  });
+
+  it('handles user interactions', () => {
+    render(<ComponentName />);
+    fireEvent.click(screen.getByText('Button'));
+    expect(mockFunction).toHaveBeenCalled();
+  });
+});
+```

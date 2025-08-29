@@ -1,0 +1,355 @@
+---
+alwaysApply: true
+description: File naming conventions and organization patterns
+---
+# File Naming Conventions Guide
+
+## 📁 Project Structure Standards
+
+This guide outlines the naming conventions and organizational patterns used throughout the 3D Screen Configurator project.
+
+## 🗂️ Directory Structure
+
+### Source Code Organization
+```
+src/
+├── components/          # React components
+│   ├── Admin*.tsx      # Admin-related components
+│   ├── User*.tsx       # User-facing components
+│   ├── *Model.tsx      # Model-related components
+│   └── *Control.tsx    # Control components
+├── store/              # State management
+│   └── *Store.ts       # Zustand stores
+├── lib/                # Core utilities
+│   ├── *Utils.ts       # Utility functions
+│   ├── *Service.ts     # Service classes
+│   └── *Database.ts    # Data management
+├── services/           # Business logic services
+│   ├── *Controller.ts  # Control logic
+│   ├── *Processor.ts   # Data processing
+│   └── *Export.ts      # Export functionality
+├── hooks/              # Custom React hooks
+│   └── use*.ts         # Hook naming pattern
+└── utils/              # Additional utilities
+    └── *Styles.ts      # Styling utilities
+```
+
+## 📝 Naming Patterns
+
+### Components (`*.tsx`)
+```typescript
+// ✅ Correct patterns
+AdminPanel.tsx          // Main admin interface
+AdminLogin.tsx          // Authentication component
+UserExperience.tsx      // User-facing experience
+ScreenModel.tsx         // 3D model viewer
+CameraControls.tsx      // Camera manipulation
+ErrorBoundary.tsx       // Error handling component
+GuideModal.tsx          // Modal dialog
+MeshList.tsx            // Model list display
+
+// ❌ Avoid these patterns
+adminPanel.tsx          // camelCase (should be PascalCase)
+Admin_Panel.tsx         // snake_case with capitals
+admin-panel.tsx         // kebab-case
+```
+
+### Stores & State (`*.ts`)
+```typescript
+// ✅ Correct patterns
+adminStore.ts           // Main admin state store
+useStore.ts             // Legacy user store
+userPreferences.ts      // User preference state
+
+// ❌ Avoid these patterns
+AdminStore.ts           // PascalCase (should be camelCase)
+admin_store.ts          // snake_case
+```
+
+### Utilities & Services (`*.ts`)
+```typescript
+// ✅ Correct patterns
+authUtils.ts            // Authentication utilities
+database.ts             // Database management
+cameraController.ts     // Camera control service
+imageProcessor.ts       // Image processing service
+validationService.ts    // Validation logic
+videoExport.ts          // Video export functionality
+
+// ❌ Avoid these patterns
+AuthUtils.ts            // PascalCase (should be camelCase)
+auth_utils.ts           // snake_case
+utils.ts                // Too generic
+```
+
+### Hooks (`*.ts`)
+```typescript
+// ✅ Correct patterns
+useResponsive.ts        // Responsive design hook
+useTouchGestures.ts     // Touch gesture handling
+useModelData.ts         // Model data management
+
+// ❌ Avoid these patterns
+UseResponsive.ts        // PascalCase (should be camelCase)
+responsiveHook.ts       // Not following use* pattern
+```
+
+### Configuration Files
+```typescript
+// ✅ Correct patterns
+vite.config.ts          // Vite build configuration
+tsconfig.json           // TypeScript configuration
+package.json            // NPM dependencies
+tailwind.config.js      // Tailwind CSS config
+
+// ❌ Avoid these patterns
+ViteConfig.ts           // PascalCase
+config.ts               // Too generic
+```
+
+## 🏷️ Naming Conventions
+
+### PascalCase (Components)
+- **Components**: `AdminPanel`, `UserExperience`, `CameraControls`
+- **Types/Interfaces**: `ModelData`, `AppSettings`, `UserData`
+- **Enums**: `UserRole`, `ExportFormat`
+
+### camelCase (Everything else)
+- **Functions**: `handleSubmit`, `validatePassword`, `updateModel`
+- **Variables**: `isLoading`, `userData`, `adminPassword`
+- **Files**: `adminStore.ts`, `authUtils.ts`, `database.ts`
+- **Hooks**: `useResponsive`, `useTouchGestures`
+
+### kebab-case (Special cases)
+- **CSS Modules**: `component-name.module.css`
+- **Asset files**: `model-name.glb`, `texture-name.jpg`
+
+## 📂 File Organization Rules
+
+### Component Files
+```typescript
+// Single component per file
+// ✅ AdminPanel.tsx - One main component
+export const AdminPanel: React.FC = () => { /* ... */ };
+
+// Related components in same directory
+// ✅ components/AdminPanel.tsx
+// ✅ components/AdminLogin.tsx
+// ✅ components/AdminExperience.tsx
+```
+
+### Utility Files
+```typescript
+// Group related utilities
+// ✅ lib/authUtils.ts - Authentication helpers
+// ✅ lib/database.ts - Database operations
+// ✅ lib/utils.ts - General utilities
+
+// Service separation
+// ✅ services/cameraController.ts
+// ✅ services/imageProcessor.ts
+// ✅ services/validationService.ts
+```
+
+### Type Definitions
+```typescript
+// Co-locate types with related files
+// ✅ lib/database.ts - Contains ModelData, AppSettings interfaces
+// ✅ store/adminStore.ts - Contains AdminState interface
+
+// Or separate types file for complex projects
+// ✅ types/index.ts - Centralized type definitions
+```
+
+## 🔧 Import/Export Patterns
+
+### Default Exports (Components)
+```typescript
+// ✅ Preferred for components
+export const AdminPanel: React.FC = () => { /* ... */ };
+
+// Import
+import { AdminPanel } from '@/components/AdminPanel';
+```
+
+### Named Exports (Utilities)
+```typescript
+// ✅ Preferred for utilities
+export const validatePassword = (password: string): boolean => { /* ... */ };
+export const hashPassword = (password: string): string => { /* ... */ };
+
+// Import
+import { validatePassword, hashPassword } from '@/lib/authUtils';
+```
+
+### Barrel Exports
+```typescript
+// ✅ lib/index.ts - Barrel export
+export * from './database';
+export * from './authUtils';
+export * from './utils';
+
+// Import
+import { validatePassword, getModels } from '@/lib';
+```
+
+### Path Aliases
+```typescript
+// ✅ Use path aliases in tsconfig.json and vite.config.ts
+import { useAdminStore } from '@/store/adminStore';
+import { database } from '@/lib/database';
+import { AdminPanel } from '@/components/AdminPanel';
+
+// ❌ Avoid relative imports
+import { useAdminStore } from '../../store/adminStore';
+```
+
+## 🗃️ Asset Organization
+
+### 3D Models
+```typescript
+// ✅ public/models/ directory
+/models/
+  ├── 4 x 3 Banner.glb
+  ├── Pop-up Banner.glb
+  ├── Table.glb
+  └── banner-4x3.glb
+```
+
+### Images
+```typescript
+// ✅ public/images/ or public/assets/
+public/
+  ├── logo192.png
+  ├── logo512.png
+  ├── favicon.ico
+  └── banner-render.png
+```
+
+### Static Files
+```typescript
+// ✅ public/ root for static assets
+public/
+  ├── manifest.json
+  ├── robots.txt
+  └── cors.json
+```
+
+## 📋 File Structure Checklist
+
+### ✅ Component Checklist
+- [ ] PascalCase naming
+- [ ] One component per file
+- [ ] Proper TypeScript typing
+- [ ] Consistent import/export patterns
+- [ ] Related components grouped together
+
+### ✅ Utility Checklist
+- [ ] camelCase naming
+- [ ] Clear, descriptive names
+- [ ] Single responsibility
+- [ ] Proper error handling
+- [ ] Comprehensive documentation
+
+### ✅ Store Checklist
+- [ ] camelCase naming
+- [ ] Clear action names
+- [ ] Proper TypeScript interfaces
+- [ ] Selective persistence
+- [ ] Error handling in actions
+
+## 🚀 Best Practices
+
+### File Size Guidelines
+- **Components**: Keep under 300 lines when possible
+- **Utilities**: Single responsibility, focused functionality
+- **Stores**: Logical grouping of related state/actions
+
+### Documentation
+```typescript
+// ✅ Document complex functions
+/**
+ * Validates password strength and requirements
+ * @param password - The password to validate
+ * @returns boolean indicating if password meets requirements
+ */
+export const validatePassword = (password: string): boolean => {
+  // Implementation
+};
+```
+
+### Consistency
+- Follow established patterns throughout the project
+- Use consistent naming across similar files
+- Maintain consistent import/export patterns
+- Keep file structure logical and predictable
+
+### Refactoring
+- Rename files when functionality changes significantly
+- Update imports when moving files
+- Maintain backward compatibility when possible
+- Update documentation after refactoring
+
+## 🧪 Testing File Organization
+
+### Test Files
+```typescript
+// ✅ Colocate with source files
+/components/
+  ├── AdminPanel.tsx
+  └── AdminPanel.test.tsx
+
+/services/
+  ├── cameraController.ts
+  └── cameraController.test.ts
+```
+
+### Test Naming
+```typescript
+// ✅ Clear test file names
+AdminPanel.test.tsx
+AdminPanel.spec.tsx
+cameraController.test.ts
+
+// ❌ Avoid confusing names
+testAdminPanel.tsx
+AdminPanelTest.tsx
+```
+
+## 🔍 Linting & Formatting
+
+### ESLint Configuration
+```javascript
+// ✅ .eslintrc.js - Consistent linting rules
+module.exports = {
+  extends: ['react-app', 'react-app/jest'],
+  rules: {
+    // Custom rules for naming conventions
+  }
+};
+```
+
+### Prettier Configuration
+```javascript
+// ✅ .prettierrc - Consistent code formatting
+{
+  "semi": true,
+  "singleQuote": true,
+  "tabWidth": 2,
+  "printWidth": 100
+}
+```
+
+## 📈 Scaling Considerations
+
+### Large Projects
+- Consider feature-based folder structure
+- Use index files for cleaner imports
+- Implement proper barrel exports
+- Separate concerns into micro-services
+
+### Team Collaboration
+- Establish clear naming conventions
+- Document folder structure decisions
+- Use consistent tooling across team
+- Regular code reviews for consistency

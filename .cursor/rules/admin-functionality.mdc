@@ -1,0 +1,436 @@
+---
+globs: *.tsx
+description: Admin panel functionality and patterns
+---
+# Admin Functionality Guide
+
+## 🛡️ Admin Panel Architecture
+
+The admin panel provides comprehensive management capabilities for the 3D Screen Configurator. Located at [src/components/AdminPanel.tsx](mdc:src/components/AdminPanel.tsx), it features a tabbed interface for different administrative functions.
+
+## 📋 Admin Panel Structure
+
+### Tab Navigation
+```typescript
+const [activeTab, setActiveTab] = useState<'models' | 'settings' | 'profile'>('models');
+
+// Tab configuration
+<Tabs value={activeTab} onChange={(_, newValue) => setActiveTab(newValue)}>
+  <Tab label="Models" value="models" />
+  <Tab label="Settings" value="settings" />
+  <Tab label="Admin Profile" value="profile" />
+</Tabs>
+```
+
+### Authentication Guards
+```typescript
+// Check admin authentication
+const { isAdminAuthenticated, validateSession } = useAdminStore();
+
+// Redirect if not authenticated
+if (!isAdminAuthenticated) {
+  return <Navigate to="/login" />;
+}
+
+// Validate session on mount
+useEffect(() => {
+  if (!validateSession()) {
+    logout();
+  }
+}, []);
+```
+
+## 🔧 Models Tab Functionality
+
+### Model Management Actions
+```typescript
+const {
+  models,
+  addModel,
+  updateModel,
+  deleteModel,
+  setModelVisibility,
+  exportDatabaseToFile,
+  importDatabaseFromFile,
+  resetDatabase
+} = useAdminStore();
+```
+
+### Add Model Form
+```typescript
+const [newModel, setNewModel] = useState<Partial<ModelData>>({
+  name: '',
+  value: '',
+  modelPath: '',
+  requiredDimensions: { width: 1024, height: 1024 },
+  visibleToUsers: true,
+  description: '',
+  category: '',
+  allowCameraControls: true,
+});
+
+const handleSaveModel = () => {
+  if (newModel.name && newModel.value && newModel.modelPath) {
+    const model: Omit<ModelData, 'id' | 'createdAt' | 'updatedAt'> = {
+      name: newModel.name,
+      value: newModel.value,
+      modelPath: newModel.modelPath,
+      requiredDimensions: newModel.requiredDimensions || { width: 1024, height: 1024 },
+      visibleToUsers: newModel.visibleToUsers ?? true,
+      description: newModel.description || '',
+      category: newModel.category || '',
+      allowCameraControls: newModel.allowCameraControls ?? true,
+    };
+
+    addModel(model);
+    setNewModel({ /* reset form */ });
+    enqueueSnackbar('Model added successfully!', { variant: 'success' });
+  }
+};
+```
+
+### Edit Model Functionality
+```typescript
+const [editingModel, setEditingModel] = useState<ModelData | null>(null);
+const [showEditForm, setShowEditForm] = useState(false);
+
+const handleEditModel = (model: ModelData) => {
+  setEditingModel(model);
+  setShowEditForm(true);
+};
+
+const handleSaveEdit = () => {
+  if (editingModel && editingModel.name && editingModel.value && editingModel.modelPath) {
+    updateModel(editingModel.id, editingModel);
+    setEditingModel(null);
+    setShowEditForm(false);
+    enqueueSnackbar('Model updated successfully!', { variant: 'success' });
+  }
+};
+```
+
+### Model Visibility Control
+```typescript
+const handleVisibilityToggle = (modelId: string, visible: boolean) => {
+  setModelVisibility(modelId, visible);
+  enqueueSnackbar(
+    visible ? 'Model shown to users' : 'Model hidden from users',
+    { variant: 'info' }
+  );
+};
+```
+
+## ⚙️ Settings Tab Functionality
+
+### Database Operations
+```typescript
+const handleExportDatabase = () => {
+  try {
+    exportDatabaseToFile();
+    enqueueSnackbar('Database exported successfully!', { variant: 'success' });
+  } catch (error) {
+    enqueueSnackbar('Export failed', { variant: 'error' });
+  }
+};
+
+const handleImportDatabase = async (event: React.ChangeEvent<HTMLInputElement>) => {
+  const file = event.target.files?.[0];
+  if (!file) return;
+
+  try {
+    const success = await importDatabaseFromFile(file);
+    if (success) {
+      enqueueSnackbar('Database imported successfully!', { variant: 'success' });
+      // Reset file input
+      setFileInputKey(prev => prev + 1);
+    } else {
+      enqueueSnackbar('Import failed', { variant: 'error' });
+    }
+  } catch (error) {
+    enqueueSnackbar('Import error', { variant: 'error' });
+  }
+};
+
+const handleResetDatabase = () => {
+  if (window.confirm('Are you sure you want to reset the database? This will delete all data.')) {
+    resetDatabase();
+    enqueueSnackbar('Database reset successfully!', { variant: 'success' });
+  }
+};
+```
+
+## 👤 Admin Profile Tab Functionality
+
+### Profile State Management
+```typescript
+const [adminProfile, setAdminProfile] = useState({
+  name: '',
+  email: '',
+  phone: '',
+  company: '',
+});
+
+// Load profile data
+useEffect(() => {
+  if (settings) {
+    setAdminProfile({
+      name: settings.adminName || '',
+      email: settings.adminEmail || '',
+      phone: settings.adminPhone || '',
+      company: settings.adminCompany || '',
+    });
+  }
+}, [settings]);
+```
+
+### Profile Update
+```typescript
+const { updateAdminProfile } = useAdminStore();
+
+const handleUpdateProfile = async () => {
+  try {
+    await updateAdminProfile(adminProfile);
+    enqueueSnackbar('Admin profile updated successfully!', { variant: 'success' });
+  } catch (error) {
+    enqueueSnackbar('Failed to update admin profile', { variant: 'error' });
+  }
+};
+```
+
+### Password Change
+```typescript
+const [passwordData, setPasswordData] = useState({
+  currentPassword: '',
+  newPassword: '',
+  confirmPassword: '',
+});
+
+const { changeAdminPassword } = useAdminStore();
+
+const handleChangePassword = async () => {
+  if (passwordData.newPassword !== passwordData.confirmPassword) {
+    enqueueSnackbar('New passwords do not match', { variant: 'error' });
+    return;
+  }
+
+  if (passwordData.newPassword.length < 6) {
+    enqueueSnackbar('Password must be at least 6 characters long', { variant: 'error' });
+    return;
+  }
+
+  try {
+    const success = await changeAdminPassword(
+      passwordData.currentPassword,
+      passwordData.newPassword
+    );
+
+    if (success) {
+      enqueueSnackbar('Password changed successfully!', { variant: 'success' });
+      setPasswordData({
+        currentPassword: '',
+        newPassword: '',
+        confirmPassword: '',
+      });
+    } else {
+      enqueueSnackbar('Current password is incorrect', { variant: 'error' });
+    }
+  } catch (error) {
+    enqueueSnackbar('Failed to change password', { variant: 'error' });
+  }
+};
+```
+
+## 🎯 First-Time Setup
+
+### Setup Detection
+```typescript
+const [showFirstTimeSetup, setShowFirstTimeSetup] = useState(false);
+
+// Load first-time setup status
+useEffect(() => {
+  if (settings) {
+    setShowFirstTimeSetup(settings.firstTimeSetup || false);
+  }
+}, [settings]);
+```
+
+### Setup Completion
+```typescript
+const { completeFirstTimeSetup } = useAdminStore();
+
+const handleCompleteFirstTimeSetup = async () => {
+  try {
+    await completeFirstTimeSetup();
+    setShowFirstTimeSetup(false);
+    enqueueSnackbar('First-time setup completed!', { variant: 'success' });
+  } catch (error) {
+    enqueueSnackbar('Failed to complete setup', { variant: 'error' });
+  }
+};
+```
+
+### Setup Notification
+```typescript
+{showFirstTimeSetup && (
+  <Alert severity="info" sx={{ mb: 3 }}>
+    <Typography variant="subtitle2" gutterBottom>
+      Welcome to your 3D Screen Configurator Admin Panel!
+    </Typography>
+    <Typography variant="body2">
+      This appears to be your first time using the admin panel.
+      The default password is "123456".
+      Please update your admin profile and change the password for security.
+    </Typography>
+    <Box sx={{ mt: 2 }}>
+      <Button
+        variant="contained"
+        size="small"
+        onClick={handleCompleteFirstTimeSetup}
+      >
+        I've Set Up My Profile
+      </Button>
+    </Box>
+  </Alert>
+)}
+```
+
+## 🔄 Data Synchronization
+
+### Real-time Updates
+```typescript
+// All database operations automatically refresh the store
+const { refreshData } = useAdminStore();
+
+// Manual refresh if needed
+const handleRefresh = async () => {
+  await refreshData();
+  enqueueSnackbar('Data refreshed!', { variant: 'info' });
+};
+```
+
+### Loading States
+```typescript
+const { isLoading } = useAdminStore();
+
+// Show loading indicators
+{isLoading && (
+  <Box display="flex" justifyContent="center" p={2}>
+    <CircularProgress size={24} />
+  </Box>
+)}
+```
+
+## 🚨 Error Handling
+
+### User-Friendly Messages
+```typescript
+import { enqueueSnackbar } from 'notistack';
+
+// Success messages
+enqueueSnackbar('Operation completed successfully!', { variant: 'success' });
+
+// Error messages
+enqueueSnackbar('Operation failed. Please try again.', { variant: 'error' });
+
+// Info messages
+enqueueSnackbar('Data has been updated', { variant: 'info' });
+```
+
+### Form Validation
+```typescript
+// Required field validation
+const isFormValid = newModel.name && newModel.value && newModel.modelPath;
+
+// Disable submit button
+<Button
+  disabled={!isFormValid || isLoading}
+  onClick={handleSubmit}
+>
+  {isLoading ? 'Saving...' : 'Save'}
+</Button>
+```
+
+## 🎨 UI Patterns
+
+### Consistent Layout
+```typescript
+// Form sections
+<Box sx={{ mb: 3, p: 2, bgcolor: 'grey.50', borderRadius: 1, border: '1px solid', borderColor: 'divider' }}>
+  <Typography variant="subtitle1" gutterBottom>
+    Section Title
+  </Typography>
+  {/* Form content */}
+</Box>
+
+// Action buttons
+<Box display="flex" gap={1}>
+  <Button variant="contained" startIcon={<Save />}>
+    Save
+  </Button>
+  <Button variant="outlined" startIcon={<Cancel />}>
+    Cancel
+  </Button>
+</Box>
+```
+
+### Responsive Design
+```typescript
+// Responsive form layout
+<Box display="flex" flexDirection={{ xs: 'column', md: 'row' }} gap={2}>
+  <TextField fullWidth label="Field 1" />
+  <TextField fullWidth label="Field 2" />
+</Box>
+```
+
+## 🔧 Best Practices
+
+### Form Management
+- Clear form state after successful submission
+- Provide visual feedback for all operations
+- Validate input data before submission
+- Handle loading states appropriately
+
+### User Experience
+- Show progress indicators for long operations
+- Provide clear success/error messages
+- Use consistent button styling and placement
+- Implement keyboard navigation
+
+### Data Integrity
+- Always validate data before saving
+- Provide confirmation dialogs for destructive actions
+- Implement proper error recovery
+- Maintain data consistency across operations
+
+### Performance
+- Use pagination for large datasets
+- Implement lazy loading for heavy components
+- Optimize re-renders with proper state management
+- Cache frequently accessed data
+
+## 🧪 Testing Patterns
+
+### Component Testing
+```typescript
+describe('AdminPanel', () => {
+  it('renders all tabs correctly', () => {
+    render(<AdminPanel />);
+    expect(screen.getByText('Models')).toBeInTheDocument();
+    expect(screen.getByText('Settings')).toBeInTheDocument();
+    expect(screen.getByText('Admin Profile')).toBeInTheDocument();
+  });
+
+  it('handles model addition', async () => {
+    render(<AdminPanel />);
+    // Test form submission
+  });
+});
+```
+
+### Integration Testing
+```typescript
+it('completes full admin workflow', async () => {
+  // Login -> Add model -> Update profile -> Change password
+  // Verify all operations work together
+});
+```

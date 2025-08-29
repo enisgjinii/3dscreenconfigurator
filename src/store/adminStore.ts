@@ -55,12 +55,17 @@ export interface AdminState {
   // Export/Import JSON
   exportJSON: () => string;
   importJSON: (json: string) => boolean;
-  
+
   // Database file operations
   exportDatabaseToFile: () => void;
   importDatabaseFromFile: (file: File) => Promise<boolean>;
   getDatabaseAsJSON: () => string;
   resetDatabase: () => void;
+
+  // Admin profile management
+  updateAdminProfile: (profile: { name: string; email: string; phone: string; company: string }) => Promise<void>;
+  changeAdminPassword: (currentPassword: string, newPassword: string) => Promise<boolean>;
+  completeFirstTimeSetup: () => Promise<void>;
 
 }
 
@@ -347,6 +352,52 @@ export const useAdminStore = create<AdminState>()(
           } catch (error) {
             console.error('Error resetting database:', error);
             alert('Failed to reset database.');
+          }
+        },
+
+        // Admin profile management
+        updateAdminProfile: async (profile) => {
+          try {
+            database.updateSettings({
+              adminName: profile.name,
+              adminEmail: profile.email,
+              adminPhone: profile.phone,
+              adminCompany: profile.company,
+            });
+            await get().refreshData();
+          } catch (error) {
+            console.error('Error updating admin profile:', error);
+            throw error;
+          }
+        },
+
+        changeAdminPassword: async (currentPassword, newPassword) => {
+          try {
+            const settings = database.getSettings();
+            if (settings.adminPassword !== currentPassword) {
+              return false;
+            }
+
+            database.updateSettings({
+              adminPassword: newPassword,
+            });
+            await get().refreshData();
+            return true;
+          } catch (error) {
+            console.error('Error changing admin password:', error);
+            return false;
+          }
+        },
+
+        completeFirstTimeSetup: async () => {
+          try {
+            database.updateSettings({
+              firstTimeSetup: false,
+            });
+            await get().refreshData();
+          } catch (error) {
+            console.error('Error completing first time setup:', error);
+            throw error;
           }
         },
 

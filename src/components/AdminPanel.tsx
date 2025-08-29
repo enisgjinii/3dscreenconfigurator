@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Dialog,
   DialogTitle,
@@ -18,6 +18,8 @@ import {
   CardContent,
   Switch,
   FormControlLabel,
+  Tabs,
+  Tab,
 } from '@mui/material';
 import {
   Delete,
@@ -30,12 +32,13 @@ import {
   Upload,
 } from '@mui/icons-material';
 import { useAdminStore } from '@/store/adminStore';
-import type { ModelData } from '@/lib/database';
+import type { ModelData, AppSettings } from '@/lib/database';
 import { enqueueSnackbar } from 'notistack';
 
 export const AdminPanel: React.FC = () => {
   const {
     models,
+    settings,
     isAdminPanelOpen,
     closeAdminPanel,
     addModel,
@@ -45,6 +48,9 @@ export const AdminPanel: React.FC = () => {
     exportDatabaseToFile,
     importDatabaseFromFile,
     resetDatabase,
+    updateAdminProfile,
+    changeAdminPassword,
+    completeFirstTimeSetup,
   } = useAdminStore();
 
   const [newModel, setNewModel] = useState<Partial<ModelData>>({
@@ -62,6 +68,88 @@ export const AdminPanel: React.FC = () => {
   const [editingModel, setEditingModel] = useState<ModelData | null>(null);
   const [showEditForm, setShowEditForm] = useState(false);
   const [fileInputKey, setFileInputKey] = useState(0);
+
+  // Admin profile state
+  const [adminProfile, setAdminProfile] = useState({
+    name: '',
+    email: '',
+    phone: '',
+    company: '',
+  });
+
+  // Password change state
+  const [passwordData, setPasswordData] = useState({
+    currentPassword: '',
+    newPassword: '',
+    confirmPassword: '',
+  });
+
+  // First-time setup state
+  const [showFirstTimeSetup, setShowFirstTimeSetup] = useState(false);
+
+  // Tab state
+  const [activeTab, setActiveTab] = useState<'models' | 'settings' | 'profile'>('models');
+
+  // Load admin profile data when panel opens
+  useEffect(() => {
+    if (isAdminPanelOpen && settings) {
+      setAdminProfile({
+        name: settings.adminName || '',
+        email: settings.adminEmail || '',
+        phone: settings.adminPhone || '',
+        company: settings.adminCompany || '',
+      });
+      setShowFirstTimeSetup(settings.firstTimeSetup || false);
+    }
+  }, [isAdminPanelOpen, settings]);
+
+  // Admin profile handlers
+  const handleUpdateProfile = async () => {
+    try {
+      await updateAdminProfile(adminProfile);
+      enqueueSnackbar('Admin profile updated successfully!', { variant: 'success' });
+    } catch (error) {
+      enqueueSnackbar('Failed to update admin profile', { variant: 'error' });
+    }
+  };
+
+  const handleChangePassword = async () => {
+    if (passwordData.newPassword !== passwordData.confirmPassword) {
+      enqueueSnackbar('New passwords do not match', { variant: 'error' });
+      return;
+    }
+
+    if (passwordData.newPassword.length < 6) {
+      enqueueSnackbar('Password must be at least 6 characters long', { variant: 'error' });
+      return;
+    }
+
+    try {
+      const success = await changeAdminPassword(passwordData.currentPassword, passwordData.newPassword);
+      if (success) {
+        enqueueSnackbar('Password changed successfully!', { variant: 'success' });
+        setPasswordData({
+          currentPassword: '',
+          newPassword: '',
+          confirmPassword: '',
+        });
+      } else {
+        enqueueSnackbar('Current password is incorrect', { variant: 'error' });
+      }
+    } catch (error) {
+      enqueueSnackbar('Failed to change password', { variant: 'error' });
+    }
+  };
+
+  const handleCompleteFirstTimeSetup = async () => {
+    try {
+      await completeFirstTimeSetup();
+      setShowFirstTimeSetup(false);
+      enqueueSnackbar('First-time setup completed!', { variant: 'success' });
+    } catch (error) {
+      enqueueSnackbar('Failed to complete setup', { variant: 'error' });
+    }
+  };
 
   const handleSaveModel = () => {
     if (newModel.name && newModel.value && newModel.modelPath) {
@@ -146,335 +234,370 @@ export const AdminPanel: React.FC = () => {
       fullWidth
     >
       <DialogTitle>
-        <Box display="flex" alignItems="center" justifyContent="space-between">
-          <Box display="flex" alignItems="center" gap={1}>
-            <Settings />
-            <Typography variant="h6">Admin Panel</Typography>
-            <Chip label={`${models.length} Models`} color="primary" size="small" />
-          </Box>
-          <Button
-            startIcon={<Add />}
-            variant="contained"
-            onClick={() => setShowAddForm(!showAddForm)}
-            size="small"
-          >
-            {showAddForm ? 'Cancel' : 'Add Model'}
-          </Button>
+        <Box display="flex" alignItems="center" gap={1}>
+          <Settings />
+          <Typography variant="h6">Admin Panel</Typography>
+          <Chip label={`${models.length} Models`} color="primary" size="small" />
         </Box>
       </DialogTitle>
       
             <DialogContent>
-        {/* Database Operations */}
-        <Box sx={{ mb: 3, p: 2, bgcolor: 'grey.50', borderRadius: 1, border: '1px solid', borderColor: 'divider' }}>
-          <Typography variant="subtitle1" gutterBottom>
-            Database Operations
-          </Typography>
-          <Box display="flex" gap={2}>
-            <Button
-              startIcon={<Download />}
-              variant="contained"
-              onClick={handleExportDatabase}
-              color="primary"
-              size="small"
-            >
-              Export Database
-            </Button>
-            <Button
-              startIcon={<Upload />}
-              variant="outlined"
-              component="label"
-              color="primary"
-              size="small"
-            >
-              Import Database
-              <input
-                key={fileInputKey}
-                type="file"
-                accept=".json"
-                hidden
-                onChange={handleImportDatabase}
-              />
-            </Button>
-            <Button
-              variant="outlined"
-              color="error"
-              size="small"
-              onClick={resetDatabase}
-            >
-              Reset Database
-            </Button>
-          </Box>
+        {/* First Time Setup Alert */}
+        {showFirstTimeSetup && (
+          <Alert severity="info" sx={{ mb: 3 }}>
+            <Typography variant="subtitle2" gutterBottom>
+              Welcome to your 3D Screen Configurator Admin Panel!
+            </Typography>
+            <Typography variant="body2">
+              This appears to be your first time using the admin panel. The default password is "123456".
+              Please update your admin profile and change the password for security.
+            </Typography>
+            <Box sx={{ mt: 2 }}>
+              <Button
+                variant="contained"
+                size="small"
+                onClick={handleCompleteFirstTimeSetup}
+              >
+                I've Set Up My Profile
+              </Button>
+            </Box>
+          </Alert>
+        )}
+
+        {/* Tabs */}
+        <Box sx={{ borderBottom: 1, borderColor: 'divider', mb: 3 }}>
+          <Tabs value={activeTab} onChange={(_, newValue) => setActiveTab(newValue)}>
+            <Tab label="Models" value="models" />
+            <Tab label="Settings" value="settings" />
+            <Tab label="Admin Profile" value="profile" />
+          </Tabs>
         </Box>
 
-        {/* Add New Model Form */}
-        {showAddForm && (
-          <Box sx={{ mb: 3, p: 2, bgcolor: 'grey.50', borderRadius: 1, border: '1px solid', borderColor: 'divider' }}>
-            <Typography variant="subtitle1" gutterBottom>
-              Add New Model
-            </Typography>
-            <Box display="flex" flexDirection="column" gap={2}>
+        {/* Tab Content */}
+        {activeTab === 'models' && (
+          <>
+            {/* Database Operations */}
+            <Box sx={{ mb: 3, p: 2, bgcolor: 'grey.50', borderRadius: 1, border: '1px solid', borderColor: 'divider' }}>
+              <Typography variant="subtitle1" gutterBottom>
+                Database Operations
+              </Typography>
               <Box display="flex" gap={2}>
-                <TextField
-                  fullWidth
-                  label="Model Name"
-                  value={newModel.name}
-                  onChange={(e) => setNewModel({ ...newModel, name: e.target.value })}
-                  size="small"
-                />
-                <TextField
-                  fullWidth
-                  label="Model Value"
-                  value={newModel.value}
-                  onChange={(e) => setNewModel({ ...newModel, value: e.target.value })}
-                  size="small"
-                />
-              </Box>
-              
-              <TextField
-                fullWidth
-                label="Model Path (e.g. /MyModel.glb)"
-                value={newModel.modelPath}
-                onChange={(e) => setNewModel({ ...newModel, modelPath: e.target.value })}
-                size="small"
-                placeholder="Path to your .glb file in public folder"
-              />
-              
-              <Box display="flex" gap={2}>
-                <TextField
-                  fullWidth
-                  label="Category"
-                  value={newModel.category}
-                  onChange={(e) => setNewModel({ ...newModel, category: e.target.value })}
-                  size="small"
-                />
-                <TextField
-                  fullWidth
-                  label="Description"
-                  value={newModel.description}
-                  onChange={(e) => setNewModel({ ...newModel, description: e.target.value })}
-                  size="small"
-                />
-              </Box>
-              
-              <Box display="flex" gap={2}>
-                <Box flex={1}>
-                  <TextField
-                    fullWidth
-                    label="Required Width"
-                    type="number"
-                    value={newModel.requiredDimensions?.width || 1024}
-                    onChange={(e) => setNewModel({ 
-                      ...newModel, 
-                      requiredDimensions: { 
-                        ...newModel.requiredDimensions, 
-                        width: parseInt(e.target.value) || 1024,
-                        height: newModel.requiredDimensions?.height || 1024
-                      } 
-                    })}
-                    size="small"
-                  />
-                </Box>
-                <Box flex={1}>
-                  <TextField
-                    fullWidth
-                    label="Required Height"
-                    type="number"
-                    value={newModel.requiredDimensions?.height || 1024}
-                    onChange={(e) => setNewModel({ 
-                      ...newModel, 
-                      requiredDimensions: { 
-                        ...newModel.requiredDimensions, 
-                        width: newModel.requiredDimensions?.width || 1024,
-                        height: parseInt(e.target.value) || 1024 
-                      } 
-                    })}
-                    size="small"
-                  />
-                </Box>
-              </Box>
-              
-              <Box display="flex" gap={2}>
-                <FormControlLabel
-                  control={
-                    <Switch
-                      checked={newModel.visibleToUsers ?? true}
-                      onChange={(e) => setNewModel({ ...newModel, visibleToUsers: e.target.checked })}
-                    />
-                  }
-                  label="Visible to Users"
-                />
-                <FormControlLabel
-                  control={
-                    <Switch
-                      checked={newModel.allowCameraControls ?? true}
-                      onChange={(e) => setNewModel({ ...newModel, allowCameraControls: e.target.checked })}
-                    />
-                  }
-                  label="Allow Camera Controls"
-                />
-              </Box>
-              
-              <Box display="flex" gap={1}>
                 <Button
-                  startIcon={<Save />}
+                  startIcon={<Download />}
                   variant="contained"
-                  onClick={handleSaveModel}
-                  disabled={!newModel.name || !newModel.value || !newModel.modelPath}
+                  onClick={handleExportDatabase}
+                  color="primary"
                   size="small"
                 >
-                  Save Model
+                  Export Database
                 </Button>
                 <Button
-                  startIcon={<Cancel />}
+                  startIcon={<Upload />}
                   variant="outlined"
-                  onClick={() => setShowAddForm(false)}
+                  component="label"
+                  color="primary"
                   size="small"
                 >
-                  Cancel
+                  Import Database
+                  <input
+                    key={fileInputKey}
+                    type="file"
+                    accept=".json"
+                    hidden
+                    onChange={handleImportDatabase}
+                  />
+                </Button>
+                <Button
+                  variant="outlined"
+                  color="error"
+                  size="small"
+                  onClick={resetDatabase}
+                >
+                  Reset Database
                 </Button>
               </Box>
             </Box>
-          </Box>
-        )}
 
-        {/* Edit Model Form */}
-        {showEditForm && editingModel && (
-          <Box sx={{ mb: 3, p: 2, bgcolor: 'blue.50', borderRadius: 1, border: '1px solid', borderColor: 'primary.main' }}>
-            <Typography variant="subtitle1" gutterBottom>
-              Edit Model: {editingModel.name}
-            </Typography>
-            <Box display="flex" flexDirection="column" gap={2}>
-              <Box display="flex" gap={2}>
-                <TextField
-                  fullWidth
-                  label="Model Name"
-                  value={editingModel.name}
-                  onChange={(e) => setEditingModel({ ...editingModel, name: e.target.value })}
-                  size="small"
-                />
-                <TextField
-                  fullWidth
-                  label="Model Value"
-                  value={editingModel.value}
-                  onChange={(e) => setEditingModel({ ...editingModel, value: e.target.value })}
-                  size="small"
-                />
-              </Box>
-              
-              <TextField
-                fullWidth
-                label="Model Path"
-                value={editingModel.modelPath}
-                onChange={(e) => setEditingModel({ ...editingModel, modelPath: e.target.value })}
+            {/* Add Model Button */}
+            <Box sx={{ mb: 3 }}>
+              <Button
+                startIcon={<Add />}
+                variant="contained"
+                onClick={() => setShowAddForm(!showAddForm)}
                 size="small"
-              />
-              
-              <Box display="flex" gap={2}>
-                <TextField
-                  fullWidth
-                  label="Category"
-                  value={editingModel.category || ''}
-                  onChange={(e) => setEditingModel({ ...editingModel, category: e.target.value })}
-                  size="small"
-                />
-                <TextField
-                  fullWidth
-                  label="Description"
-                  value={editingModel.description || ''}
-                  onChange={(e) => setEditingModel({ ...editingModel, description: e.target.value })}
-                  size="small"
-                />
-              </Box>
-              
-              <Box display="flex" gap={2}>
-                <Box flex={1}>
-                  <TextField
-                    fullWidth
-                    label="Required Width"
-                    type="number"
-                    value={editingModel.requiredDimensions?.width || 1024}
-                    onChange={(e) => setEditingModel({ 
-                      ...editingModel, 
-                      requiredDimensions: { 
-                        ...editingModel.requiredDimensions, 
-                        width: parseInt(e.target.value) || 1024,
-                        height: editingModel.requiredDimensions?.height || 1024
-                      } 
-                    })}
-                    size="small"
-                  />
-                </Box>
-                <Box flex={1}>
-                  <TextField
-                    fullWidth
-                    label="Required Height"
-                    type="number"
-                    value={editingModel.requiredDimensions?.height || 1024}
-                    onChange={(e) => setEditingModel({ 
-                      ...editingModel, 
-                      requiredDimensions: { 
-                        ...editingModel.requiredDimensions, 
-                        width: editingModel.requiredDimensions?.width || 1024,
-                        height: parseInt(e.target.value) || 1024 
-                      } 
-                    })}
-                    size="small"
-                  />
-                </Box>
-              </Box>
-              
-              <Box display="flex" gap={2}>
-                <FormControlLabel
-                  control={
-                    <Switch
-                      checked={editingModel.visibleToUsers ?? true}
-                      onChange={(e) => setEditingModel({ ...editingModel, visibleToUsers: e.target.checked })}
-                    />
-                  }
-                  label="Visible to Users"
-                />
-                <FormControlLabel
-                  control={
-                    <Switch
-                      checked={editingModel.allowCameraControls ?? true}
-                      onChange={(e) => setEditingModel({ ...editingModel, allowCameraControls: e.target.checked })}
-                    />
-                  }
-                  label="Allow Camera Controls"
-                />
-              </Box>
-              
-              <Box display="flex" gap={1}>
-                <Button
-                  startIcon={<Save />}
-                  variant="contained"
-                  onClick={handleSaveEdit}
-                  disabled={!editingModel.name || !editingModel.value || !editingModel.modelPath}
-                  size="small"
-                >
-                  Save Changes
-                </Button>
-                <Button
-                  startIcon={<Cancel />}
-                  variant="outlined"
-                  onClick={() => {
-                    setEditingModel(null);
-                    setShowEditForm(false);
-                  }}
-                  size="small"
-                >
-                  Cancel
-                </Button>
-              </Box>
+              >
+                {showAddForm ? 'Cancel' : 'Add Model'}
+              </Button>
             </Box>
-          </Box>
-        )}
 
-        {/* Models List */}
-        <Box>
-          <Typography variant="h6" gutterBottom textAlign="center">
-            Models ({models.length})
-          </Typography>
+            {/* Add New Model Form */}
+            {showAddForm && (
+              <Box sx={{ mb: 3, p: 2, bgcolor: 'grey.50', borderRadius: 1, border: '1px solid', borderColor: 'divider' }}>
+                <Typography variant="subtitle1" gutterBottom>
+                  Add New Model
+                </Typography>
+                <Box display="flex" flexDirection="column" gap={2}>
+                  <Box display="flex" gap={2}>
+                    <TextField
+                      fullWidth
+                      label="Model Name"
+                      value={newModel.name}
+                      onChange={(e) => setNewModel({ ...newModel, name: e.target.value })}
+                      size="small"
+                    />
+                    <TextField
+                      fullWidth
+                      label="Model Value"
+                      value={newModel.value}
+                      onChange={(e) => setNewModel({ ...newModel, value: e.target.value })}
+                      size="small"
+                    />
+                  </Box>
+
+                  <TextField
+                    fullWidth
+                    label="Model Path (e.g. /MyModel.glb)"
+                    value={newModel.modelPath}
+                    onChange={(e) => setNewModel({ ...newModel, modelPath: e.target.value })}
+                    size="small"
+                    placeholder="Path to your .glb file in public folder"
+                  />
+
+                  <Box display="flex" gap={2}>
+                    <TextField
+                      fullWidth
+                      label="Category"
+                      value={newModel.category}
+                      onChange={(e) => setNewModel({ ...newModel, category: e.target.value })}
+                      size="small"
+                    />
+                    <TextField
+                      fullWidth
+                      label="Description"
+                      value={newModel.description}
+                      onChange={(e) => setNewModel({ ...newModel, description: e.target.value })}
+                      size="small"
+                    />
+                  </Box>
+
+                  <Box display="flex" gap={2}>
+                    <Box flex={1}>
+                      <TextField
+                        fullWidth
+                        label="Required Width"
+                        type="number"
+                        value={newModel.requiredDimensions?.width || 1024}
+                        onChange={(e) => setNewModel({
+                          ...newModel,
+                          requiredDimensions: {
+                            ...newModel.requiredDimensions,
+                            width: parseInt(e.target.value) || 1024,
+                            height: newModel.requiredDimensions?.height || 1024
+                          }
+                        })}
+                        size="small"
+                      />
+                    </Box>
+                    <Box flex={1}>
+                      <TextField
+                        fullWidth
+                        label="Required Height"
+                        type="number"
+                        value={newModel.requiredDimensions?.height || 1024}
+                        onChange={(e) => setNewModel({
+                          ...newModel,
+                          requiredDimensions: {
+                            ...newModel.requiredDimensions,
+                            width: newModel.requiredDimensions?.width || 1024,
+                            height: parseInt(e.target.value) || 1024
+                          }
+                        })}
+                        size="small"
+                      />
+                    </Box>
+                  </Box>
+
+                  <Box display="flex" gap={2}>
+                    <FormControlLabel
+                      control={
+                        <Switch
+                          checked={newModel.visibleToUsers ?? true}
+                          onChange={(e) => setNewModel({ ...newModel, visibleToUsers: e.target.checked })}
+                        />
+                      }
+                      label="Visible to Users"
+                    />
+                    <FormControlLabel
+                      control={
+                        <Switch
+                          checked={newModel.allowCameraControls ?? true}
+                          onChange={(e) => setNewModel({ ...newModel, allowCameraControls: e.target.checked })}
+                        />
+                      }
+                      label="Allow Camera Controls"
+                    />
+                  </Box>
+
+                  <Box display="flex" gap={1}>
+                    <Button
+                      startIcon={<Save />}
+                      variant="contained"
+                      onClick={handleSaveModel}
+                      disabled={!newModel.name || !newModel.value || !newModel.modelPath}
+                      size="small"
+                    >
+                      Save Model
+                    </Button>
+                    <Button
+                      startIcon={<Cancel />}
+                      variant="outlined"
+                      onClick={() => setShowAddForm(false)}
+                      size="small"
+                    >
+                      Cancel
+                    </Button>
+                  </Box>
+                </Box>
+              </Box>
+            )}
+            {/* Edit Model Form */}
+            {showEditForm && editingModel && (
+              <Box sx={{ mb: 3, p: 2, bgcolor: 'blue.50', borderRadius: 1, border: '1px solid', borderColor: 'primary.main' }}>
+                <Typography variant="subtitle1" gutterBottom>
+                  Edit Model: {editingModel.name}
+                </Typography>
+                <Box display="flex" flexDirection="column" gap={2}>
+                  <Box display="flex" gap={2}>
+                    <TextField
+                      fullWidth
+                      label="Model Name"
+                      value={editingModel.name}
+                      onChange={(e) => setEditingModel({ ...editingModel, name: e.target.value })}
+                      size="small"
+                    />
+                    <TextField
+                      fullWidth
+                      label="Model Value"
+                      value={editingModel.value}
+                      onChange={(e) => setEditingModel({ ...editingModel, value: e.target.value })}
+                      size="small"
+                    />
+                  </Box>
+
+                  <TextField
+                    fullWidth
+                    label="Model Path"
+                    value={editingModel.modelPath}
+                    onChange={(e) => setEditingModel({ ...editingModel, modelPath: e.target.value })}
+                    size="small"
+                  />
+
+                  <Box display="flex" gap={2}>
+                    <TextField
+                      fullWidth
+                      label="Category"
+                      value={editingModel.category || ''}
+                      onChange={(e) => setEditingModel({ ...editingModel, category: e.target.value })}
+                      size="small"
+                    />
+                    <TextField
+                      fullWidth
+                      label="Description"
+                      value={editingModel.description || ''}
+                      onChange={(e) => setEditingModel({ ...editingModel, description: e.target.value })}
+                      size="small"
+                    />
+                  </Box>
+
+                  <Box display="flex" gap={2}>
+                    <Box flex={1}>
+                      <TextField
+                        fullWidth
+                        label="Required Width"
+                        type="number"
+                        value={editingModel.requiredDimensions?.width || 1024}
+                        onChange={(e) => setEditingModel({
+                          ...editingModel,
+                          requiredDimensions: {
+                            ...editingModel.requiredDimensions,
+                            width: parseInt(e.target.value) || 1024,
+                            height: editingModel.requiredDimensions?.height || 1024
+                          }
+                        })}
+                        size="small"
+                      />
+                    </Box>
+                    <Box flex={1}>
+                      <TextField
+                        fullWidth
+                        label="Required Height"
+                        type="number"
+                        value={editingModel.requiredDimensions?.height || 1024}
+                        onChange={(e) => setEditingModel({
+                          ...editingModel,
+                          requiredDimensions: {
+                            ...editingModel.requiredDimensions,
+                            width: editingModel.requiredDimensions?.width || 1024,
+                            height: parseInt(e.target.value) || 1024
+                          }
+                        })}
+                        size="small"
+                      />
+                    </Box>
+                  </Box>
+
+                  <Box display="flex" gap={2}>
+                    <FormControlLabel
+                      control={
+                        <Switch
+                          checked={editingModel.visibleToUsers ?? true}
+                          onChange={(e) => setEditingModel({ ...editingModel, visibleToUsers: e.target.checked })}
+                        />
+                      }
+                      label="Visible to Users"
+                    />
+                    <FormControlLabel
+                      control={
+                        <Switch
+                          checked={editingModel.allowCameraControls ?? true}
+                          onChange={(e) => setEditingModel({ ...editingModel, allowCameraControls: e.target.checked })}
+                        />
+                      }
+                      label="Allow Camera Controls"
+                    />
+                  </Box>
+
+                  <Box display="flex" gap={1}>
+                    <Button
+                      startIcon={<Save />}
+                      variant="contained"
+                      onClick={handleSaveEdit}
+                      disabled={!editingModel.name || !editingModel.value || !editingModel.modelPath}
+                      size="small"
+                    >
+                      Save Changes
+                    </Button>
+                    <Button
+                      startIcon={<Cancel />}
+                      variant="outlined"
+                      onClick={() => {
+                        setEditingModel(null);
+                        setShowEditForm(false);
+                      }}
+                      size="small"
+                    >
+                      Cancel
+                    </Button>
+                  </Box>
+                </Box>
+              </Box>
+            )}
+
+            {/* Models List */}
+            <Box>
+              <Typography variant="h6" gutterBottom textAlign="center">
+                Models ({models.length})
+              </Typography>
           
           {models.length === 0 ? (
             <Alert severity="info" sx={{ textAlign: 'center' }}>
@@ -554,7 +677,176 @@ export const AdminPanel: React.FC = () => {
               ))}
             </Box>
           )}
-        </Box>
+            </Box>
+          </>
+        )}
+
+        {/* Admin Profile Tab */}
+        {activeTab === 'profile' && (
+          <Box sx={{ p: 2 }}>
+            <Typography variant="h6" gutterBottom>
+              Admin Profile
+            </Typography>
+
+            {/* Admin Profile Form */}
+            <Box sx={{ mb: 3, p: 2, bgcolor: 'grey.50', borderRadius: 1, border: '1px solid', borderColor: 'divider' }}>
+              <Typography variant="subtitle1" gutterBottom>
+                Personal Information
+              </Typography>
+              <Box display="flex" flexDirection="column" gap={2}>
+                <Box display="flex" gap={2}>
+                  <TextField
+                    fullWidth
+                    label="Full Name"
+                    value={adminProfile.name}
+                    onChange={(e) => setAdminProfile({ ...adminProfile, name: e.target.value })}
+                    size="small"
+                    placeholder="Enter your full name"
+                  />
+                  <TextField
+                    fullWidth
+                    label="Email"
+                    type="email"
+                    value={adminProfile.email}
+                    onChange={(e) => setAdminProfile({ ...adminProfile, email: e.target.value })}
+                    size="small"
+                    placeholder="Enter your email"
+                  />
+                </Box>
+
+                <Box display="flex" gap={2}>
+                  <TextField
+                    fullWidth
+                    label="Phone"
+                    value={adminProfile.phone}
+                    onChange={(e) => setAdminProfile({ ...adminProfile, phone: e.target.value })}
+                    size="small"
+                    placeholder="Enter your phone number"
+                  />
+                  <TextField
+                    fullWidth
+                    label="Company"
+                    value={adminProfile.company}
+                    onChange={(e) => setAdminProfile({ ...adminProfile, company: e.target.value })}
+                    size="small"
+                    placeholder="Enter your company name"
+                  />
+                </Box>
+
+                <Box display="flex" gap={1} sx={{ mt: 2 }}>
+                  <Button
+                    startIcon={<Save />}
+                    variant="contained"
+                    onClick={handleUpdateProfile}
+                    size="small"
+                  >
+                    Update Profile
+                  </Button>
+                </Box>
+              </Box>
+            </Box>
+
+            {/* Password Change Form */}
+            <Box sx={{ p: 2, bgcolor: 'grey.50', borderRadius: 1, border: '1px solid', borderColor: 'divider' }}>
+              <Typography variant="subtitle1" gutterBottom>
+                Change Password
+              </Typography>
+              <Box display="flex" flexDirection="column" gap={2}>
+                <TextField
+                  fullWidth
+                  label="Current Password"
+                  type="password"
+                  value={passwordData.currentPassword}
+                  onChange={(e) => setPasswordData({ ...passwordData, currentPassword: e.target.value })}
+                  size="small"
+                />
+
+                <TextField
+                  fullWidth
+                  label="New Password"
+                  type="password"
+                  value={passwordData.newPassword}
+                  onChange={(e) => setPasswordData({ ...passwordData, newPassword: e.target.value })}
+                  size="small"
+                  helperText="Password must be at least 6 characters long"
+                />
+
+                <TextField
+                  fullWidth
+                  label="Confirm New Password"
+                  type="password"
+                  value={passwordData.confirmPassword}
+                  onChange={(e) => setPasswordData({ ...passwordData, confirmPassword: e.target.value })}
+                  size="small"
+                />
+
+                <Box display="flex" gap={1} sx={{ mt: 2 }}>
+                  <Button
+                    startIcon={<Save />}
+                    variant="contained"
+                    color="primary"
+                    onClick={handleChangePassword}
+                    disabled={!passwordData.currentPassword || !passwordData.newPassword || !passwordData.confirmPassword}
+                    size="small"
+                  >
+                    Change Password
+                  </Button>
+                </Box>
+              </Box>
+            </Box>
+          </Box>
+        )}
+
+        {/* Settings Tab */}
+        {activeTab === 'settings' && (
+          <Box sx={{ p: 2 }}>
+            <Typography variant="h6" gutterBottom>
+              Application Settings
+            </Typography>
+
+            {/* Database Operations */}
+            <Box sx={{ mb: 3, p: 2, bgcolor: 'grey.50', borderRadius: 1, border: '1px solid', borderColor: 'divider' }}>
+              <Typography variant="subtitle1" gutterBottom>
+                Database Operations
+              </Typography>
+              <Box display="flex" gap={2}>
+                <Button
+                  startIcon={<Download />}
+                  variant="contained"
+                  onClick={handleExportDatabase}
+                  color="primary"
+                  size="small"
+                >
+                  Export Database
+                </Button>
+                <Button
+                  startIcon={<Upload />}
+                  variant="outlined"
+                  component="label"
+                  color="primary"
+                  size="small"
+                >
+                  Import Database
+                  <input
+                    key={fileInputKey}
+                    type="file"
+                    accept=".json"
+                    hidden
+                    onChange={handleImportDatabase}
+                  />
+                </Button>
+                <Button
+                  variant="outlined"
+                  color="error"
+                  size="small"
+                  onClick={resetDatabase}
+                >
+                  Reset Database
+                </Button>
+              </Box>
+            </Box>
+          </Box>
+        )}
       </DialogContent>
       
       <DialogActions>

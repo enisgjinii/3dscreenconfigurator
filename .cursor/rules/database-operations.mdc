@@ -1,0 +1,236 @@
+---
+globs: *.ts,*.tsx
+description: Database operations and patterns
+---
+# Database Operations Guide
+
+## 💾 Database Architecture
+
+This application uses a browser-based localStorage database system implemented in [src/lib/database.ts](mdc:src/lib/database.ts). All data persists locally in the browser.
+
+## 📊 Database Schema
+
+### Core Interfaces
+```typescript
+interface DatabaseSchema {
+  models: ModelData[];
+  settings: AppSettings;
+  users: UserData[];
+  sessions: SessionData[];
+  metadata: {
+    version: string;
+    lastUpdated: string;
+    createdAt: string;
+  };
+}
+```
+
+### Model Data Structure
+```typescript
+interface ModelData {
+  id: string;
+  name: string;
+  value: string;
+  modelPath: string;
+  requiredDimensions: { width: number; height: number };
+  category?: string;
+  description?: string;
+  visibleToUsers: boolean;
+  allowCameraControls: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+```
+
+### Settings Structure
+```typescript
+interface AppSettings {
+  // Camera & Controls
+  allowUserCameraControls: boolean;
+  enableUndoRedo: boolean;
+
+  // File Handling
+  maxFileSize: number; // 10MB default
+  allowedFormats: string[];
+
+  // Rendering
+  defaultLightingPreset: string;
+  defaultExportFormat: string;
+  defaultExportQuality: number;
+
+  // Admin & Security
+  adminPassword: string;
+  sessionTimeout: number; // 1 hour
+
+  // Admin Profile
+  adminName: string;
+  adminEmail: string;
+  adminPhone: string;
+  adminCompany: string;
+  firstTimeSetup: boolean;
+}
+```
+
+## 🔧 CRUD Operations
+
+### Model Management
+```typescript
+// Create new model
+const newModel = database.addModel({
+  name: 'New Banner',
+  value: 'new-banner',
+  modelPath: '/3d/models/banner.glb',
+  requiredDimensions: { width: 1920, height: 1080 },
+  visibleToUsers: true,
+  allowCameraControls: true
+});
+
+// Update existing model
+database.updateModel(modelId, {
+  name: 'Updated Banner',
+  description: 'Updated description'
+});
+
+// Delete model
+database.deleteModel(modelId);
+
+// Get all models
+const models = database.getModels();
+```
+
+### Settings Management
+```typescript
+// Get current settings
+const settings = database.getSettings();
+
+// Update settings
+database.updateSettings({
+  allowUserCameraControls: true,
+  maxFileSize: 20971520, // 20MB
+  adminPassword: 'newpassword'
+});
+
+// Reset to defaults
+database.resetToDefaults();
+```
+
+## 💾 Persistence & Storage
+
+### LocalStorage Integration
+- All data stored in `localStorage` under key `'app_database'`
+- Automatic JSON serialization/deserialization
+- Data survives browser sessions
+
+### Database Operations
+```typescript
+// Export database to JSON file
+database.exportToFile();
+
+// Import database from JSON file
+await database.importFromFile(file);
+
+// Get database as JSON string
+const jsonData = database.getDatabaseAsJSON();
+
+// Load from JSON string
+database.loadFromJSON(jsonString);
+```
+
+## 🔄 Data Synchronization
+
+### Store Integration
+The admin store ([src/store/adminStore.ts](mdc:src/store/adminStore.ts)) handles data synchronization:
+
+```typescript
+// Refresh data from database
+await get().refreshData();
+
+// Initialize data on app start
+await get().initializeData();
+```
+
+### Real-time Updates
+- All database changes automatically save to localStorage
+- Store state updates trigger UI re-renders
+- Changes persist immediately
+
+## 🛡️ Data Validation
+
+### Schema Validation
+```typescript
+// Validate imported database schema
+private validateDatabaseSchema(data: any): boolean {
+  return (
+    data &&
+    Array.isArray(data.models) &&
+    typeof data.settings === 'object' &&
+    Array.isArray(data.users) &&
+    Array.isArray(data.sessions)
+  );
+}
+```
+
+### File Import Validation
+- JSON structure validation
+- Schema compatibility checks
+- Error handling for corrupted data
+
+## 📋 Best Practices
+
+### Error Handling
+```typescript
+try {
+  const success = await database.importFromFile(file);
+  if (success) {
+    await get().refreshData(); // Refresh store
+    enqueueSnackbar('Import successful!');
+  }
+} catch (error) {
+  enqueueSnackbar('Import failed');
+  console.error('Database import error:', error);
+}
+```
+
+### Data Consistency
+- Always use database methods for data changes
+- Refresh store after database operations
+- Handle concurrent access gracefully
+
+### Performance Considerations
+- Database operations are synchronous (localStorage)
+- Large datasets may impact performance
+- Consider pagination for large model lists
+
+## 🔧 Maintenance Operations
+
+### Database Reset
+```typescript
+// Complete reset to defaults
+database.resetToDefaults();
+
+// Force reload from localStorage
+database.forceReload();
+```
+
+### Cleanup Operations
+```typescript
+// Remove expired sessions
+database.cleanupExpiredSessions();
+
+// Clear all data
+localStorage.removeItem('app_database');
+```
+
+## 🚀 Initialization
+
+### Default Data
+The database initializes with default models and settings on first load:
+- 3D models for different banner types
+- Default application settings
+- Admin password: "123456"
+- Session timeout: 1 hour
+
+### Migration Support
+- Version tracking in metadata
+- Backward compatibility for schema changes
+- Automatic data migration on updates

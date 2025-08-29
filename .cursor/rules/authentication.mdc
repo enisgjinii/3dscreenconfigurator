@@ -1,0 +1,129 @@
+---
+globs: *.ts,*.tsx
+description: Authentication system patterns and implementation
+---
+# Authentication System Guide
+
+## 🔐 Authentication Overview
+
+This application uses a simple password-based authentication system with admin privileges. The system is designed for local browser usage with persistent sessions.
+
+## 📋 Key Components
+
+### Admin Store ([src/store/adminStore.ts](mdc:src/store/adminStore.ts))
+```typescript
+// Main authentication methods
+login: (password: string) => Promise<boolean>
+logout: () => void
+validateSession: () => boolean
+```
+
+### Database Integration ([src/lib/database.ts](mdc:src/lib/database.ts))
+```typescript
+// Admin password stored in settings
+interface AppSettings {
+  adminPassword: string;
+  // Additional admin profile fields
+  adminName: string;
+  adminEmail: string;
+  adminPhone: string;
+  adminCompany: string;
+  firstTimeSetup: boolean;
+}
+```
+
+## 🔑 Authentication Flow
+
+### Login Process
+1. User enters password in AdminLogin component
+2. Password compared with stored `adminPassword`
+3. On success: Create admin session, set authenticated state
+4. On failure: Return false, show error message
+
+### Session Management
+- Sessions stored in localStorage via database
+- Session timeout: 1 hour (configurable)
+- Admin sessions vs user sessions (guest access)
+
+### First-Time Setup
+- Default password: **"123456"**
+- `firstTimeSetup` flag tracks initial configuration
+- Admin profile setup required after first login
+
+## 🛡️ Security Patterns
+
+### Password Management
+```typescript
+// Change password with current password verification
+changeAdminPassword: (currentPassword: string, newPassword: string) => Promise<boolean>
+
+// Secure password requirements
+- Minimum 6 characters
+- Current password verification required
+- Confirmation matching
+```
+
+### Session Security
+- Admin authentication stored in sessionStorage (not localStorage)
+- Session expires after timeout
+- Automatic cleanup of expired sessions
+
+## 🎯 Implementation Guidelines
+
+### Admin Login Component ([src/components/AdminLogin.tsx](mdc:src/components/AdminLogin.tsx))
+- Use `useAdminStore` hook
+- Handle loading states
+- Show appropriate error messages
+- Clear form on successful login
+
+### Admin Panel ([src/components/AdminPanel.tsx](mdc:src/components/AdminPanel.tsx))
+- Check `isAdminAuthenticated` before rendering
+- Provide logout functionality
+- Show admin profile management
+- Handle first-time setup notifications
+
+### Authentication State
+```typescript
+// Check authentication status
+const { isAdminAuthenticated, validateSession } = useAdminStore();
+
+// Validate session on component mount
+useEffect(() => {
+  if (!validateSession()) {
+    // Handle invalid/expired session
+  }
+}, []);
+```
+
+## 🚨 Important Notes
+
+- **Default Password**: Always "123456" for new installations
+- **Session Storage**: Admin auth uses sessionStorage (per-tab isolation)
+- **Local Database**: All data persists in browser localStorage
+- **No Server**: Pure client-side authentication (no backend required)
+
+## 🔧 Common Patterns
+
+### Authentication Check
+```typescript
+if (!isAdminAuthenticated) {
+  return <Navigate to="/login" />; // or show login form
+}
+```
+
+### Session Validation
+```typescript
+const checkSession = () => {
+  if (!validateSession()) {
+    logout();
+    // Redirect to login
+  }
+};
+```
+
+### Admin-Only Features
+```typescript
+{isAdminAuthenticated && (
+  <AdminPanel />
+)}
+```

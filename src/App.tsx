@@ -8,6 +8,7 @@ import { CameraCoordinates } from './components/CameraCoordinates';
 import { CameraTracker } from './components/CameraTracker';
 import { Suspense, lazy } from 'react';
 import { Sidebar } from './components/Sidebar';
+import { AdminWelcomePopup } from './components/AdminWelcomePopup';
 import { ScreenModel } from './components/ScreenModel';
 import { useResponsive } from './hooks/useResponsive';
 import { useTouchGestures } from './hooks/useTouchGestures';
@@ -100,6 +101,9 @@ function isAdminView() {
 }
 
 function AppContent() {
+  // Admin welcome popup state
+  const [showAdminWelcome, setShowAdminWelcome] = useState(false);
+
   const {
     isLoading,
     uploadedImage,
@@ -180,6 +184,13 @@ function AppContent() {
   // Camera FOV reference for debug display
   const cameraFOVRef = useRef(45);
 
+  // Show admin welcome popup immediately when visiting with admin=1
+  useEffect(() => {
+    if (isAdminView() && !isAdminAuthenticated && !showAdminWelcome) {
+      setShowAdminWelcome(true);
+    }
+  }, [isAdminAuthenticated, showAdminWelcome]);
+
   // Elevate to admin when accessed via hidden URL (?admin=1 or /admin)
   useEffect(() => {
     if (isAdminView() && !isAdminAuthenticated) {
@@ -195,6 +206,28 @@ function AppContent() {
       useAdminStore.getState().createGuestUser();
     }
   }, [isAdminAuthenticated, isUserAuthenticated]);
+
+  // Admin welcome popup handlers
+  const handleAdminWelcomeContinue = () => {
+    setShowAdminWelcome(false);
+    // The admin authentication is already handled by the useEffect above
+  };
+
+  const handleAdminWelcomeClose = () => {
+    setShowAdminWelcome(false);
+    // Optionally redirect to regular user mode or show a message
+    if (isAdminAuthenticated) {
+      // If already authenticated, just close the popup
+      return;
+    }
+    // If not authenticated, could redirect or show message
+    import('notistack').then(({ enqueueSnackbar }) => {
+      enqueueSnackbar('Admin access requires authentication', {
+        variant: 'warning',
+        autoHideDuration: 3000
+      });
+    });
+  };
 
   // Animation loop
   useEffect(() => {
@@ -1018,6 +1051,12 @@ function AppContent() {
         `}
       </style>
 
+      {/* Admin Welcome Popup */}
+      <AdminWelcomePopup
+        open={showAdminWelcome}
+        onClose={handleAdminWelcomeClose}
+        onContinue={handleAdminWelcomeContinue}
+      />
 
     </ThemeProvider>
   );

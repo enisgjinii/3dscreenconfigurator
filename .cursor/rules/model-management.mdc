@@ -1,0 +1,538 @@
+---
+globs: *.ts,*.tsx
+description: 3D model management patterns and data structures
+---
+# Model Management Guide
+
+## 🎯 Model Data Architecture
+
+The 3D Screen Configurator manages 3D models with comprehensive metadata and configuration options. Models are stored in the local database and managed through the admin panel.
+
+## 📊 Model Data Structure
+
+### Core Model Interface ([src/lib/database.ts](mdc:src/lib/database.ts))
+```typescript
+interface ModelData {
+  id: string;                    // Unique identifier
+  name: string;                  // Display name
+  value: string;                 // Internal reference value
+  modelPath: string;             // Path to .glb file
+  requiredDimensions: {          // Canvas requirements
+    width: number;
+    height: number;
+  };
+  category?: string;             // Model category
+  description?: string;          // Model description
+  visibleToUsers: boolean;       // User visibility toggle
+  allowCameraControls: boolean;  // Camera interaction
+  createdAt: string;             // Creation timestamp
+  updatedAt: string;             // Last update timestamp
+}
+```
+
+## 🏗️ Default Models
+
+### Pre-configured Models
+```typescript
+// Table model
+{
+  id: 'table-1',
+  name: 'Table',
+  value: 'table',
+  modelPath: '/3d/models/Table.glb',
+  requiredDimensions: { width: 5212, height: 2333 },
+  category: 'Furniture',
+  description: 'Standard table model',
+  visibleToUsers: true,
+  allowCameraControls: true
+}
+
+// 4x3 Banner model
+{
+  id: 'banner-4x3-1',
+  name: '4x3 Banner',
+  value: 'banner-4x3',
+  modelPath: '/3d/models/4 x 3 Banner.glb',
+  requiredDimensions: { width: 11923, height: 6569 },
+  category: 'Banner',
+  description: '4:3 aspect ratio banner model',
+  visibleToUsers: true,
+  allowCameraControls: true
+}
+
+// Pop-up Banner model
+{
+  id: 'popup-banner-1',
+  name: 'Pop-up Banner',
+  value: 'popup-banner',
+  modelPath: '/3d/models/Pop-up Banner.glb',
+  requiredDimensions: { width: 5020, height: 11531 },
+  category: 'Banner',
+  description: 'Pop-up banner display model',
+  visibleToUsers: true,
+  allowCameraControls: true
+}
+```
+
+## 🔧 Model CRUD Operations
+
+### Creating Models
+```typescript
+const createModel = (modelData: Partial<ModelData>) => {
+  const newModel: Omit<ModelData, 'id' | 'createdAt' | 'updatedAt'> = {
+    name: modelData.name || 'New Model',
+    value: modelData.value || 'new-model',
+    modelPath: modelData.modelPath || '',
+    requiredDimensions: modelData.requiredDimensions || { width: 1024, height: 1024 },
+    category: modelData.category || '',
+    description: modelData.description || '',
+    visibleToUsers: modelData.visibleToUsers ?? true,
+    allowCameraControls: modelData.allowCameraControls ?? true,
+  };
+
+  return database.addModel(newModel);
+};
+```
+
+### Updating Models
+```typescript
+const updateModel = (id: string, updates: Partial<ModelData>) => {
+  return database.updateModel(id, {
+    ...updates,
+    updatedAt: new Date().toISOString(),
+  });
+};
+```
+
+### Deleting Models
+```typescript
+const deleteModel = (id: string) => {
+  return database.deleteModel(id);
+};
+```
+
+### Retrieving Models
+```typescript
+// Get all models
+const allModels = database.getModels();
+
+// Get specific model
+const model = database.getModelById(id);
+
+// Get visible models only
+const visibleModels = allModels.filter(model => model.visibleToUsers);
+```
+
+## 🎨 Model Categories
+
+### Category System
+```typescript
+const MODEL_CATEGORIES = [
+  'Furniture',
+  'Banner',
+  'Display',
+  'Signage',
+  'Custom'
+] as const;
+
+type ModelCategory = typeof MODEL_CATEGORIES[number];
+```
+
+### Category-based Filtering
+```typescript
+const getModelsByCategory = (category: string) => {
+  return database.getModels().filter(model =>
+    model.category?.toLowerCase() === category.toLowerCase()
+  );
+};
+
+const getCategories = () => {
+  const models = database.getModels();
+  const categories = [...new Set(models.map(m => m.category).filter(Boolean))];
+  return categories.sort();
+};
+```
+
+## 📐 Dimension Management
+
+### Dimension Validation
+```typescript
+const validateDimensions = (dimensions: { width: number; height: number }) => {
+  const { width, height } = dimensions;
+
+  // Minimum dimensions
+  const MIN_WIDTH = 100;
+  const MIN_HEIGHT = 100;
+  const MAX_WIDTH = 20000;
+  const MAX_HEIGHT = 20000;
+
+  if (width < MIN_WIDTH || height < MIN_HEIGHT) {
+    throw new Error(`Dimensions too small. Minimum: ${MIN_WIDTH}x${MIN_HEIGHT}`);
+  }
+
+  if (width > MAX_WIDTH || height > MAX_HEIGHT) {
+    throw new Error(`Dimensions too large. Maximum: ${MAX_WIDTH}x${MAX_WIDTH}`);
+  }
+
+  return true;
+};
+```
+
+### Aspect Ratio Calculations
+```typescript
+const calculateAspectRatio = (dimensions: { width: number; height: number }) => {
+  const { width, height } = dimensions;
+  const gcd = (a: number, b: number): number => b === 0 ? a : gcd(b, a % b);
+  const divisor = gcd(width, height);
+
+  return {
+    ratio: `${width/divisor}:${height/divisor}`,
+    decimal: width / height,
+    isLandscape: width > height,
+    isPortrait: height > width,
+    isSquare: width === height
+  };
+};
+```
+
+## 🎮 Camera Control Integration
+
+### Camera Permissions
+```typescript
+const canControlCamera = (model: ModelData, userRole: string) => {
+  // Admin always has control
+  if (userRole === 'admin') return true;
+
+  // Check model-specific permissions
+  return model.allowCameraControls;
+};
+```
+
+### Camera Settings by Model
+```typescript
+const getCameraSettings = (model: ModelData) => {
+  // Default camera settings based on model type
+  const baseSettings = {
+    position: [0, 0, 5],
+    target: [0, 0, 0],
+    fov: 75,
+    near: 0.1,
+    far: 1000
+  };
+
+  // Adjust based on model dimensions
+  const { width, height } = model.requiredDimensions;
+  const aspectRatio = width / height;
+
+  return {
+    ...baseSettings,
+    aspect: aspectRatio,
+    // Adjust camera distance based on model size
+    position: [0, 0, Math.max(width, height) / 1000 * 2]
+  };
+};
+```
+
+## 🔍 Model Search & Filtering
+
+### Search Functionality
+```typescript
+const searchModels = (query: string, filters: ModelFilters = {}) => {
+  let results = database.getModels();
+
+  // Text search
+  if (query) {
+    const lowercaseQuery = query.toLowerCase();
+    results = results.filter(model =>
+      model.name.toLowerCase().includes(lowercaseQuery) ||
+      model.description?.toLowerCase().includes(lowercaseQuery) ||
+      model.category?.toLowerCase().includes(lowercaseQuery)
+    );
+  }
+
+  // Apply filters
+  if (filters.category) {
+    results = results.filter(model => model.category === filters.category);
+  }
+
+  if (filters.visibleOnly !== undefined) {
+    results = results.filter(model => model.visibleToUsers === filters.visibleOnly);
+  }
+
+  if (filters.minWidth) {
+    results = results.filter(model => model.requiredDimensions.width >= filters.minWidth);
+  }
+
+  if (filters.maxWidth) {
+    results = results.filter(model => model.requiredDimensions.width <= filters.maxWidth);
+  }
+
+  return results;
+};
+```
+
+### Filter Types
+```typescript
+interface ModelFilters {
+  category?: string;
+  visibleOnly?: boolean;
+  minWidth?: number;
+  maxWidth?: number;
+  minHeight?: number;
+  maxHeight?: number;
+  allowCameraControls?: boolean;
+}
+```
+
+## 📊 Model Analytics
+
+### Usage Tracking
+```typescript
+const trackModelUsage = (modelId: string, action: 'view' | 'edit' | 'export') => {
+  const usage = {
+    modelId,
+    action,
+    timestamp: new Date().toISOString(),
+    userAgent: navigator.userAgent,
+    sessionId: getCurrentSessionId()
+  };
+
+  // Store in localStorage or send to analytics service
+  const usageHistory = JSON.parse(localStorage.getItem('model_usage') || '[]');
+  usageHistory.push(usage);
+  localStorage.setItem('model_usage', JSON.stringify(usageHistory));
+};
+```
+
+### Model Statistics
+```typescript
+const getModelStats = () => {
+  const models = database.getModels();
+
+  return {
+    total: models.length,
+    visible: models.filter(m => m.visibleToUsers).length,
+    hidden: models.filter(m => !m.visibleToUsers).length,
+    byCategory: models.reduce((acc, model) => {
+      const category = model.category || 'Uncategorized';
+      acc[category] = (acc[category] || 0) + 1;
+      return acc;
+    }, {} as Record<string, number>),
+    averageDimensions: {
+      width: Math.round(models.reduce((sum, m) => sum + m.requiredDimensions.width, 0) / models.length),
+      height: Math.round(models.reduce((sum, m) => sum + m.requiredDimensions.height, 0) / models.length)
+    }
+  };
+};
+```
+
+## 🔄 Model Import/Export
+
+### JSON Export
+```typescript
+const exportModelsToJSON = (modelIds?: string[]) => {
+  const models = modelIds
+    ? database.getModels().filter(m => modelIds.includes(m.id))
+    : database.getModels();
+
+  const exportData = {
+    models,
+    exportedAt: new Date().toISOString(),
+    version: '1.0.0'
+  };
+
+  const dataStr = JSON.stringify(exportData, null, 2);
+  const dataBlob = new Blob([dataStr], { type: 'application/json' });
+
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(dataBlob);
+  link.download = `models-export-${Date.now()}.json`;
+  link.click();
+};
+```
+
+### JSON Import
+```typescript
+const importModelsFromJSON = async (file: File) => {
+  return new Promise<boolean>((resolve, reject) => {
+    const reader = new FileReader();
+
+    reader.onload = (e) => {
+      try {
+        const content = e.target?.result as string;
+        const importData = JSON.parse(content);
+
+        // Validate structure
+        if (!importData.models || !Array.isArray(importData.models)) {
+          throw new Error('Invalid import file format');
+        }
+
+        // Import models
+        importData.models.forEach(model => {
+          database.addModel(model);
+        });
+
+        resolve(true);
+      } catch (error) {
+        reject(error);
+      }
+    };
+
+    reader.onerror = () => reject(new Error('Failed to read file'));
+    reader.readAsText(file);
+  });
+};
+```
+
+## 🖼️ Model Preview System
+
+### Thumbnail Generation
+```typescript
+const generateModelThumbnail = async (model: ModelData) => {
+  // This would integrate with Three.js to render a thumbnail
+  // For now, return a placeholder or load from cache
+
+  const thumbnailKey = `thumbnail_${model.id}`;
+  const cached = localStorage.getItem(thumbnailKey);
+
+  if (cached) {
+    return cached;
+  }
+
+  // Generate new thumbnail
+  // const thumbnail = await renderModelThumbnail(model);
+  // localStorage.setItem(thumbnailKey, thumbnail);
+  // return thumbnail;
+
+  return '/assets/model-placeholder.png';
+};
+```
+
+### Preview Optimization
+```typescript
+const optimizeModelForPreview = (model: ModelData) => {
+  return {
+    ...model,
+    // Reduce quality for preview
+    previewQuality: 0.5,
+    // Limit texture sizes
+    maxTextureSize: 512,
+    // Disable heavy effects
+    disablePostProcessing: true
+  };
+};
+```
+
+## 🚨 Error Handling
+
+### Model Loading Errors
+```typescript
+const handleModelLoadError = (modelId: string, error: Error) => {
+  console.error(`Failed to load model ${modelId}:`, error);
+
+  // Mark model as unavailable
+  database.updateModel(modelId, {
+    visibleToUsers: false,
+    description: `${model.description} (Currently unavailable: ${error.message})`
+  });
+
+  // Show user-friendly error
+  enqueueSnackbar(`Model "${modelId}" is currently unavailable`, {
+    variant: 'warning'
+  });
+};
+```
+
+### Validation Errors
+```typescript
+const validateModelData = (modelData: Partial<ModelData>): string[] => {
+  const errors: string[] = [];
+
+  if (!modelData.name?.trim()) {
+    errors.push('Model name is required');
+  }
+
+  if (!modelData.modelPath?.trim()) {
+    errors.push('Model path is required');
+  }
+
+  if (!modelData.value?.trim()) {
+    errors.push('Model value is required');
+  }
+
+  const { width, height } = modelData.requiredDimensions || {};
+  if (!width || width <= 0) {
+    errors.push('Valid width is required');
+  }
+
+  if (!height || height <= 0) {
+    errors.push('Valid height is required');
+  }
+
+  return errors;
+};
+```
+
+## 🎯 Best Practices
+
+### Model Organization
+- Use consistent naming conventions
+- Group related models by category
+- Maintain aspect ratio consistency within categories
+- Document model requirements clearly
+
+### Performance Optimization
+- Compress 3D models for web delivery
+- Use appropriate texture resolutions
+- Implement lazy loading for model lists
+- Cache frequently used models
+
+### User Experience
+- Provide clear model descriptions
+- Show loading states during model switches
+- Handle unsupported browsers gracefully
+- Offer fallback options for heavy models
+
+### Data Integrity
+- Validate all model data before saving
+- Implement proper error recovery
+- Maintain backup of critical models
+- Version control for model changes
+
+## 🧪 Testing Patterns
+
+### Model Data Testing
+```typescript
+describe('Model Management', () => {
+  it('should create valid model', () => {
+    const model = createModel({
+      name: 'Test Model',
+      value: 'test-model',
+      modelPath: '/models/test.glb',
+      requiredDimensions: { width: 1920, height: 1080 }
+    });
+
+    expect(model.id).toBeDefined();
+    expect(model.name).toBe('Test Model');
+    expect(model.visibleToUsers).toBe(true);
+  });
+
+  it('should validate model dimensions', () => {
+    expect(() => validateDimensions({ width: 0, height: 100 }))
+      .toThrow('Dimensions too small');
+  });
+});
+```
+
+### Integration Testing
+```typescript
+it('should handle full model lifecycle', async () => {
+  // Create -> Update -> Use -> Delete
+  const model = createModel(testModelData);
+  updateModel(model.id, { description: 'Updated' });
+  const retrieved = database.getModelById(model.id);
+  expect(retrieved?.description).toBe('Updated');
+  deleteModel(model.id);
+  expect(database.getModelById(model.id)).toBeUndefined();
+});
+```
