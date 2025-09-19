@@ -30,6 +30,7 @@ import {
   Settings,
   Download,
   Upload,
+  Logout,
 } from '@mui/icons-material';
 import { useAdminStore } from '@/store/adminStore';
 import type { ModelData, AppSettings } from '@/lib/database';
@@ -51,6 +52,7 @@ export const AdminPanel: React.FC = () => {
     updateAdminProfile,
     changeAdminPassword,
     completeFirstTimeSetup,
+    logout,
   } = useAdminStore();
 
   const [newModel, setNewModel] = useState<Partial<ModelData>>({
@@ -226,6 +228,17 @@ export const AdminPanel: React.FC = () => {
     }
   };
 
+  const handleLogout = async () => {
+    try {
+      await logout();
+      enqueueSnackbar('Logged out successfully', { variant: 'success' });
+      // Redirect to main application
+      window.location.href = '/3d/';
+    } catch (error) {
+      enqueueSnackbar('Error logging out', { variant: 'error' });
+    }
+  };
+
   return (
     <Dialog
       open={isAdminPanelOpen}
@@ -244,24 +257,24 @@ export const AdminPanel: React.FC = () => {
             <DialogContent>
         {/* First Time Setup Alert */}
         {showFirstTimeSetup && (
-          <Alert severity="info" sx={{ mb: 3 }}>
-            <Typography variant="subtitle2" gutterBottom>
-              Welcome to your 3D Screen Configurator Admin Panel!
-            </Typography>
-            <Typography variant="body2">
-              This appears to be your first time using the admin panel. The default password is "123456".
-              Please update your admin profile and change the password for security.
-            </Typography>
-            <Box sx={{ mt: 2 }}>
-              <Button
-                variant="contained"
-                size="small"
-                onClick={handleCompleteFirstTimeSetup}
-              >
-                I've Set Up My Profile
-              </Button>
-            </Box>
-          </Alert>
+            <Alert severity="info" sx={{ mb: 3 }}>
+              <Typography variant="subtitle2" gutterBottom>
+                Welcome to your 3D Screen Configurator Admin Panel!
+              </Typography>
+              <Typography variant="body2">
+                This appears to be your first time using the admin panel.
+                Please update your admin profile and change the password for security.
+              </Typography>
+              <Box sx={{ mt: 2 }}>
+                <Button
+                  variant="contained"
+                  size="small"
+                  onClick={handleCompleteFirstTimeSetup}
+                >
+                  I've Set Up My Profile
+                </Button>
+              </Box>
+            </Alert>
         )}
 
         {/* Tabs */}
@@ -751,6 +764,9 @@ export const AdminPanel: React.FC = () => {
               <Typography variant="subtitle1" gutterBottom>
                 Change Password
               </Typography>
+              <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+                Secure your admin account by changing the default password
+              </Typography>
               <Box display="flex" flexDirection="column" gap={2}>
                 <TextField
                   fullWidth
@@ -759,6 +775,7 @@ export const AdminPanel: React.FC = () => {
                   value={passwordData.currentPassword}
                   onChange={(e) => setPasswordData({ ...passwordData, currentPassword: e.target.value })}
                   size="small"
+                  required
                 />
 
                 <TextField
@@ -768,7 +785,9 @@ export const AdminPanel: React.FC = () => {
                   value={passwordData.newPassword}
                   onChange={(e) => setPasswordData({ ...passwordData, newPassword: e.target.value })}
                   size="small"
+                  required
                   helperText="Password must be at least 6 characters long"
+                  error={passwordData.newPassword.length > 0 && passwordData.newPassword.length < 6}
                 />
 
                 <TextField
@@ -778,6 +797,9 @@ export const AdminPanel: React.FC = () => {
                   value={passwordData.confirmPassword}
                   onChange={(e) => setPasswordData({ ...passwordData, confirmPassword: e.target.value })}
                   size="small"
+                  required
+                  error={passwordData.confirmPassword.length > 0 && passwordData.newPassword !== passwordData.confirmPassword}
+                  helperText={passwordData.confirmPassword.length > 0 && passwordData.newPassword !== passwordData.confirmPassword ? "Passwords do not match" : ""}
                 />
 
                 <Box display="flex" gap={1} sx={{ mt: 2 }}>
@@ -786,7 +808,7 @@ export const AdminPanel: React.FC = () => {
                     variant="contained"
                     color="primary"
                     onClick={handleChangePassword}
-                    disabled={!passwordData.currentPassword || !passwordData.newPassword || !passwordData.confirmPassword}
+                    disabled={!passwordData.currentPassword || !passwordData.newPassword || !passwordData.confirmPassword || passwordData.newPassword !== passwordData.confirmPassword || passwordData.newPassword.length < 6}
                     size="small"
                   >
                     Change Password
@@ -850,6 +872,14 @@ export const AdminPanel: React.FC = () => {
       </DialogContent>
       
       <DialogActions>
+        <Button
+          onClick={handleLogout}
+          startIcon={<Logout />}
+          color="error"
+          variant="outlined"
+        >
+          Logout
+        </Button>
         <Button onClick={closeAdminPanel}>Close</Button>
       </DialogActions>
     </Dialog>

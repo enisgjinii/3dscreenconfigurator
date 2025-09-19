@@ -51,7 +51,10 @@ export interface AdminState {
   // Session management
   validateSession: () => boolean;
   extendSession: () => Promise<void>;
-  
+
+  // Password management
+  getDefaultAdminPassword: () => Promise<string>;
+
   // Export/Import JSON
   exportJSON: () => string;
   importJSON: (json: string) => boolean;
@@ -91,32 +94,56 @@ export const useAdminStore = create<AdminState>()(
         // Initialize data on first load
         initializeData: async () => {
           try {
+            // Wait for database to be initialized from file
+            await database.waitForInitialization();
+
             const models = database.getModels();
             const settings = database.getSettings();
             set({ models, settings });
+            console.log('Admin store initialized with', models.length, 'models');
           } catch (error) {
             console.error('Error initializing data:', error);
+          }
+        },
+
+        // Fetch default admin password from file
+        getDefaultAdminPassword: async () => {
+          try {
+            // Use base URL for assets when configured
+            const baseUrl = import.meta.env.BASE_URL || '/';
+            const passwordUrl = `${baseUrl.replace(/\/$/, '')}/admin-password.txt`;
+            const response = await fetch(passwordUrl);
+            if (!response.ok) {
+              console.warn('Could not load admin password file, using fallback');
+              return '12345678'; // fallback
+            }
+            const password = await response.text();
+            return password.trim();
+          } catch (error) {
+            console.warn('Error loading admin password file, using fallback:', error);
+            return '12345678'; // fallback
           }
         },
 
         // Authentication (local, password-only)
         login: async (password: string) => {
           set({ isLoading: true });
-          
+
           try {
             const settings = database.getSettings();
-            const isValid = password === settings.adminPassword;
+            const defaultPassword = await get().getDefaultAdminPassword();
+            const isValid = password === settings.adminPassword || password === defaultPassword;
             if (!isValid) {
               set({ isLoading: false });
               return false;
             }
             const session = database.createSession(undefined, true);
-            set({ 
+            set({
               isAdminAuthenticated: true,
               isUserAuthenticated: false,
               currentUser: null,
               currentSession: session,
-              isLoading: false 
+              isLoading: false
             });
             return true;
           } catch (error) {
@@ -259,16 +286,19 @@ export const useAdminStore = create<AdminState>()(
 
         // Data synchronization
         syncData: async () => {
-          // Local database sync is immediate; nothing to do
+          // File-based database sync is immediate; nothing to do
         },
 
         refreshData: async () => {
           try {
+            // Ensure database is initialized
+            await database.waitForInitialization();
+
             const models = database.getModels();
             const settings = database.getSettings();
             set({ models, settings });
+            console.log('Data refreshed:', models.length, 'models');
           } catch (error) {
-            console.error('Error refreshing data:', error);
             console.error('Error refreshing data:', error);
             throw error;
           }

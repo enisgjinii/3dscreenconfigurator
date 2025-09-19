@@ -1,0 +1,79 @@
+{
+  "_comment": "Admin Data File - Edit this file to customize default admin data. Use 'Export Database' in admin panel to save changes.",
+  "models": [
+    {
+      "id": "table-1",
+      "name": "Table",
+      "value": "table",
+      "modelPath": "/3d/models/Table.glb",
+      "requiredDimensions": {
+        "width": 5212,
+        "height": 2333
+      },
+      "category": "Furniture",
+      "description": "Standard table model",
+      "visibleToUsers": true,
+      "allowCameraControls": true,
+      "createdAt": "2024-01-01T00:00:00.000Z",
+      "updatedAt": "2024-01-01T00:00:00.000Z"
+    },
+    {
+      "id": "banner-4x3-1",
+      "name": "4x3 Banner",
+      "value": "banner-4x3",
+      "modelPath": "/3d/models/4 x 3 Banner.glb",
+      "requiredDimensions": {
+        "width": 11923,
+        "height": 6569
+      },
+      "category": "Banner",
+      "description": "4:3 aspect ratio banner model",
+      "visibleToUsers": true,
+      "allowCameraControls": true,
+      "createdAt": "2024-01-01T00:00:00.000Z",
+      "updatedAt": "2024-01-01T00:00:00.000Z"
+    },
+    {
+      "id": "popup-banner-1",
+      "name": "Pop-up Banner",
+      "value": "popup-banner",
+      "modelPath": "/3d/models/Pop-up Banner.glb",
+      "requiredDimensions": {
+        "width": 5020,
+        "height": 11531
+      },
+      "category": "Banner",
+      "description": "Pop-up banner display model",
+      "visibleToUsers": true,
+      "allowCameraControls": true,
+      "createdAt": "2024-01-01T00:00:00.000Z",
+      "updatedAt": "2024-01-01T00:00:00.000Z"
+    }
+  ],
+  "settings": {
+    "allowUserCameraControls": true,
+    "enableImageValidation": true,
+    "enableUndoRedo": true,
+    "maxFileSize": 10485760,
+    "allowedFormats": ["image/jpeg", "image/png", "image/webp"],
+    "defaultLightingPreset": "studio",
+    "defaultExportFormat": "png",
+    "defaultExportQuality": 0.9,
+    "adminPassword": "12345678",
+    "sessionTimeout": 3600000,
+    "showValidationChipsForUsers": true,
+    "updatedAt": "2024-01-01T00:00:00.000Z",
+    "adminName": "",
+    "adminEmail": "",
+    "adminPhone": "",
+    "adminCompany": "",
+    "firstTimeSetup": true
+  },
+  "users": [],
+  "sessions": [],
+  "metadata": {
+    "version": "1.0.0",
+    "lastUpdated": "2024-01-01T00:00:00.000Z",
+    "createdAt": "2024-01-01T00:00:00.000Z"
+  }
+}

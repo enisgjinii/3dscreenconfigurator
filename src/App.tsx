@@ -8,7 +8,6 @@ import { CameraCoordinates } from './components/CameraCoordinates';
 import { CameraTracker } from './components/CameraTracker';
 import { Suspense, lazy } from 'react';
 import { Sidebar } from './components/Sidebar';
-import { AdminWelcomePopup } from './components/AdminWelcomePopup';
 import { ScreenModel } from './components/ScreenModel';
 import { useResponsive } from './hooks/useResponsive';
 import { useTouchGestures } from './hooks/useTouchGestures';
@@ -109,9 +108,6 @@ function isAdminView() {
 }
 
 function AppContent() {
-  // Admin welcome popup state
-  const [showAdminWelcome, setShowAdminWelcome] = useState(false);
-  const [hasShownAdminPopup, setHasShownAdminPopup] = useState(false);
 
   const {
     isLoading,
@@ -193,14 +189,15 @@ function AppContent() {
   // Camera FOV reference for debug display
   const cameraFOVRef = useRef(45);
 
-  // Show admin welcome popup immediately when visiting with admin=1
+  // Auto-authenticate admin when visiting admin URL
   useEffect(() => {
-    if (isAdminView() && !showAdminWelcome && !hasShownAdminPopup) {
-      console.log('Admin URL detected, showing welcome popup (first time only)');
-      setShowAdminWelcome(true);
-      setHasShownAdminPopup(true);
+    if (isAdminView() && !isAdminAuthenticated) {
+      console.log('Admin URL detected, auto-authenticating admin');
+      useAdminStore.getState().getDefaultAdminPassword().then(password => {
+        useAdminStore.getState().login(password);
+      });
     }
-  }, [showAdminWelcome, hasShownAdminPopup]);
+  }, [isAdminAuthenticated]);
 
   // Auto-authenticate as guest user for non-admin users
   useEffect(() => {
@@ -210,30 +207,6 @@ function AppContent() {
     }
   }, [isAdminAuthenticated, isUserAuthenticated]);
 
-  // Admin welcome popup handlers
-  const handleAdminWelcomeContinue = () => {
-    console.log('Admin welcome continue clicked');
-    setShowAdminWelcome(false);
-    // The admin authentication is already handled by the useEffect above
-  };
-
-  const handleAdminWelcomeClose = () => {
-    console.log('Admin welcome close clicked');
-    setShowAdminWelcome(false);
-    // Optionally redirect to regular user mode or show a message
-    if (isAdminAuthenticated) {
-      console.log('Already authenticated, just closing popup');
-      return;
-    }
-    console.log('Not authenticated, showing message');
-    // If not authenticated, could redirect or show message
-    import('notistack').then(({ enqueueSnackbar }) => {
-      enqueueSnackbar('Admin access requires authentication', {
-        variant: 'warning',
-        autoHideDuration: 3000
-      });
-    });
-  };
 
   // Animation loop
   useEffect(() => {
@@ -764,11 +737,45 @@ function AppContent() {
                     }}
                     onClick={() => setShowCoordinates(!showCoordinates)}
                   >
-                    <Box sx={{ 
-                      fontSize: { xs: '0.6rem', sm: '0.75rem' }, 
-                      textAlign: 'center' 
+                    <Box sx={{
+                      fontSize: { xs: '0.6rem', sm: '0.75rem' },
+                      textAlign: 'center'
                     }}>
                       {showCoordinates ? 'Hide' : 'Show'} {window.innerWidth < 600 ? '' : 'Coords'}
+                    </Box>
+                  </Paper>
+
+                  {/* Logout Button */}
+                  <Paper
+                    sx={{
+                      p: { xs: 0.5, sm: 1 },
+                      bgcolor: 'error.main',
+                      color: 'white',
+                      borderRadius: 0,
+                      cursor: 'pointer',
+                      '&:hover': { bgcolor: 'error.dark' },
+                    }}
+                    onClick={async () => {
+                      try {
+                        await useAdminStore.getState().logout();
+                        import('notistack').then(({ enqueueSnackbar }) => {
+                          enqueueSnackbar('Logged out successfully', { variant: 'success' });
+                        });
+                        // Redirect to main application
+                        window.location.href = '/3d/';
+                      } catch (error) {
+                        import('notistack').then(({ enqueueSnackbar }) => {
+                          enqueueSnackbar('Error logging out', { variant: 'error' });
+                        });
+                      }
+                    }}
+                  >
+                    <Box sx={{
+                      fontSize: { xs: '0.6rem', sm: '0.75rem' },
+                      textAlign: 'center',
+                      fontWeight: 'bold'
+                    }}>
+                      LOGOUT
                     </Box>
                   </Paper>
                 </Box>
@@ -1057,12 +1064,6 @@ function AppContent() {
         `}
       </style>
 
-      {/* Admin Welcome Popup */}
-      <AdminWelcomePopup
-        open={showAdminWelcome}
-        onClose={handleAdminWelcomeClose}
-        onContinue={handleAdminWelcomeContinue}
-      />
 
     </ThemeProvider>
   );

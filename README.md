@@ -19,9 +19,64 @@ A modern web application for creating 3D product visualizations with custom text
 - **Camera Controls**: Full 3D camera control for precise positioning
 - **Admin Panel**: Comprehensive management interface
 
+## 🔐 Admin Access
+
+### Accessing Admin Panel
+
+Visit one of these URLs to access the admin panel:
+```
+http://localhost:5173/?admin=1
+http://localhost:5173/admin
+```
+
+For production deployments, use your domain:
+```
+https://yourdomain.com/?admin=1
+https://yourdomain.com/admin
+```
+
+### Default Admin Password
+
+The default admin password is stored in `public/admin-password.txt`. To change it:
+
+1. Edit the file `public/admin-password.txt`
+2. Change the password on the last line (after the comments)
+3. Save the file
+4. Restart the development server or redeploy
+
+**Important**: Always change the default password after your first login for security!
+
+### Data Storage System
+
+All admin data (models, settings, users) is now stored in JSON files instead of localStorage:
+
+- **Data File**: `public/admin-data.json` - Contains all admin data
+- **Password File**: `public/admin-password.txt` - Contains default admin password
+
+**How it works:**
+1. On startup, the app loads data from `admin-data.json` (accessible at `/3d/admin-data.json` in production)
+2. Changes are stored in memory during your session
+3. To save changes permanently, use "Export Database" in the admin panel
+4. Replace `public/admin-data.json` with the exported file
+
+**File Access:**
+- **Development**: Files are accessible at `http://localhost:5173/3d/admin-data.json`
+- **Production**: Files are accessible at `https://yourdomain.com/3d/admin-data.json`
+
+This provides a clean, file-based system that's easy to backup, version control, and deploy.
+
+### Admin Features
+
+- Manage 3D models (add, edit, delete)
+- Control model visibility to users
+- Configure application settings
+- Change admin password and profile
+- Export/import system data
+- Secure logout with automatic redirect
+
 ## 📋 Prerequisites
 
-- Node.js 18+ 
+- Node.js 18+
 - npm or yarn
 - Modern web browser with WebGL support
 

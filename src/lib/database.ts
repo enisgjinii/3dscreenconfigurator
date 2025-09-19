@@ -1,5 +1,5 @@
-// Browser-compatible database implementation using localStorage
-// Removed Node.js fs imports for browser compatibility
+// Browser-compatible database implementation using JSON files
+// Data is loaded from admin-data.json and can be exported/imported
 
 // Database interface
 export interface DatabaseSchema {
@@ -74,21 +74,48 @@ export interface SessionData {
 
 class BrowserDatabase {
   private data: DatabaseSchema;
+  private initialized: boolean = false;
 
   constructor() {
-    this.data = this.loadDatabase();
+    this.data = this.getDefaultDatabase(); // Start with defaults
+    this.loadFromFile(); // Then try to load from file
   }
 
-  private loadDatabase(): DatabaseSchema {
+  private async loadFromFile(): Promise<void> {
     try {
-      const storedData = localStorage.getItem('app_database');
-      if (storedData) {
-        return JSON.parse(storedData);
+      console.log('Loading admin data from admin-data.json...');
+      // Use base URL for assets when configured
+      const baseUrl = import.meta.env.BASE_URL || '/';
+      const dataUrl = `${baseUrl.replace(/\/$/, '')}/admin-data.json`;
+      const response = await fetch(dataUrl);
+      if (!response.ok) {
+        console.warn('Could not load admin-data.json, using defaults');
+        this.initialized = true;
+        return;
+      }
+
+      const fileData = await response.json();
+
+      // Validate the loaded data structure
+      if (this.validateDatabaseSchema(fileData)) {
+        this.data = {
+          ...fileData,
+          // Update metadata
+          metadata: {
+            ...fileData.metadata,
+            lastUpdated: new Date().toISOString(),
+          }
+        };
+        console.log('Admin data loaded successfully from file');
+      } else {
+        console.warn('Invalid admin-data.json structure, using defaults');
       }
     } catch (error) {
-      console.error('Error loading database from localStorage:', error);
+      console.error('Error loading admin data from file:', error);
+      console.log('Using default data instead');
+    } finally {
+      this.initialized = true;
     }
-    return this.getDefaultDatabase();
   }
 
   private getDefaultDatabase(): DatabaseSchema {
@@ -167,12 +194,10 @@ class BrowserDatabase {
   }
 
   private saveDatabase(): void {
-    try {
-      this.data.metadata.lastUpdated = new Date().toISOString();
-      localStorage.setItem('app_database', JSON.stringify(this.data));
-    } catch (error) {
-      console.error('Error saving database to localStorage:', error);
-    }
+    // Update metadata timestamp
+    this.data.metadata.lastUpdated = new Date().toISOString();
+    // Note: Changes are stored in memory. Use exportToFile() to save to disk.
+    console.log('Database updated in memory. Use Export Database to save changes.');
   }
 
   // Models CRUD
@@ -328,22 +353,23 @@ class BrowserDatabase {
     console.log('Models saved successfully. Visible count:', models.filter(m => m.visibleToUsers).length);
   }
 
-  // Export database to JSON file
+  // Export database to JSON file (primary way to save changes)
   exportToFile(): void {
     try {
       const dataStr = JSON.stringify(this.data, null, 2);
       const dataBlob = new Blob([dataStr], { type: 'application/json' });
       const url = URL.createObjectURL(dataBlob);
-      
+
       const link = document.createElement('a');
       link.href = url;
-      link.download = 'database.json';
+      link.download = 'admin-data.json';
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
       URL.revokeObjectURL(url);
-      
-      console.log('Database exported to database.json');
+
+      console.log('Database exported to admin-data.json');
+      console.log('Replace public/admin-data.json with this file to persist changes');
     } catch (error) {
       console.error('Error exporting database:', error);
       throw error;
@@ -428,15 +454,10 @@ class BrowserDatabase {
   // Reset database to defaults (useful for clearing corrupted data)
   resetToDefaults(): void {
     try {
-      // Clear localStorage
-      localStorage.removeItem('app_database');
-      localStorage.removeItem('app_models');
-      localStorage.removeItem('app_settings');
-      
       // Reload with defaults
       this.data = this.getDefaultDatabase();
       this.saveDatabase();
-      
+
       console.log('Database reset to defaults successfully');
     } catch (error) {
       console.error('Error resetting database:', error);
@@ -444,10 +465,31 @@ class BrowserDatabase {
     }
   }
 
-  // Force reload database from localStorage or defaults
-  forceReload(): void {
+  // Check if database is initialized (file loaded)
+  isInitialized(): boolean {
+    return this.initialized;
+  }
+
+  // Wait for database initialization
+  async waitForInitialization(): Promise<void> {
+    if (this.initialized) return;
+
+    // Wait up to 5 seconds for initialization
+    let attempts = 0;
+    while (!this.initialized && attempts < 50) {
+      await new Promise(resolve => setTimeout(resolve, 100));
+      attempts++;
+    }
+
+    if (!this.initialized) {
+      console.warn('Database initialization timeout, proceeding with defaults');
+    }
+  }
+
+  // Force reload database from file or defaults
+  async forceReload(): Promise<void> {
     try {
-      this.data = this.loadDatabase();
+      await this.loadFromFile();
       console.log('Database force reloaded successfully');
     } catch (error) {
       console.error('Error force reloading database:', error);
@@ -460,72 +502,19 @@ class BrowserDatabase {
 // Singleton instance
 export const database = new BrowserDatabase();
 
-// Helper functions for client-side usage (localStorage-based)
+// Helper functions for client-side usage (file-based system)
+// Note: Data is now stored in memory and can be exported/imported via JSON files
 export const clientDatabase = {
   getModels: (): ModelData[] => {
     return database.getModels();
-  },
-
-  saveModels: (models: ModelData[]): void => {
-    try {
-      localStorage.setItem('app_models', JSON.stringify(models));
-    } catch (error) {
-      console.error('Error saving models to localStorage:', error);
-    }
   },
 
   getSettings: (): AppSettings => {
     return database.getSettings();
   },
 
-  saveSettings: (settings: AppSettings): void => {
-    try {
-      localStorage.setItem('app_settings', JSON.stringify(settings));
-    } catch (error) {
-      console.error('Error saving settings to localStorage:', error);
-    }
-  },
-
-  getCurrentUser: (): UserData | null => {
-    try {
-      const data = localStorage.getItem('current_user');
-      return data ? JSON.parse(data) : null;
-    } catch {
-      return null;
-    }
-  },
-
-  saveCurrentUser: (user: UserData): void => {
-    try {
-      localStorage.setItem('current_user', JSON.stringify(user));
-    } catch (error) {
-      console.error('Error saving user to localStorage:', error);
-    }
-  },
-
-  getCurrentSession: (): SessionData | null => {
-    try {
-      const data = localStorage.getItem('current_session');
-      return data ? JSON.parse(data) : null;
-    } catch {
-      return null;
-    }
-  },
-
-  saveCurrentSession: (session: SessionData): void => {
-    try {
-      localStorage.setItem('current_session', JSON.stringify(session));
-    } catch (error) {
-      console.error('Error saving session to localStorage:', error);
-    }
-  },
-
-  clearSession: (): void => {
-    try {
-      localStorage.removeItem('current_session');
-      localStorage.removeItem('current_user');
-    } catch (error) {
-      console.error('Error clearing session:', error);
-    }
-  },
+  // Note: Direct save methods removed. Use main database methods instead:
+  // - database.addModel(), database.updateModel(), database.deleteModel()
+  // - database.updateSettings()
+  // Then use database.exportToFile() to save changes to disk
 };
