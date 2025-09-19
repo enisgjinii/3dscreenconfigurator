@@ -9,6 +9,8 @@ import { CameraTracker } from './components/CameraTracker';
 import { Suspense, lazy } from 'react';
 import { Sidebar } from './components/Sidebar';
 import { ScreenModel } from './components/ScreenModel';
+import { AdminDashboard } from './components/AdminDashboard';
+import { AdminAuthPage } from './components/AdminAuthPage';
 import { useResponsive } from './hooks/useResponsive';
 import { useTouchGestures } from './hooks/useTouchGestures';
 import { responsiveStyles } from './utils/responsiveStyles';
@@ -108,6 +110,8 @@ function isAdminView() {
 }
 
 function AppContent() {
+  // Admin view mode: 'dashboard' or 'viewer'
+  const [adminViewMode, setAdminViewMode] = useState<'dashboard' | 'viewer'>('dashboard');
 
   const {
     isLoading,
@@ -189,13 +193,11 @@ function AppContent() {
   // Camera FOV reference for debug display
   const cameraFOVRef = useRef(45);
 
-  // Auto-authenticate admin when visiting admin URL
+  // Show admin login when visiting admin URL but not authenticated
   useEffect(() => {
     if (isAdminView() && !isAdminAuthenticated) {
-      console.log('Admin URL detected, auto-authenticating admin');
-      useAdminStore.getState().getDefaultAdminPassword().then(password => {
-        useAdminStore.getState().login(password);
-      });
+      console.log('Admin URL detected, showing login form');
+      // Don't auto-authenticate, show login form instead
     }
   }, [isAdminAuthenticated]);
 
@@ -466,13 +468,35 @@ function AppContent() {
   const BRIGHTNESS_BOOST = 0.5;
   const AMBIENT_SCALE = 0.30; // keep ambient low to avoid wash-out
 
+  // Show AdminAuthPage for admin URLs when not authenticated
+  if (isAdminView() && !isAdminAuthenticated) {
+    return (
+      <ThemeProvider theme={theme}>
+        <CssBaseline />
+        <AdminAuthPage />
+      </ThemeProvider>
+    );
+  }
+
+  // Show AdminDashboard for authenticated admins
+  if (isAdminAuthenticated && adminViewMode === 'dashboard') {
+    return (
+      <ThemeProvider theme={theme}>
+        <CssBaseline />
+        <AdminDashboard
+          onView3D={() => setAdminViewMode('viewer')}
+        />
+      </ThemeProvider>
+    );
+  }
+
   return (
     <ThemeProvider theme={theme}>
       <CssBaseline />
-      
-      <Box sx={{ 
-        display: 'flex', 
-        height: '100vh', 
+
+      <Box sx={{
+        display: 'flex',
+        height: '100vh',
         bgcolor: 'background.default',
         flexDirection: { xs: 'column', lg: 'row' }, // Stack vertically on mobile and tablet
         overflow: 'hidden',
@@ -501,6 +525,7 @@ function AppContent() {
             setAnimationSpeed={setAnimationSpeed}
             webGLCanvas={webGLCanvas}
             isCanvasReady={isCanvasReady}
+            onBackToDashboard={isAdminAuthenticated ? () => setAdminViewMode('dashboard') : undefined}
           />
         </Box>
         

@@ -37,21 +37,21 @@ https://yourdomain.com/admin
 
 ### Default Admin Password
 
-The default admin password is stored in `public/admin-password.txt`. To change it:
+The default admin password is configured in `public/admin-data.json`. To change it:
 
-1. Edit the file `public/admin-password.txt`
-2. Change the password on the last line (after the comments)
-3. Save the file
-4. Restart the development server or redeploy
+1. Edit the file `public/admin-data.json`
+2. Find the `"adminPassword"` field in the `"settings"` section
+3. Change the password value
+4. Save the file
+5. Restart the development server or redeploy
 
 **Important**: Always change the default password after your first login for security!
 
 ### Data Storage System
 
-All admin data (models, settings, users) is now stored in JSON files instead of localStorage:
+All admin data (models, settings, users, and password) is stored in a single JSON file instead of localStorage:
 
-- **Data File**: `public/admin-data.json` - Contains all admin data
-- **Password File**: `public/admin-password.txt` - Contains default admin password
+- **Data File**: `public/admin-data.json` - Contains all admin data including the default password
 
 **How it works:**
 1. On startup, the app loads data from `admin-data.json` (accessible at `/3d/admin-data.json` in production)
@@ -60,10 +60,10 @@ All admin data (models, settings, users) is now stored in JSON files instead of 
 4. Replace `public/admin-data.json` with the exported file
 
 **File Access:**
-- **Development**: Files are accessible at `http://localhost:5173/3d/admin-data.json`
-- **Production**: Files are accessible at `https://yourdomain.com/3d/admin-data.json`
+- **Development**: File is accessible at `http://localhost:5173/3d/admin-data.json`
+- **Production**: File is accessible at `https://yourdomain.com/3d/admin-data.json`
 
-This provides a clean, file-based system that's easy to backup, version control, and deploy.
+This provides a clean, centralized file-based system that's easy to backup, version control, and deploy.
 
 ### Admin Features
 

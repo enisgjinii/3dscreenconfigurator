@@ -53,7 +53,7 @@ export interface AdminState {
   extendSession: () => Promise<void>;
 
   // Password management
-  getDefaultAdminPassword: () => Promise<string>;
+  getDefaultAdminPassword: () => string;
 
   // Export/Import JSON
   exportJSON: () => string;
@@ -106,23 +106,10 @@ export const useAdminStore = create<AdminState>()(
           }
         },
 
-        // Fetch default admin password from file
-        getDefaultAdminPassword: async () => {
-          try {
-            // Use base URL for assets when configured
-            const baseUrl = import.meta.env.BASE_URL || '/';
-            const passwordUrl = `${baseUrl.replace(/\/$/, '')}/admin-password.txt`;
-            const response = await fetch(passwordUrl);
-            if (!response.ok) {
-              console.warn('Could not load admin password file, using fallback');
-              return '12345678'; // fallback
-            }
-            const password = await response.text();
-            return password.trim();
-          } catch (error) {
-            console.warn('Error loading admin password file, using fallback:', error);
-            return '12345678'; // fallback
-          }
+        // Get default admin password from settings
+        getDefaultAdminPassword: () => {
+          const settings = get().settings;
+          return settings?.adminPassword || '12345678'; // fallback
         },
 
         // Authentication (local, password-only)
@@ -131,7 +118,7 @@ export const useAdminStore = create<AdminState>()(
 
           try {
             const settings = database.getSettings();
-            const defaultPassword = await get().getDefaultAdminPassword();
+            const defaultPassword = get().getDefaultAdminPassword();
             const isValid = password === settings.adminPassword || password === defaultPassword;
             if (!isValid) {
               set({ isLoading: false });
@@ -411,6 +398,7 @@ export const useAdminStore = create<AdminState>()(
             database.updateSettings({
               adminPassword: newPassword,
             });
+            
             await get().refreshData();
             return true;
           } catch (error) {

@@ -52,6 +52,7 @@ import {
   RotateRight,
   Videocam,
   Movie,
+  Dashboard,
 } from '@mui/icons-material';
 import useStore from '@/store/useStore';
 import { useAdminStore } from '@/store/adminStore';
@@ -293,13 +294,15 @@ export const Sidebar: React.FC<{
   setAnimationSpeed?: (speed: number) => void;
   webGLCanvas?: HTMLCanvasElement | null;
   isCanvasReady?: boolean;
+  onBackToDashboard?: () => void;
 }> = ({
   isAnimating = false,
   setIsAnimating = () => {},
   animationSpeed = 1,
   setAnimationSpeed = () => {},
   webGLCanvas = null,
-  isCanvasReady = false
+  isCanvasReady = false,
+  onBackToDashboard
 }) => {
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
@@ -665,6 +668,32 @@ export const Sidebar: React.FC<{
       </SidebarHeader>
 
       <SidebarContent>
+        {/* Admin Welcome Section */}
+        {isAdminAuthenticated && (
+          <SidebarGroup>
+            <Alert
+              severity="info"
+              icon={<AdminPanelSettings />}
+              sx={{
+                bgcolor: 'primary.light',
+                color: 'primary.contrastText',
+                '& .MuiAlert-icon': {
+                  color: 'primary.contrastText',
+                },
+                borderRadius: 2,
+                mb: 0
+              }}
+            >
+              <Typography variant="subtitle2" fontWeight="bold" gutterBottom>
+                Welcome, Administrator! 🎉
+              </Typography>
+              <Typography variant="body2">
+                You have full access to manage models, settings, and advanced features.
+              </Typography>
+            </Alert>
+          </SidebarGroup>
+        )}
+
         {/* Model Selection Section */}
         <SidebarGroup>
           <SidebarGroupLabel>Model</SidebarGroupLabel>
@@ -702,9 +731,9 @@ export const Sidebar: React.FC<{
                         {model.name}
                       </Typography>
                       {model.category && (
-                        <Chip 
-                          label={model.category} 
-                          size="small" 
+                        <Chip
+                          label={model.category}
+                          size="small"
                           variant="outlined"
                         />
                       )}
@@ -713,12 +742,46 @@ export const Sidebar: React.FC<{
                 ))}
               </Select>
             </FormControl>
+
+            {/* Admin Model Stats */}
+            {isAdminAuthenticated && (
+              <Box sx={{
+                mb: 2,
+                p: 1.5,
+                borderRadius: 1,
+                bgcolor: 'var(--sidebar-accent)',
+                border: '1px solid',
+                borderColor: 'var(--sidebar-border)'
+              }}>
+                <Typography variant="caption" sx={{ fontWeight: 600, color: 'primary.main', mb: 1, display: 'block' }}>
+                  📊 Model Overview
+                </Typography>
+                <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap' }}>
+                  <Box sx={{ minWidth: 0, flex: 1 }}>
+                    <Typography variant="caption" sx={{ opacity: 0.8 }}>
+                      Total: {models.length}
+                    </Typography>
+                  </Box>
+                  <Box sx={{ minWidth: 0, flex: 1 }}>
+                    <Typography variant="caption" sx={{ opacity: 0.8 }}>
+                      Visible: {models.filter(m => m.visibleToUsers).length}
+                    </Typography>
+                  </Box>
+                  <Box sx={{ minWidth: 0, flex: 1 }}>
+                    <Typography variant="caption" sx={{ opacity: 0.8 }}>
+                      Hidden: {models.filter(m => !m.visibleToUsers).length}
+                    </Typography>
+                  </Box>
+                </Box>
+              </Box>
+            )}
+
             {selectedModel && (
               <Box display="flex" alignItems="center" gap={0.75} flexWrap="wrap" mb={2}>
-                <Chip 
-                  size="small" 
+                <Chip
+                  size="small"
                   label={`${selectedModel.requiredDimensions.width}×${selectedModel.requiredDimensions.height}px`}
-                  sx={{ 
+                  sx={{
                     bgcolor: 'black',
                     color: 'white',
                     borderColor: 'black',
@@ -726,9 +789,9 @@ export const Sidebar: React.FC<{
                   }}
                 />
                 {!isAdminAuthenticated && (
-                  <Chip 
-                    size="small" 
-                    label="Fixed camera" 
+                  <Chip
+                    size="small"
+                    label="Fixed camera"
                     variant="outlined"
                     sx={{
                       border: '1px solid',
@@ -806,8 +869,47 @@ export const Sidebar: React.FC<{
           </SidebarGroupContent>
         </SidebarGroup>
 
+        {/* Back to Dashboard Button - Admin Only */}
+        {isAdminAuthenticated && onBackToDashboard && (
+          <SidebarGroup>
+            <Paper
+              sx={{
+                p: 2,
+                bgcolor: 'primary.main',
+                color: 'primary.contrastText',
+                borderRadius: 2,
+                cursor: 'pointer',
+                transition: 'all 0.2s ease-in-out',
+                '&:hover': {
+                  bgcolor: 'primary.dark',
+                  transform: 'translateY(-2px)',
+                  boxShadow: theme.shadows[4],
+                },
+              }}
+              onClick={onBackToDashboard}
+            >
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+                <Dashboard sx={{ fontSize: 24 }} />
+                <Box>
+                  <Typography variant="h6" fontWeight="bold">
+                    Back to Dashboard
+                  </Typography>
+                  <Typography variant="body2" sx={{ opacity: 0.9 }}>
+                    Return to admin overview
+                  </Typography>
+                </Box>
+              </Box>
+            </Paper>
+          </SidebarGroup>
+        )}
+
         <SidebarGroup>
-          <SidebarGroupLabel>Tools</SidebarGroupLabel>
+          <SidebarGroupLabel>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+              <Settings sx={{ fontSize: 18 }} />
+              Tools
+            </Box>
+          </SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
               {isAdminAuthenticated && (
@@ -821,9 +923,37 @@ export const Sidebar: React.FC<{
               <SidebarMenuItem>
                 <SidebarMenuButton onClick={handleExport}>
                   <Download sx={{ fontSize: 20 }} />
-                  <span>Export</span>
+                  <span>Export Image</span>
                 </SidebarMenuButton>
               </SidebarMenuItem>
+
+              {/* Admin Quick Actions */}
+              {isAdminAuthenticated && (
+                <>
+                  <Divider sx={{ my: 1, borderColor: 'var(--sidebar-border)' }} />
+                  <Typography variant="overline" sx={{
+                    fontSize: '0.75rem',
+                    fontWeight: 600,
+                    color: 'primary.main',
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.1em',
+                    mb: 1
+                  }}>
+                    ⚡ Quick Actions
+                  </Typography>
+                  <SidebarMenuItem>
+                    <SidebarMenuButton onClick={() => {
+                      const url = `${window.location.origin}${window.location.pathname}?admin=1`;
+                      navigator.clipboard.writeText(url).then(() => {
+                        enqueueSnackbar('Admin URL copied to clipboard!', { variant: 'success' });
+                      });
+                    }}>
+                      <AccountCircle sx={{ fontSize: 20 }} />
+                      <span>Copy Admin URL</span>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                </>
+              )}
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
@@ -1204,6 +1334,58 @@ export const Sidebar: React.FC<{
                   <span>About</span>
                 </SidebarMenuButton>
               </SidebarMenuItem>
+
+              {/* Admin Tips */}
+              {isAdminAuthenticated && (
+                <>
+                  <Divider sx={{ my: 1, borderColor: 'var(--sidebar-border)' }} />
+                  <Typography variant="overline" sx={{
+                    fontSize: '0.75rem',
+                    fontWeight: 600,
+                    color: 'primary.main',
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.1em',
+                    mb: 1
+                  }}>
+                    💡 Admin Tips
+                  </Typography>
+                  <Box sx={{
+                    p: 1.5,
+                    borderRadius: 1,
+                    bgcolor: 'var(--sidebar-accent)',
+                    border: '1px solid',
+                    borderColor: 'var(--sidebar-border)',
+                    mb: 2
+                  }}>
+                    <Typography variant="caption" sx={{
+                      display: 'block',
+                      opacity: 0.8,
+                      fontSize: '0.75rem',
+                      lineHeight: 1.4,
+                      mb: 1
+                    }}>
+                      • Use "Export Database" to save changes
+                    </Typography>
+                    <Typography variant="caption" sx={{
+                      display: 'block',
+                      opacity: 0.8,
+                      fontSize: '0.75rem',
+                      lineHeight: 1.4,
+                      mb: 1
+                    }}>
+                      • Animation controls for video export
+                    </Typography>
+                    <Typography variant="caption" sx={{
+                      display: 'block',
+                      opacity: 0.8,
+                      fontSize: '0.75rem',
+                      lineHeight: 1.4
+                    }}>
+                      • Check coordinates in canvas overlay
+                    </Typography>
+                  </Box>
+                </>
+              )}
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>

@@ -84,8 +84,7 @@ class BrowserDatabase {
   private async loadFromFile(): Promise<void> {
     try {
       console.log('Loading admin data from admin-data.json...');
-      // Use base URL for assets when configured
-      const baseUrl = import.meta.env.BASE_URL || '/';
+      const baseUrl = (import.meta as any).env?.BASE_URL || '/';
       const dataUrl = `${baseUrl.replace(/\/$/, '')}/admin-data.json`;
       const response = await fetch(dataUrl);
       if (!response.ok) {
@@ -196,8 +195,8 @@ class BrowserDatabase {
   private saveDatabase(): void {
     // Update metadata timestamp
     this.data.metadata.lastUpdated = new Date().toISOString();
-    // Note: Changes are stored in memory. Use exportToFile() to save to disk.
-    console.log('Database updated in memory. Use Export Database to save changes.');
+    // Auto-export to file for persistence
+    this.exportToFile();
   }
 
   // Models CRUD
@@ -353,7 +352,7 @@ class BrowserDatabase {
     console.log('Models saved successfully. Visible count:', models.filter(m => m.visibleToUsers).length);
   }
 
-  // Export database to JSON file (primary way to save changes)
+  // Export database to JSON file (auto-downloads updated file)
   exportToFile(): void {
     try {
       const dataStr = JSON.stringify(this.data, null, 2);
@@ -368,8 +367,9 @@ class BrowserDatabase {
       document.body.removeChild(link);
       URL.revokeObjectURL(url);
 
-      console.log('Database exported to admin-data.json');
-      console.log('Replace public/admin-data.json with this file to persist changes');
+      console.log('✅ Database updated! Downloaded admin-data.json');
+      console.log('📁 Replace public/admin-data.json with the downloaded file to persist changes');
+      console.log('🔄 Restart the server or refresh the page after replacing the file');
     } catch (error) {
       console.error('Error exporting database:', error);
       throw error;
