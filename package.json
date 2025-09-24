@@ -21,6 +21,7 @@
     "@types/node": "^20.19.9",
     "@types/react": "^19.1.8",
     "@types/react-dom": "^19.1.6",
+    "firebase": "^12.3.0",
     "lucide-react": "^0.525.0",
     "notistack": "^3.0.2",
     "pdfjs-dist": "^5.4.54",
@@ -36,7 +37,8 @@
     "build": "vite build",
     "serve": "vite preview",
     "lint": "eslint src --ext .ts,.tsx",
-    "lint:fix": "eslint src --ext .ts,.tsx --fix"
+    "lint:fix": "eslint src --ext .ts,.tsx --fix",
+    "init-firebase": "node scripts/init-firebase.mjs"
   },
   "eslintConfig": {
     "extends": [

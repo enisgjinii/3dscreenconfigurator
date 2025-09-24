@@ -205,7 +205,7 @@ export const AdminPanel: React.FC = () => {
   const handleExportDatabase = () => {
     try {
       exportDatabaseToFile();
-      enqueueSnackbar('Database exported to database.json successfully!', { variant: 'success' });
+      enqueueSnackbar('Database exported successfully!', { variant: 'success' });
     } catch (error) {
       enqueueSnackbar('Failed to export database', { variant: 'error' });
     }

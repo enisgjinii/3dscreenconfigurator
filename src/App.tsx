@@ -468,6 +468,8 @@ function AppContent() {
   const BRIGHTNESS_BOOST = 0.5;
   const AMBIENT_SCALE = 0.30; // keep ambient low to avoid wash-out
 
+
+
   // Show AdminAuthPage for admin URLs when not authenticated
   if (isAdminView() && !isAdminAuthenticated) {
     return (
@@ -490,6 +492,8 @@ function AppContent() {
     );
   }
 
+
+
   return (
     <ThemeProvider theme={theme}>
       <CssBaseline />
@@ -508,7 +512,6 @@ function AppContent() {
         <Box sx={{
           width: { xs: '100%', lg: 320 },
           height: { xs: 'auto', lg: '100vh' },
-          maxHeight: { xs: '40vh', sm: '45vh', md: '50vh', lg: '100vh' },
           order: { xs: 2, lg: 1 }, // Show sidebar after canvas on mobile/tablet
           flexShrink: 0,
           zIndex: 10,
@@ -1088,6 +1091,7 @@ function AppContent() {
           }
         `}
       </style>
+
 
 
     </ThemeProvider>

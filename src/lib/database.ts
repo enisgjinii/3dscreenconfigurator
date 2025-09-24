@@ -1,5 +1,5 @@
-// Browser-compatible database implementation using JSON files
-// Data is loaded from admin-data.json and can be exported/imported
+// Browser-compatible database implementation using in-memory storage
+// Data is loaded from admin-data.json on startup but changes are not automatically saved to files
 
 // Database interface
 export interface DatabaseSchema {
@@ -83,7 +83,7 @@ class BrowserDatabase {
 
   private async loadFromFile(): Promise<void> {
     try {
-      console.log('Loading admin data from admin-data.json...');
+      console.log('Loading initial data from admin-data.json...');
       const baseUrl = (import.meta as any).env?.BASE_URL || '/';
       const dataUrl = `${baseUrl.replace(/\/$/, '')}/admin-data.json`;
       const response = await fetch(dataUrl);
@@ -105,12 +105,12 @@ class BrowserDatabase {
             lastUpdated: new Date().toISOString(),
           }
         };
-        console.log('Admin data loaded successfully from file');
+        console.log('Database loaded from file successfully');
       } else {
         console.warn('Invalid admin-data.json structure, using defaults');
       }
     } catch (error) {
-      console.error('Error loading admin data from file:', error);
+      console.error('Error loading initial data from file:', error);
       console.log('Using default data instead');
     } finally {
       this.initialized = true;
@@ -195,8 +195,8 @@ class BrowserDatabase {
   private saveDatabase(): void {
     // Update metadata timestamp
     this.data.metadata.lastUpdated = new Date().toISOString();
-    // Auto-export to file for persistence
-    this.exportToFile();
+    // Removed automatic file export to prevent constant JSON downloads
+    // this.exportToFile();
   }
 
   // Models CRUD
@@ -346,10 +346,10 @@ class BrowserDatabase {
   }
 
   saveModels(models: ModelData[]): void {
-    console.log('Saving models to database:', models.map(m => ({ id: m.id, name: m.name, visibleToUsers: m.visibleToUsers })));
+    console.log('Updating models in database:', models.map(m => ({ id: m.id, name: m.name, visibleToUsers: m.visibleToUsers })));
     this.data.models = models;
     this.saveDatabase();
-    console.log('Models saved successfully. Visible count:', models.filter(m => m.visibleToUsers).length);
+    console.log('Models updated successfully. Visible count:', models.filter(m => m.visibleToUsers).length);
   }
 
   // Export database to JSON file (auto-downloads updated file)
@@ -367,9 +367,9 @@ class BrowserDatabase {
       document.body.removeChild(link);
       URL.revokeObjectURL(url);
 
-      console.log('✅ Database updated! Downloaded admin-data.json');
-      console.log('📁 Replace public/admin-data.json with the downloaded file to persist changes');
-      console.log('🔄 Restart the server or refresh the page after replacing the file');
+      console.log('✅ Database exported successfully');
+      console.log('📁 To persist changes, manually save this file as public/admin-data.json');
+      console.log('🔄 Refresh the page after replacing the file');
     } catch (error) {
       console.error('Error exporting database:', error);
       throw error;
@@ -502,8 +502,8 @@ class BrowserDatabase {
 // Singleton instance
 export const database = new BrowserDatabase();
 
-// Helper functions for client-side usage (file-based system)
-// Note: Data is now stored in memory and can be exported/imported via JSON files
+// Helper functions for client-side usage (in-memory system)
+// Note: Data is stored in memory and can be exported/imported via JSON files when needed
 export const clientDatabase = {
   getModels: (): ModelData[] => {
     return database.getModels();
@@ -512,9 +512,4 @@ export const clientDatabase = {
   getSettings: (): AppSettings => {
     return database.getSettings();
   },
-
-  // Note: Direct save methods removed. Use main database methods instead:
-  // - database.addModel(), database.updateModel(), database.deleteModel()
-  // - database.updateSettings()
-  // Then use database.exportToFile() to save changes to disk
 };

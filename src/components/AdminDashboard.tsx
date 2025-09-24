@@ -51,7 +51,6 @@ import {
   Menu,
   Home,
   Build,
-  Analytics,
   Security,
   Palette,
   KeyboardArrowLeft,
@@ -67,7 +66,6 @@ import { enqueueSnackbar } from 'notistack';
 import { OverviewPage } from './admin-pages/OverviewPage';
 import { ModelsPage } from './admin-pages/ModelsPage';
 import { SystemPage } from './admin-pages/SystemPage';
-import { AnalyticsPage } from './admin-pages/AnalyticsPage';
 
 interface AdminDashboardProps {
   onView3D: () => void;
@@ -139,13 +137,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onView3D }) => {
       icon: <Build />,
       page: 'system',
       description: 'System settings and maintenance'
-    },
-    {
-      id: 'analytics',
-      label: 'Analytics',
-      icon: <Analytics />,
-      page: 'analytics',
-      description: 'Usage statistics and reports'
     },
   ];
 
@@ -482,9 +473,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onView3D }) => {
               <SystemPage />
             )}
 
-            {currentPage === 'analytics' && (
-              <AnalyticsPage />
-            )}
           </Box>
         </Box>
       </Box>

@@ -2,66 +2,21 @@ import React from 'react';
 import {
   Box,
   Typography,
-  Card,
-  CardContent,
-  CardActions,
   Button,
   Chip,
-  Avatar,
   IconButton,
-  Paper,
-  List,
-  ListItem,
-  ListItemText,
-  ListItemAvatar,
-  ListItemSecondaryAction,
-  Divider,
-  Alert,
-  Badge,
-  LinearProgress,
-  useTheme,
-  useMediaQuery,
-  Drawer,
-  ListItemButton,
-  ListItemIcon,
 } from '@mui/material';
 import {
-  Dashboard,
-  ViewInAr,
-  AdminPanelSettings,
-  Settings,
-  Download,
-  Upload,
-  Add,
-  Edit,
-  Delete,
+  Storage,
+  Image,
   Visibility,
   VisibilityOff,
-  BarChart,
-  People,
-  Image,
   Videocam,
-  Logout,
+  Add,
+  AdminPanelSettings,
   Refresh,
-  NavigateNext,
-  TrendingUp,
-  Storage,
-  Memory,
-  Speed,
-  Menu,
-  Home,
-  Build,
-  Analytics,
-  Security,
-  Palette,
-  KeyboardArrowLeft,
-  KeyboardArrowRight,
-  Backup,
 } from '@mui/icons-material';
 import { useAdminStore } from '@/store/adminStore';
-import { AdminPanel } from '../AdminPanel';
-import { Sidebar } from '../Sidebar';
-import { enqueueSnackbar } from 'notistack';
 
 export const ModelsPage: React.FC = () => {
   const {
@@ -86,298 +41,101 @@ export const ModelsPage: React.FC = () => {
             sm: 'repeat(2, 1fr)',
             md: 'repeat(4, 1fr)'
           },
-          gap: 2,
-          mb: 3,
+          gap: 1.5,
+          mb: 2,
         }}
       >
         <Box
           sx={{
-            p: 3,
-            borderRadius: 2,
+            p: 2,
+            borderRadius: 1.5,
             bgcolor: '#ffffff',
             border: '1px solid #e5e7eb',
             boxShadow: '0 1px 2px 0 rgba(0, 0, 0, 0.05)',
           }}
         >
-          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2 }}>
-            <Box sx={{ p: 1.5, borderRadius: 1, bgcolor: '#f9fafb' }}>
-              <Storage sx={{ fontSize: 20, color: '#6b7280' }} />
+          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1.5 }}>
+            <Box sx={{ p: 1, borderRadius: 1, bgcolor: '#f9fafb' }}>
+              <Storage sx={{ fontSize: 18, color: '#6b7280' }} />
             </Box>
-            <Typography variant="h3" sx={{ fontWeight: 700, color: '#111827', fontSize: '24px' }}>
+            <Typography variant="h4" sx={{ fontWeight: 700, color: '#111827', fontSize: '20px' }}>
               {totalModels}
             </Typography>
           </Box>
-          <Typography variant="body2" sx={{ color: '#6b7280', fontSize: '13px', fontWeight: 500 }}>
+          <Typography variant="body2" sx={{ color: '#6b7280', fontSize: '12px', fontWeight: 500 }}>
             Total Models
           </Typography>
         </Box>
 
         <Box
           sx={{
-            p: 3,
-            borderRadius: 2,
+            p: 2,
+            borderRadius: 1.5,
             bgcolor: '#ffffff',
             border: '1px solid #e5e7eb',
             boxShadow: '0 1px 2px 0 rgba(0, 0, 0, 0.05)',
           }}
         >
-          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2 }}>
-            <Box sx={{ p: 1.5, borderRadius: 1, bgcolor: '#f9fafb' }}>
-              <Image sx={{ fontSize: 20, color: '#6b7280' }} />
+          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1.5 }}>
+            <Box sx={{ p: 1, borderRadius: 1, bgcolor: '#f9fafb' }}>
+              <Image sx={{ fontSize: 18, color: '#6b7280' }} />
             </Box>
-            <Typography variant="h3" sx={{ fontWeight: 700, color: '#059669', fontSize: '24px' }}>
+            <Typography variant="h4" sx={{ fontWeight: 700, color: '#059669', fontSize: '20px' }}>
               {visibleModels}
             </Typography>
           </Box>
-          <Typography variant="body2" sx={{ color: '#6b7280', fontSize: '13px', fontWeight: 500 }}>
+          <Typography variant="body2" sx={{ color: '#6b7280', fontSize: '12px', fontWeight: 500 }}>
             Active Models
           </Typography>
         </Box>
 
         <Box
           sx={{
-            p: 3,
-            borderRadius: 2,
+            p: 2,
+            borderRadius: 1.5,
             bgcolor: '#ffffff',
             border: '1px solid #e5e7eb',
             boxShadow: '0 1px 2px 0 rgba(0, 0, 0, 0.05)',
           }}
         >
-          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2 }}>
-            <Box sx={{ p: 1.5, borderRadius: 1, bgcolor: '#f9fafb' }}>
-              <VisibilityOff sx={{ fontSize: 20, color: '#6b7280' }} />
+          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1.5 }}>
+            <Box sx={{ p: 1, borderRadius: 1, bgcolor: '#f9fafb' }}>
+              <VisibilityOff sx={{ fontSize: 18, color: '#6b7280' }} />
             </Box>
-            <Typography variant="h3" sx={{ fontWeight: 700, color: '#dc2626', fontSize: '24px' }}>
+            <Typography variant="h4" sx={{ fontWeight: 700, color: '#dc2626', fontSize: '20px' }}>
               {hiddenModels}
             </Typography>
           </Box>
-          <Typography variant="body2" sx={{ color: '#6b7280', fontSize: '13px', fontWeight: 500 }}>
+          <Typography variant="body2" sx={{ color: '#6b7280', fontSize: '12px', fontWeight: 500 }}>
             Hidden Models
           </Typography>
         </Box>
 
         <Box
           sx={{
-            p: 3,
-            borderRadius: 2,
+            p: 2,
+            borderRadius: 1.5,
             bgcolor: '#ffffff',
             border: '1px solid #e5e7eb',
             boxShadow: '0 1px 2px 0 rgba(0, 0, 0, 0.05)',
           }}
         >
-          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2 }}>
-            <Box sx={{ p: 1.5, borderRadius: 1, bgcolor: '#f9fafb' }}>
-              <Videocam sx={{ fontSize: 20, color: '#6b7280' }} />
+          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1.5 }}>
+            <Box sx={{ p: 1, borderRadius: 1, bgcolor: '#f9fafb' }}>
+              <Videocam sx={{ fontSize: 18, color: '#6b7280' }} />
             </Box>
-            <Typography variant="h3" sx={{ fontWeight: 700, color: '#7c3aed', fontSize: '24px' }}>
+            <Typography variant="h4" sx={{ fontWeight: 700, color: '#7c3aed', fontSize: '20px' }}>
               {totalCategories}
             </Typography>
           </Box>
-          <Typography variant="body2" sx={{ color: '#6b7280', fontSize: '13px', fontWeight: 500 }}>
+          <Typography variant="body2" sx={{ color: '#6b7280', fontSize: '12px', fontWeight: 500 }}>
             Categories
           </Typography>
         </Box>
       </Box>
 
-      {/* Model Stats Cards */}
-      <Box
-        sx={{
-          display: 'grid',
-          gridTemplateColumns: {
-            xs: '1fr',
-            sm: 'repeat(2, 1fr)',
-            md: 'repeat(4, 1fr)'
-          },
-          gap: 3,
-          mb: 4,
-        }}
-      >
-        <Box
-          sx={{
-            p: 4,
-            borderRadius: 2,
-            bgcolor: '#ffffff',
-            border: '1px solid #e5e7eb',
-            boxShadow: '0 1px 2px 0 rgba(0, 0, 0, 0.05)',
-          }}
-        >
-          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 3 }}>
-            <Box
-              sx={{
-                p: 2,
-                borderRadius: 1,
-                bgcolor: '#f9fafb',
-              }}
-            >
-              <Storage sx={{ fontSize: 20, color: '#6b7280' }} />
-            </Box>
-            <Typography
-              variant="h2"
-              sx={{
-                fontWeight: 700,
-                color: '#111827',
-                fontSize: '28px',
-                lineHeight: 1,
-              }}
-            >
-              {totalModels}
-            </Typography>
-          </Box>
-          <Typography
-            variant="body2"
-            sx={{
-              color: '#6b7280',
-              fontSize: '14px',
-              fontWeight: 500,
-            }}
-          >
-            Total Models
-          </Typography>
-        </Box>
-
-        <Box
-          sx={{
-            p: 4,
-            borderRadius: 2,
-            bgcolor: '#ffffff',
-            border: '1px solid #e5e7eb',
-            boxShadow: '0 1px 2px 0 rgba(0, 0, 0, 0.05)',
-          }}
-        >
-          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 3 }}>
-            <Box
-              sx={{
-                p: 2,
-                borderRadius: 1,
-                bgcolor: '#f9fafb',
-              }}
-            >
-              <Visibility sx={{ fontSize: 20, color: '#6b7280' }} />
-            </Box>
-            <Typography
-              variant="h2"
-              sx={{
-                fontWeight: 700,
-                color: '#111827',
-                fontSize: '28px',
-                lineHeight: 1,
-              }}
-            >
-              {visibleModels}
-            </Typography>
-          </Box>
-          <Typography
-            variant="body2"
-            sx={{
-              color: '#6b7280',
-              fontSize: '14px',
-              fontWeight: 500,
-            }}
-          >
-            Visible Models
-          </Typography>
-          <Typography
-            variant="caption"
-            sx={{
-              color: '#10b981',
-              fontSize: '12px',
-              mt: 1,
-              display: 'block',
-            }}
-          >
-            {Math.round((visibleModels / totalModels) * 100)}% of total
-          </Typography>
-        </Box>
-
-        <Box
-          sx={{
-            p: 4,
-            borderRadius: 2,
-            bgcolor: '#ffffff',
-            border: '1px solid #e5e7eb',
-            boxShadow: '0 1px 2px 0 rgba(0, 0, 0, 0.05)',
-          }}
-        >
-          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 3 }}>
-            <Box
-              sx={{
-                p: 2,
-                borderRadius: 1,
-                bgcolor: '#f9fafb',
-              }}
-            >
-              <VisibilityOff sx={{ fontSize: 20, color: '#6b7280' }} />
-            </Box>
-            <Typography
-              variant="h2"
-              sx={{
-                fontWeight: 700,
-                color: '#111827',
-                fontSize: '28px',
-                lineHeight: 1,
-              }}
-            >
-              {hiddenModels}
-            </Typography>
-          </Box>
-          <Typography
-            variant="body2"
-            sx={{
-              color: '#6b7280',
-              fontSize: '14px',
-              fontWeight: 500,
-            }}
-          >
-            Hidden Models
-          </Typography>
-        </Box>
-
-        <Box
-          sx={{
-            p: 4,
-            borderRadius: 2,
-            bgcolor: '#ffffff',
-            border: '1px solid #e5e7eb',
-            boxShadow: '0 1px 2px 0 rgba(0, 0, 0, 0.05)',
-          }}
-        >
-          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 3 }}>
-            <Box
-              sx={{
-                p: 2,
-                borderRadius: 1,
-                bgcolor: '#f9fafb',
-              }}
-            >
-              <Videocam sx={{ fontSize: 20, color: '#6b7280' }} />
-            </Box>
-            <Typography
-              variant="h2"
-              sx={{
-                fontWeight: 700,
-                color: '#111827',
-                fontSize: '28px',
-                lineHeight: 1,
-              }}
-            >
-              {totalCategories}
-            </Typography>
-          </Box>
-          <Typography
-            variant="body2"
-            sx={{
-              color: '#6b7280',
-              fontSize: '14px',
-              fontWeight: 500,
-            }}
-          >
-            Categories
-          </Typography>
-        </Box>
-      </Box>
-
-      {/* Quick Actions */}
-      <Box sx={{ mb: 3 }}>
+      {/* Quick Actions - More Compact */}
+      <Box sx={{ mb: 2 }}>
         <Box
           sx={{
             display: 'grid',
@@ -385,25 +143,25 @@ export const ModelsPage: React.FC = () => {
               xs: 'repeat(2, 1fr)',
               sm: 'repeat(4, 1fr)',
             },
-            gap: 2,
+            gap: 1.5,
           }}
         >
           <Button
             variant="outlined"
-            startIcon={<Add sx={{ fontSize: 18 }} />}
+            size="small"
+            startIcon={<Add sx={{ fontSize: 16 }} />}
             sx={{
-              p: 2.5,
+              p: 1.5,
               borderColor: '#d1d5db',
               color: '#374151',
               '&:hover': {
                 borderColor: '#9ca3af',
                 bgcolor: '#f9fafb',
               },
-              borderRadius: 2,
+              borderRadius: 1.5,
               textTransform: 'none',
               fontWeight: 500,
-              justifyContent: 'flex-start',
-              fontSize: '14px',
+              fontSize: '12px',
             }}
           >
             Add Model
@@ -411,63 +169,63 @@ export const ModelsPage: React.FC = () => {
 
           <Button
             variant="outlined"
-            startIcon={<AdminPanelSettings sx={{ fontSize: 18 }} />}
+            size="small"
+            startIcon={<AdminPanelSettings sx={{ fontSize: 16 }} />}
             sx={{
-              p: 2.5,
+              p: 1.5,
               borderColor: '#d1d5db',
               color: '#374151',
               '&:hover': {
                 borderColor: '#9ca3af',
                 bgcolor: '#f9fafb',
               },
-              borderRadius: 2,
+              borderRadius: 1.5,
               textTransform: 'none',
               fontWeight: 500,
-              justifyContent: 'flex-start',
-              fontSize: '14px',
+              fontSize: '12px',
             }}
           >
-            Manage All
+            Manage
           </Button>
 
           <Button
             variant="outlined"
-            startIcon={<Storage sx={{ fontSize: 18 }} />}
+            size="small"
+            startIcon={<Storage sx={{ fontSize: 16 }} />}
             onClick={exportDatabaseToFile}
             sx={{
-              p: 2.5,
+              p: 1.5,
               borderColor: '#d1d5db',
               color: '#374151',
               '&:hover': {
                 borderColor: '#9ca3af',
                 bgcolor: '#f9fafb',
               },
-              borderRadius: 2,
+              borderRadius: 1.5,
               textTransform: 'none',
               fontWeight: 500,
-              justifyContent: 'flex-start',
-              fontSize: '14px',
+              fontSize: '12px',
             }}
           >
-            Export Data
+            Export
           </Button>
 
           <Button
             variant="outlined"
-            startIcon={<Refresh sx={{ fontSize: 18 }} />}
+            size="small"
+            startIcon={<Refresh sx={{ fontSize: 16 }} />}
             sx={{
-              p: 2.5,
+              p: 1.5,
               borderColor: '#d1d5db',
               color: '#374151',
               '&:hover': {
                 borderColor: '#9ca3af',
                 bgcolor: '#f9fafb',
               },
-              borderRadius: 2,
+              borderRadius: 1.5,
               textTransform: 'none',
               fontWeight: 500,
-              justifyContent: 'flex-start',
-              fontSize: '14px',
+              fontSize: '12px',
             }}
           >
             Refresh
@@ -475,15 +233,15 @@ export const ModelsPage: React.FC = () => {
         </Box>
       </Box>
 
-      {/* Models List */}
+      {/* Models List - More Compact */}
       <Box>
         <Typography
           variant="h6"
           sx={{
             fontWeight: 600,
             color: '#374151',
-            mb: 2,
-            fontSize: '16px',
+            mb: 1.5,
+            fontSize: '14px',
           }}
         >
           All Models ({totalModels})
@@ -492,56 +250,54 @@ export const ModelsPage: React.FC = () => {
         {models.length === 0 ? (
           <Box
             sx={{
-              p: 6,
+              p: 4,
               textAlign: 'center',
               bgcolor: '#ffffff',
-              borderRadius: 2,
+              borderRadius: 1.5,
               border: '1px solid #e5e7eb',
             }}
           >
             <Box
               sx={{
-                width: 48,
-                height: 48,
-                borderRadius: 2,
+                width: 40,
+                height: 40,
+                borderRadius: 1.5,
                 bgcolor: '#f9fafb',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
                 mx: 'auto',
-                mb: 2,
+                mb: 1.5,
               }}
             >
-              <Storage sx={{ fontSize: 24, color: '#9ca3af' }} />
+              <Storage sx={{ fontSize: 20, color: '#9ca3af' }} />
             </Box>
-            <Typography variant="body1" sx={{ color: '#6b7280', mb: 2 }}>
+            <Typography variant="body2" sx={{ color: '#6b7280', mb: 1, fontSize: '13px' }}>
               No models available
             </Typography>
-            <Typography variant="body2" sx={{ color: '#9ca3af' }}>
+            <Typography variant="caption" sx={{ color: '#9ca3af', fontSize: '11px' }}>
               Add your first model to get started
             </Typography>
           </Box>
         ) : (
-          <Box sx={{ bgcolor: '#ffffff', borderRadius: 2, border: '1px solid #e5e7eb' }}>
+          <Box sx={{ bgcolor: '#ffffff', borderRadius: 1.5, border: '1px solid #e5e7eb' }}>
             {models.map((model, index) => (
               <Box
                 key={model.id}
                 sx={{
-                  p: 3,
+                  p: 2,
                   borderBottom: index < models.length - 1 ? '1px solid #e5e7eb' : 'none',
                   '&:hover': {
                     bgcolor: '#f9fafb',
                   },
-                  transition: 'background-color 0.15s ease-in-out',
                   cursor: 'pointer',
                 }}
-                onClick={() => {}}
               >
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 3 }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
                   <Box
                     sx={{
-                      width: 32,
-                      height: 32,
+                      width: 28,
+                      height: 28,
                       borderRadius: 1,
                       bgcolor: '#f3f4f6',
                       display: 'flex',
@@ -550,35 +306,35 @@ export const ModelsPage: React.FC = () => {
                       flexShrink: 0,
                     }}
                   >
-                    <Image sx={{ fontSize: 16, color: '#6b7280' }} />
+                    <Image sx={{ fontSize: 14, color: '#6b7280' }} />
                   </Box>
                   <Box sx={{ flex: 1 }}>
                     <Typography
-                      variant="body1"
+                      variant="body2"
                       sx={{
                         fontWeight: 500,
                         color: '#111827',
                         mb: 0.25,
+                        fontSize: '13px',
                       }}
                     >
                       {model.name}
                     </Typography>
                     <Typography
-                      variant="body2"
+                      variant="caption"
                       sx={{
                         color: '#6b7280',
-                        fontSize: '12px',
                       }}
                     >
                       {model.category || 'No category'} • {model.requiredDimensions.width}×{model.requiredDimensions.height}
                     </Typography>
                   </Box>
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
                     <Typography
                       variant="caption"
                       sx={{
                         color: '#9ca3af',
-                        fontSize: '12px',
+                        fontSize: '11px',
                       }}
                     >
                       {new Date(model.updatedAt).toLocaleDateString()}
@@ -589,8 +345,9 @@ export const ModelsPage: React.FC = () => {
                       sx={{
                         bgcolor: model.visibleToUsers ? '#d1fae5' : '#f3f4f6',
                         color: model.visibleToUsers ? '#065f46' : '#6b7280',
-                        fontSize: '11px',
+                        fontSize: '10px',
                         fontWeight: 500,
+                        height: 20,
                       }}
                     />
                   </Box>

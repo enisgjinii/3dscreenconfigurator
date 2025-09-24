@@ -4,17 +4,11 @@ import {
   Typography,
   Card,
   CardContent,
-  CardActions,
   Button,
   Chip,
   Avatar,
   IconButton,
   Paper,
-  List,
-  ListItem,
-  ListItemText,
-  ListItemAvatar,
-  ListItemSecondaryAction,
   Divider,
   Alert,
   LinearProgress,
@@ -24,7 +18,6 @@ import {
   ViewInAr,
   AdminPanelSettings,
   Refresh,
-  TrendingUp,
   Storage,
   People,
   Memory,
@@ -44,7 +37,6 @@ export const OverviewPage: React.FC = () => {
 
   const totalModels = models.length;
   const visibleModels = models.filter(m => m.visibleToUsers).length;
-  const hiddenModels = models.filter(m => !m.visibleToUsers).length;
   const categories = Array.from(new Set(models.map(m => m.category).filter(Boolean)));
   const recentModels = models.slice(-3); // Last 3 models
 
@@ -96,22 +88,17 @@ export const OverviewPage: React.FC = () => {
           <Box
             key={index}
             sx={{
-              p: 3,
-              borderRadius: 2,
+              p: 2,
+              borderRadius: 1.5,
               bgcolor: '#ffffff',
               border: '1px solid #e5e7eb',
               boxShadow: '0 1px 2px 0 rgba(0, 0, 0, 0.05)',
-              transition: 'all 0.15s ease-in-out',
-              '&:hover': {
-                boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)',
-                borderColor: '#d1d5db',
-              },
             }}
           >
-            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1.5 }}>
               <Box
                 sx={{
-                  p: 1.5,
+                  p: 1,
                   borderRadius: 1,
                   bgcolor: '#f9fafb',
                 }}
@@ -119,11 +106,11 @@ export const OverviewPage: React.FC = () => {
                 {metric.icon}
               </Box>
               <Typography
-                variant="h3"
+                variant="h4"
                 sx={{
                   fontWeight: 700,
                   color: metric.color,
-                  fontSize: '24px',
+                  fontSize: '20px',
                   lineHeight: 1,
                 }}
               >
@@ -134,7 +121,7 @@ export const OverviewPage: React.FC = () => {
               variant="body2"
               sx={{
                 color: '#6b7280',
-                fontSize: '13px',
+                fontSize: '12px',
                 fontWeight: 500,
               }}
             >
@@ -144,7 +131,7 @@ export const OverviewPage: React.FC = () => {
         ))}
       </Box>
 
-      {/* Quick Actions Row */}
+      {/* Quick Actions - More Compact */}
       <Box sx={{ mb: 3 }}>
         <Box
           sx={{
@@ -153,89 +140,89 @@ export const OverviewPage: React.FC = () => {
               xs: 'repeat(2, 1fr)',
               sm: 'repeat(4, 1fr)',
             },
-            gap: 2,
+            gap: 1.5,
           }}
         >
           <Button
             variant="outlined"
-            startIcon={<ViewInAr sx={{ fontSize: 18 }} />}
+            size="small"
+            startIcon={<ViewInAr sx={{ fontSize: 16 }} />}
             sx={{
-              p: 2.5,
+              p: 1.5,
               borderColor: '#d1d5db',
               color: '#374151',
               '&:hover': {
                 borderColor: '#9ca3af',
                 bgcolor: '#f9fafb',
               },
-              borderRadius: 2,
+              borderRadius: 1.5,
               textTransform: 'none',
               fontWeight: 500,
-              justifyContent: 'flex-start',
-              fontSize: '14px',
+              fontSize: '12px',
             }}
           >
-            View 3D Models
+            View 3D
           </Button>
 
           <Button
             variant="outlined"
-            startIcon={<AdminPanelSettings sx={{ fontSize: 18 }} />}
+            size="small"
+            startIcon={<AdminPanelSettings sx={{ fontSize: 16 }} />}
             sx={{
-              p: 2.5,
+              p: 1.5,
               borderColor: '#d1d5db',
               color: '#374151',
               '&:hover': {
                 borderColor: '#9ca3af',
                 bgcolor: '#f9fafb',
               },
-              borderRadius: 2,
+              borderRadius: 1.5,
               textTransform: 'none',
               fontWeight: 500,
-              justifyContent: 'flex-start',
-              fontSize: '14px',
+              fontSize: '12px',
             }}
           >
-            Manage Models
+            Manage
           </Button>
 
           <Button
             variant="outlined"
-            startIcon={<Storage sx={{ fontSize: 18 }} />}
+            size="small"
+            startIcon={<Storage sx={{ fontSize: 16 }} />}
             onClick={exportDatabaseToFile}
             sx={{
-              p: 2.5,
+              p: 1.5,
               borderColor: '#d1d5db',
               color: '#374151',
               '&:hover': {
                 borderColor: '#9ca3af',
                 bgcolor: '#f9fafb',
               },
-              borderRadius: 2,
+              borderRadius: 1.5,
               textTransform: 'none',
               fontWeight: 500,
-              justifyContent: 'flex-start',
-              fontSize: '14px',
+              fontSize: '12px',
             }}
           >
-            Export Data
+            Export
           </Button>
 
           <Button
             variant="outlined"
-            startIcon={<Refresh sx={{ fontSize: 18 }} />}
+            size="small"
+            startIcon={<Refresh sx={{ fontSize: 16 }} />}
             sx={{
-              p: 2.5,
+              p: 1.5,
               borderColor: '#d1d5db',
               color: '#374151',
               '&:hover': {
                 borderColor: '#9ca3af',
                 bgcolor: '#f9fafb',
               },
-              borderRadius: 2,
+              borderRadius: 1.5,
               textTransform: 'none',
               fontWeight: 500,
-              justifyContent: 'flex-start',
-              fontSize: '14px',
+              fontSize: '12px',
             }}
           >
             Refresh
@@ -243,23 +230,23 @@ export const OverviewPage: React.FC = () => {
         </Box>
       </Box>
 
-      {/* Recent Models */}
+      {/* Recent Models - More Compact */}
       <Box sx={{ mb: 3 }}>
         <Typography
           variant="h6"
           sx={{
             fontWeight: 600,
             color: '#374151',
-            mb: 2,
-            fontSize: '16px',
+            mb: 1.5,
+            fontSize: '14px',
           }}
         >
           Recent Models
         </Typography>
-        <Box sx={{ bgcolor: '#ffffff', borderRadius: 2, border: '1px solid #e5e7eb' }}>
+        <Box sx={{ bgcolor: '#ffffff', borderRadius: 1.5, border: '1px solid #e5e7eb' }}>
           {recentModels.length === 0 ? (
-            <Box sx={{ p: 4, textAlign: 'center' }}>
-              <Typography variant="body2" sx={{ color: '#6b7280' }}>
+            <Box sx={{ p: 2, textAlign: 'center' }}>
+              <Typography variant="body2" sx={{ color: '#6b7280', fontSize: '12px' }}>
                 No models available
               </Typography>
             </Box>
@@ -268,19 +255,18 @@ export const OverviewPage: React.FC = () => {
               <Box
                 key={model.id}
                 sx={{
-                  p: 3,
+                  p: 2,
                   borderBottom: index < recentModels.length - 1 ? '1px solid #e5e7eb' : 'none',
                   '&:hover': {
                     bgcolor: '#f9fafb',
                   },
-                  transition: 'background-color 0.15s ease-in-out',
                 }}
               >
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 3 }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
                   <Box
                     sx={{
-                      width: 32,
-                      height: 32,
+                      width: 28,
+                      height: 28,
                       borderRadius: 1,
                       bgcolor: '#f3f4f6',
                       display: 'flex',
@@ -289,24 +275,24 @@ export const OverviewPage: React.FC = () => {
                       flexShrink: 0,
                     }}
                   >
-                    <Image sx={{ fontSize: 16, color: '#6b7280' }} />
+                    <Image sx={{ fontSize: 14, color: '#6b7280' }} />
                   </Box>
                   <Box sx={{ flex: 1 }}>
                     <Typography
-                      variant="body1"
+                      variant="body2"
                       sx={{
                         fontWeight: 500,
                         color: '#111827',
                         mb: 0.25,
+                        fontSize: '13px',
                       }}
                     >
                       {model.name}
                     </Typography>
                     <Typography
-                      variant="body2"
+                      variant="caption"
                       sx={{
                         color: '#6b7280',
-                        fontSize: '12px',
                       }}
                     >
                       {model.category || 'No category'} • {model.requiredDimensions.width}×{model.requiredDimensions.height}
@@ -318,8 +304,9 @@ export const OverviewPage: React.FC = () => {
                     sx={{
                       bgcolor: model.visibleToUsers ? '#d1fae5' : '#f3f4f6',
                       color: model.visibleToUsers ? '#065f46' : '#6b7280',
-                      fontSize: '11px',
+                      fontSize: '10px',
                       fontWeight: 500,
+                      height: 20,
                     }}
                   />
                 </Box>
@@ -329,29 +316,29 @@ export const OverviewPage: React.FC = () => {
         </Box>
       </Box>
 
-      {/* System Health */}
+      {/* System Health - More Compact */}
       <Box>
         <Typography
           variant="h6"
           sx={{
             fontWeight: 600,
             color: '#374151',
-            mb: 2,
-            fontSize: '16px',
+            mb: 1.5,
+            fontSize: '14px',
           }}
         >
           System Health
         </Typography>
-        <Box sx={{ bgcolor: '#ffffff', borderRadius: 2, border: '1px solid #e5e7eb', p: 3 }}>
-          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+        <Box sx={{ bgcolor: '#ffffff', borderRadius: 1.5, border: '1px solid #e5e7eb', p: 2 }}>
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
             <Box>
               <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1 }}>
-                <Typography variant="body2" sx={{ color: '#6b7280', fontSize: '13px' }}>
+                <Typography variant="body2" sx={{ color: '#6b7280', fontSize: '12px' }}>
                   Database Status
                 </Typography>
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                  <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: '#10b981' }} />
-                  <Typography variant="caption" sx={{ color: '#10b981', fontWeight: 500 }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                  <Box sx={{ width: 6, height: 6, borderRadius: '50%', bgcolor: '#10b981' }} />
+                  <Typography variant="caption" sx={{ color: '#10b981', fontWeight: 500, fontSize: '11px' }}>
                     Healthy
                   </Typography>
                 </Box>
@@ -360,12 +347,12 @@ export const OverviewPage: React.FC = () => {
                 variant="determinate"
                 value={100}
                 sx={{
-                  height: 4,
-                  borderRadius: 2,
+                  height: 3,
+                  borderRadius: 1,
                   bgcolor: '#f3f4f6',
                   '& .MuiLinearProgress-bar': {
                     bgcolor: '#10b981',
-                    borderRadius: 2,
+                    borderRadius: 1,
                   },
                 }}
               />
@@ -373,10 +360,10 @@ export const OverviewPage: React.FC = () => {
 
             <Box>
               <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1 }}>
-                <Typography variant="body2" sx={{ color: '#6b7280', fontSize: '13px' }}>
+                <Typography variant="body2" sx={{ color: '#6b7280', fontSize: '12px' }}>
                   Storage Usage
                 </Typography>
-                <Typography variant="caption" sx={{ color: '#6b7280', fontWeight: 500 }}>
+                <Typography variant="caption" sx={{ color: '#6b7280', fontWeight: 500, fontSize: '11px' }}>
                   {((models.length * 0.1) / 10 * 100).toFixed(0)}% used
                 </Typography>
               </Box>
@@ -384,12 +371,12 @@ export const OverviewPage: React.FC = () => {
                 variant="determinate"
                 value={Math.min(models.length * 2, 100)}
                 sx={{
-                  height: 4,
-                  borderRadius: 2,
+                  height: 3,
+                  borderRadius: 1,
                   bgcolor: '#f3f4f6',
                   '& .MuiLinearProgress-bar': {
                     bgcolor: '#10b981',
-                    borderRadius: 2,
+                    borderRadius: 1,
                   },
                 }}
               />

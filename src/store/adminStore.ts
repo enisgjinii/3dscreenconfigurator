@@ -1,12 +1,13 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { database, type ModelData, type AppSettings } from '@/lib/database';
+import { auth, signInWithEmailAndPassword, signOut as firebaseSignOut, onAuthStateChanged, reauthenticateWithCredential, EmailAuthProvider, updatePassword, type User } from '@/lib/firebase';
 
 export interface AdminState {
   // Authentication
   isAdminAuthenticated: boolean;
   isUserAuthenticated: boolean; // kept for compatibility, but users don't log in
-  currentUser: null;
+  currentUser: User | null;
   currentSession: { id: string; expiresAt: string } | null;
   
   // Data
@@ -22,7 +23,7 @@ export interface AdminState {
 
   
   // Actions
-  login: (password: string) => Promise<boolean>;
+  login: (email: string, password: string) => Promise<boolean>;
   createGuestUser: () => boolean; // legacy no-op for users
   logout: () => void;
   logoutUser: () => void; // legacy no-op for users
@@ -75,6 +76,23 @@ export interface AdminState {
 export const useAdminStore = create<AdminState>()(
   persist(
     (set, get) => {
+      // Initialize Firebase auth state listener
+      onAuthStateChanged(auth, (user) => {
+        if (user) {
+          // User is signed in
+          set({
+            isAdminAuthenticated: true,
+            currentUser: user,
+          });
+        } else {
+          // User is signed out
+          set({
+            isAdminAuthenticated: false,
+            currentUser: null,
+          });
+        }
+      });
+
       return {
         // Initial state
         isAdminAuthenticated: false,
@@ -109,29 +127,28 @@ export const useAdminStore = create<AdminState>()(
         // Get default admin password from settings
         getDefaultAdminPassword: () => {
           const settings = get().settings;
-          return settings?.adminPassword || '12345678'; // fallback
+          return settings?.adminPassword || '123456'; // fallback to default password
         },
 
-        // Authentication (local, password-only)
-        login: async (password: string) => {
+        // Authentication with Firebase
+        login: async (email: string, password: string) => {
           set({ isLoading: true });
 
           try {
-            const settings = database.getSettings();
-            const defaultPassword = get().getDefaultAdminPassword();
-            const isValid = password === settings.adminPassword || password === defaultPassword;
-            if (!isValid) {
-              set({ isLoading: false });
-              return false;
-            }
+            const userCredential = await signInWithEmailAndPassword(auth, email, password);
+            const user = userCredential.user;
+            
+            // Create a session in the local database
             const session = database.createSession(undefined, true);
+            
             set({
               isAdminAuthenticated: true,
               isUserAuthenticated: false,
-              currentUser: null,
+              currentUser: user,
               currentSession: session,
               isLoading: false
             });
+            
             return true;
           } catch (error) {
             console.error('Admin login error:', error);
@@ -160,6 +177,9 @@ export const useAdminStore = create<AdminState>()(
             if (currentSession) {
               database.deleteSession(currentSession.id);
             }
+            
+            // Sign out from Firebase
+            await firebaseSignOut(auth);
           } catch (error) {
             console.error('Logout error:', error);
           }
@@ -390,19 +410,34 @@ export const useAdminStore = create<AdminState>()(
 
         changeAdminPassword: async (currentPassword, newPassword) => {
           try {
-            const settings = database.getSettings();
-            if (settings.adminPassword !== currentPassword) {
+            const user = get().currentUser;
+            if (!user || !user.email) {
+              console.error('No authenticated user found');
               return false;
             }
 
+            // Re-authenticate the user with current password
+            const credential = EmailAuthProvider.credential(user.email, currentPassword);
+            await reauthenticateWithCredential(user, credential);
+
+            // Update the password in Firebase
+            await updatePassword(user, newPassword);
+
+            // Also update the local database password for backward compatibility
             database.updateSettings({
               adminPassword: newPassword,
             });
             
             await get().refreshData();
             return true;
-          } catch (error) {
+          } catch (error: any) {
             console.error('Error changing admin password:', error);
+            // Return specific error messages based on Firebase error codes
+            if (error.code === 'auth/wrong-password') {
+              return false; // Current password is incorrect
+            } else if (error.code === 'auth/weak-password') {
+              throw new Error('New password is too weak');
+            }
             return false;
           }
         },

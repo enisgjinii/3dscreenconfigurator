@@ -16,11 +16,13 @@ import {
   VisibilityOff,
   AdminPanelSettings,
   Lock,
+  Email,
 } from '@mui/icons-material';
 import { useAdminStore } from '@/store/adminStore';
 import { enqueueSnackbar } from 'notistack';
 
 export const AdminAuthPage: React.FC = () => {
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -34,13 +36,13 @@ export const AdminAuthPage: React.FC = () => {
     setError('');
 
     try {
-      const success = await login(password);
+      const success = await login(email, password);
       
       if (success) {
         enqueueSnackbar('Login successful!', { variant: 'success' });
         // The app will automatically redirect to dashboard
       } else {
-        setError('Invalid password. Please try again.');
+        setError('Invalid email or password. Please try again.');
       }
     } catch (error) {
       setError('Login failed. Please try again.');
@@ -113,7 +115,7 @@ export const AdminAuthPage: React.FC = () => {
                 lineHeight: 1.6,
               }}
             >
-              Enter your admin password to access the dashboard
+              Enter your email and password to access the dashboard
             </Typography>
           </Box>
 
@@ -131,7 +133,37 @@ export const AdminAuthPage: React.FC = () => {
           <Box component="form" onSubmit={handleSubmit}>
             <TextField
               fullWidth
-              label="Admin Password"
+              label="Email"
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+              disabled={isLoading}
+              sx={{
+                mb: 3,
+                '& .MuiOutlinedInput-root': {
+                  borderRadius: 2,
+                  '&:hover .MuiOutlinedInput-notchedOutline': {
+                    borderColor: '#000000',
+                  },
+                  '&.Mui-focused .MuiOutlinedInput-notchedOutline': {
+                    borderColor: '#000000',
+                    borderWidth: 2,
+                  },
+                },
+              }}
+              InputProps={{
+                startAdornment: (
+                  <InputAdornment position="start">
+                    <Email sx={{ color: '#6b7280' }} />
+                  </InputAdornment>
+                ),
+              }}
+            />
+
+            <TextField
+              fullWidth
+              label="Password"
               type={showPassword ? 'text' : 'password'}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
@@ -174,7 +206,7 @@ export const AdminAuthPage: React.FC = () => {
               type="submit"
               fullWidth
               variant="contained"
-              disabled={!password || isLoading}
+              disabled={!email || !password || isLoading}
               sx={{
                 py: 1.5,
                 borderRadius: 2,

@@ -18,6 +18,7 @@ A modern web application for creating 3D product visualizations with custom text
 - **Settings Management**: Configure application settings
 - **Camera Controls**: Full 3D camera control for precise positioning
 - **Admin Panel**: Comprehensive management interface
+- **Firebase Authentication**: Secure email/password authentication
 
 ## 🔐 Admin Access
 
@@ -35,17 +36,30 @@ https://yourdomain.com/?admin=1
 https://yourdomain.com/admin
 ```
 
-### Default Admin Password
+### Firebase Authentication
 
-The default admin password is configured in `public/admin-data.json`. To change it:
+This application now supports Firebase authentication for admin users. To set up Firebase:
 
-1. Edit the file `public/admin-data.json`
-2. Find the `"adminPassword"` field in the `"settings"` section
-3. Change the password value
-4. Save the file
-5. Restart the development server or redeploy
+1. **Configure Firebase Project**
+   - Create a Firebase project at https://console.firebase.google.com
+   - Enable Email/Password authentication
+   - Set up Firestore database with appropriate security rules
 
-**Important**: Always change the default password after your first login for security!
+2. **Update Firebase Configuration**
+   - Edit `src/lib/firebase.ts` with your Firebase project configuration
+   - The current configuration points to project "fivsync-d4101"
+
+3. **Create Admin User**
+   - Use the Firebase Console to create an admin user
+   - Or run the initialization script: `npm run init-firebase`
+
+### Default Admin Credentials
+
+For local development without Firebase:
+- **Email**: admin@example.com
+- **Password**: 123456
+
+**Important**: Always change the default credentials after your first login for security!
 
 ### Data Storage System
 
@@ -73,6 +87,7 @@ This provides a clean, centralized file-based system that's easy to backup, vers
 - Change admin password and profile
 - Export/import system data
 - Secure logout with automatic redirect
+- Firebase authentication support
 
 ## 📋 Prerequisites
 
@@ -127,6 +142,7 @@ The built files will be in the `dist/` directory, ready for deployment.
 │   │   └── UserExperience.tsx
 │   ├── lib/              # Core libraries
 │   │   ├── database.ts   # Local database implementation
+│   │   ├── firebase.ts   # Firebase configuration
 │   │   └── authUtils.ts  # Authentication utilities
 │   ├── services/         # Business logic services
 │   ├── store/           # State management
@@ -157,7 +173,7 @@ The built files will be in the `dist/` directory, ready for deployment.
 #### Accessing Admin Mode
 1. Navigate to `http://localhost:5173/admin` or add `?admin=1` to URL
 2. Click "Open Admin Panel" in the sidebar
-3. Enter admin password (default: `admin123`)
+3. Enter admin email and password
 
 #### Managing Models
 1. **Add New Model**
@@ -198,96 +214,3 @@ The built files will be in the `dist/` directory, ready for deployment.
 3. Changes are saved automatically
 
 ## 🔧 Technical Details
-
-### Technology Stack
-- **Frontend**: React 19 + TypeScript
-- **3D Graphics**: Three.js + React Three Fiber
-- **UI Framework**: Material-UI (MUI)
-- **State Management**: Zustand
-- **Build Tool**: Vite
-- **Storage**: LocalStorage (no backend required)
-
-### 3D Models
-- Format: GLB/GLTF
-- Location: `public/` directory
-- Automatic loading and caching
-- Support for complex geometries and materials
-
-### Image Processing
-- Client-side image validation
-- Automatic dimension checking
-- Texture mapping to 3D models
-- High-quality export rendering
-
-## 🚨 Troubleshooting
-
-### Common Issues
-
-**Models not showing up**
-- Check if models are in `public/` directory
-- Verify model paths in Admin Panel
-- Ensure models are set to "Visible to Users"
-
-**Images not uploading**
-- Check file format (JPEG, PNG, WebP only)
-- Verify file size (max 10MB)
-- Ensure image dimensions match model requirements
-
-**3D view not loading**
-- Check browser WebGL support
-- Try refreshing the page
-- Clear browser cache
-
-**Admin access issues**
-- Verify admin password (default: `admin123`)
-- Check URL for `/admin` or `?admin=1`
-- Clear browser session storage
-
-### Performance Tips
-- Use optimized 3D models (under 5MB each)
-- Compress images before uploading
-- Close other browser tabs for better performance
-
-## 🔒 Security
-
-- No external dependencies or API calls
-- All data stored locally in browser
-- Admin authentication via password
-- Session-based access control
-
-## 📝 Development
-
-### Adding New Features
-1. Create new components in `src/components/`
-2. Add state management in `src/store/`
-3. Update database schema if needed
-4. Test thoroughly before deployment
-
-### Customizing Styles
-- Modify Material-UI theme in `App.tsx`
-- Update component styles using MUI's `sx` prop
-- Add custom CSS in `src/index.css`
-
-## 📄 License
-
-This project is licensed under the MIT License.
-
-## 🤝 Contributing
-
-1. Fork the repository
-2. Create a feature branch
-3. Make your changes
-4. Test thoroughly
-5. Submit a pull request
-
-## 📞 Support
-
-For issues and questions:
-1. Check the troubleshooting section
-2. Review the admin panel settings
-3. Verify file formats and sizes
-4. Check browser console for errors
-
----
-
-**Note**: This application runs entirely in the browser with no backend requirements. All data is stored locally and will persist between sessions.
