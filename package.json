@@ -9,7 +9,7 @@
     "@dnd-kit/utilities": "^3.2.2",
     "@emotion/react": "^11.14.0",
     "@emotion/styled": "^11.14.1",
-    "@mui/icons-material": "^7.2.0",
+    "@mui/icons-material": "^9.6.0",
     "@mui/material": "^7.2.0",
     "@react-three/drei": "^10.6.1",
     "@react-three/fiber": "^9.2.0",
